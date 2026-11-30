@@ -4,7 +4,7 @@ import { site } from '../../data/site';
 import { products, isSoldOut, type Product } from '../../data/products';
 import { reviewsByName } from '../../data/reviews';
 import { trName, trColor } from '../../i18n/catalog';
-import { kindOf, type Kind } from '../../data/promo';
+import { kindOf, promo, type Kind } from '../../data/promo';
 import { packs } from '../../data/packs';
 import { layout, escapeHtml, sendBatch, sendMail } from './mail';
 import { href, amount, type Lang } from '../../i18n';
@@ -19,6 +19,8 @@ type Campaign = {
   id: string; date: string; label: string; subject: Text; title: Text; body: Text; button: Text;
   intro?: Text; malas?: boolean; natal?: Text;
   preheader?: Text; hero?: string; picks?: string[]; trust?: boolean; review?: [string, number]; sign?: Text;
+  /* faixa vermelha e prazo próprios; comparação hoje/amanhã; P.S. no fim; não enviar a quem já comprou na promoção */
+  banner?: Text; ends?: Text; compare?: boolean; ps?: Text; skipBuyers?: boolean;
 };
 
 export const campaigns: Campaign[] = [
@@ -72,7 +74,7 @@ export const campaigns: Campaign[] = [
   {
     id: 'bn-ultimas-horas',
     date: '2026-11-29',
-    label: 'Últimas horas',
+    label: 'Últimas horas (29 nov, já não serve: diz "acaba amanhã")',
     subject: ['Últimas horas da Black November', 'Last hours of Black November', 'Últimas horas de la Black November'],
     title: ['Acaba amanhã à meia-noite', 'It ends tomorrow at midnight', 'Termina mañana a medianoche'],
     body: [
@@ -81,6 +83,48 @@ export const campaigns: Campaign[] = [
       'Es el último aviso: la Black November termina mañana, lunes, a medianoche. A partir del 1 de diciembre los precios vuelven a la normalidad y los packs desaparecen.',
     ],
     button: ['Ver os packs', 'See the bundles', 'Ver los packs'],
+  },
+  {
+    id: 'bn-ultimo-dia',
+    date: '2026-11-30',
+    label: 'Último dia (hoje até às 23:59)',
+    subject: ['À meia-noite os preços sobem', 'At midnight the prices go up', 'A medianoche suben los precios'],
+    preheader: [
+      'Último dia da Black Friday Mekie: hoodies a 59€ e packs até -22%. Amanhã volta tudo ao preço normal.',
+      'Last day of the Mekie Black Friday: hoodies for €59 and bundles up to 22% off. Tomorrow it all goes back to normal.',
+      'Último día de la Black Friday Mekie: hoodies a 59 € y packs hasta un -22%. Mañana todo vuelve al precio normal.',
+    ],
+    title: ['Último dia', 'Last day', 'Último día'],
+    hero: '/images/email/ultimo-dia-{lang}.jpg',
+    banner: ['ÚLTIMO DIA: -15% E PACKS ATÉ -22%', 'LAST DAY: 15% OFF AND BUNDLES UP TO 22% OFF', 'ÚLTIMO DÍA: -15% Y PACKS HASTA -22%'],
+    ends: ['Acaba hoje, segunda-feira, às 23:59', 'Ends tonight, Monday, at 23:59', 'Termina hoy, lunes, a las 23:59'],
+    intro: [
+      'Hoje é o último dia. À meia-noite os descontos desaparecem e os preços voltam ao normal. Se andavas a pensar num hoodie, numa prenda de Natal ou num pack para dois, esta é a altura.',
+      'Today is the last day. At midnight the discounts disappear and prices go back to normal. If you had your eye on a hoodie, a Christmas gift or a bundle for two, now is the time.',
+      'Hoy es el último día. A medianoche desaparecen los descuentos y los precios vuelven a la normalidad. Si estabas pensando en una hoodie, un regalo de Navidad o un pack para dos, este es el momento.',
+    ],
+    compare: true,
+    body: [
+      'As peças que mais saíram este mês. Bordadas, feitas para durar e ainda com -15% até à meia-noite.',
+      'The pieces that sold the most this month. Embroidered, made to last and still 15% off until midnight.',
+      'Las prendas que más han salido este mes. Bordadas, hechas para durar y todavía con -15% hasta medianoche.',
+    ],
+    button: ['Aproveitar hoje', 'Shop before midnight', 'Aprovechar hoy'],
+    picks: ['hoodie-cogumelos', 'hoodie-amarelo-pastel-esqueleto', 'crewneck-mekie-preta', 'tshirt-khaki-cogumelos', 'hoodie-amarelo-pastel-cogumelos', 'tshirt-black-cogumelos', 'hoodie-black-esqueleto'],
+    trust: true,
+    review: ['Hoodie Cogumelos', 2],
+    natal: [
+      'Prendas de Natal: compra hoje ao preço da Black Friday e chega muito antes do dia 24. Se o tamanho não servir, tens 14 dias para trocar.',
+      'Christmas gifts: buy today at the Black Friday price and it arrives well before the 24th. If the size is not right, you have 14 days to exchange it.',
+      'Regalos de Navidad: compra hoy al precio de Black Friday y llega mucho antes del día 24. Si la talla no es la tuya, tienes 14 días para cambiarla.',
+    ],
+    sign: ['Obrigado por estares desse lado,<br><strong>Rita e Rafael, da Mekie</strong>', 'Thank you for being here,<br><strong>Rita and Rafael, from Mekie</strong>', 'Gracias por estar ahí,<br><strong>Rita y Rafael, de Mekie</strong>'],
+    ps: [
+      'P.S. Não precisas de código. O desconto já está nos preços e o pack aplica-se sozinho quando juntas as duas peças no carrinho. Só até às 23:59.',
+      'P.S. No code needed. The discount is already in the prices and the bundle applies itself when you add both pieces to the cart. Only until 23:59.',
+      'P.D. No necesitas código. El descuento ya está en los precios y el pack se aplica solo cuando juntas las dos prendas en la cesta. Solo hasta las 23:59.',
+    ],
+    skipBuyers: true,
   },
 ];
 
@@ -118,6 +162,10 @@ const TXT = {
     ['Envío gratis en Portugal desde 65 €', '14 días para cambiar o devolver', 'MB WAY, Multibanco y tarjeta'],
   ],
   banner: ['-15% EM HOODIES, CREWNECKS E T-SHIRTS', '15% OFF HOODIES, CREWNECKS AND T-SHIRTS', '-15% EN HOODIES, CREWNECKS Y CAMISETAS'],
+  today: ['Hoje', 'Today', 'Hoy'],
+  tomorrow: ['Amanhã', 'Tomorrow', 'Mañana'],
+  save: ['Poupas', 'You save', 'Ahorras'],
+  compareTitle: ['O que muda à meia-noite', 'What changes at midnight', 'Lo que cambia a medianoche'],
   ends: ['Acaba segunda, 30 de novembro, às 23:59', 'Ends Monday 30 November at 23:59', 'Termina el lunes 30 de noviembre a las 23:59'],
 };
 
@@ -180,10 +228,11 @@ export function campaignHtml(c: Campaign, lang: Lang, leave: string) {
     const low = lowStockLines(lang);
     const rv = c.review ? reviewsByName[c.review[0]]?.[c.review[1]] : undefined;
     const body = `
-    ${c.hero ? `<a href="${home}"><img src="${site.url}${c.hero}" width="520" alt="" style="display:block;width:100%;height:auto;border:0;border-radius:6px;margin:0 0 16px"></a>` : ''}
-    <p style="margin:0 0 18px;padding:13px 14px;background:#e10600;color:#ffffff;font-weight:bold;text-align:center;letter-spacing:1px;font-size:14px;line-height:1.4">${TXT.banner[i]}<br><span style="font-weight:normal;font-size:12.5px;letter-spacing:.5px">${TXT.ends[i]}</span></p>
+    ${c.hero ? `<a href="${home}"><img src="${site.url}${c.hero.replace('{lang}', lang)}" width="520" alt="" style="display:block;width:100%;height:auto;border:0;border-radius:6px;margin:0 0 16px"></a>` : ''}
+    <p style="margin:0 0 18px;padding:13px 14px;background:#e10600;color:#ffffff;font-weight:bold;text-align:center;letter-spacing:1px;font-size:14px;line-height:1.4">${(c.banner ?? TXT.banner)[i]}<br><span style="font-weight:normal;font-size:12.5px;letter-spacing:.5px">${(c.ends ?? TXT.ends)[i]}</span></p>
     ${c.intro ? `<p style="font-size:17px;line-height:1.55;margin:0 0 6px">${escapeHtml(c.intro[i])}</p>` : ''}
     ${shopBtn(c.button[i])}
+    ${c.compare ? compareBlock(c, lang) : ''}
     <p style="margin:26px 0 8px">${escapeHtml(c.body[i])}</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 6px">${pickRows}</table>
     ${low.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 0;background:#fff4f3;border:1px solid #f3c7c3;border-radius:6px"><tr><td style="padding:12px 14px;font-size:13.5px;line-height:1.6">
@@ -197,6 +246,7 @@ export function campaignHtml(c: Campaign, lang: Lang, leave: string) {
     ${c.malas ? malasBlock(c, lang) : ''}
     ${c.natal ? `<p style="margin:28px 0 0;padding:14px 16px;border-left:3px solid #1f1f1f;background:#f5f5f4;font-size:14.5px;line-height:1.55">${escapeHtml(c.natal[i])}</p>` : ''}
     ${c.sign ? `<p style="margin:30px 0 0;font-size:15px;line-height:1.6">${c.sign[i]}</p>` : ''}
+    ${c.ps ? `<p style="margin:18px 0 0;font-size:14.5px;line-height:1.55">${escapeHtml(c.ps[i])}</p>${shopBtn(c.button[i])}` : ''}
     <p style="font-size:12px;color:#5c5c5c;margin-top:28px">${whyText(lang, leave)}</p>`;
     return layout(c.title[i], body, lang, c.preheader?.[i] ?? '');
   }
@@ -211,6 +261,29 @@ export function campaignHtml(c: Campaign, lang: Lang, leave: string) {
     <p style="font-size:12px;color:#5c5c5c;margin-top:28px">${useT(lang)('bf.auto')}</p>
     <p style="font-size:12px;color:#5c5c5c">${whyText(lang, leave)}</p>`;
   return layout(c.title[i], body, lang);
+}
+
+/* hoje e amanhã lado a lado: o preço de uma peça de cada tipo e do melhor pack */
+function compareBlock(c: Campaign, lang: Lang) {
+  const i = ix(lang);
+  const lines: [string, number, number, string][] = [];
+  for (const k of ['hoodie', 'crewneck', 'tshirt'] as Kind[]) {
+    const p = products.find((x) => x.slug === show[k]) ?? products.find((x) => kindOf(x) === k);
+    if (p && p.price < p.regularPrice) lines.push([trName(p.name, lang), p.price, p.regularPrice, `${site.url}${href(lang, `/produto/${p.slug}/`)}?${utm(c.id)}`]);
+  }
+  const best = [...packs()].sort((a, b) => (b.normal - b.price) - (a.normal - a.price))[0];
+  if (best) lines.push([useT(lang)(`pack.${best.id}` as never), best.price, best.normal, `${site.url}${href(lang, `/pack/${best.id}/`)}?${utm(c.id)}`]);
+  if (!lines.length) return '';
+  const th = 'padding:10px 8px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#5c5c5c;text-align:right;font-weight:bold';
+  return `
+    <p style="margin:30px 0 8px;font-size:16px;font-weight:bold">${TXT.compareTitle[i]}</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e2df;border-radius:6px;border-collapse:separate;overflow:hidden">
+      <tr style="background:#f5f5f4"><td style="${th};text-align:left"></td><td style="${th};color:#e10600">${TXT.today[i]}</td><td style="${th}">${TXT.tomorrow[i]}</td></tr>
+      ${lines.map(([name, now, normal, url]) => `<tr>
+        <td style="padding:12px 8px;border-top:1px solid #e2e2df;font-size:14px"><a href="${url}" style="color:#1f1f1f;font-weight:bold;text-decoration:none">${escapeHtml(name)}</a><br><span style="font-size:12px;color:#1f7a4d">${TXT.save[i]} ${amount(normal - now, lang)}</span></td>
+        <td style="padding:12px 8px;border-top:1px solid #e2e2df;text-align:right;font-size:18px;font-weight:bold;color:#e10600;white-space:nowrap">${amount(now, lang)}</td>
+        <td style="padding:12px 8px;border-top:1px solid #e2e2df;text-align:right;font-size:15px;color:#5c5c5c;white-space:nowrap">${amount(normal, lang)}</td></tr>`).join('')}
+    </table>`;
 }
 
 function malasBlock(c: Campaign, lang: Lang) {
@@ -252,6 +325,8 @@ export async function sendCampaign(sql: any, id: string) {
     select ${id}, s.email from subscribers s
     where s.unsubscribed_at is null
       and not exists (select 1 from campaign_sends cs where cs.campaign = ${id} and cs.email = s.email)
+      and (${!c.skipBuyers} or not exists (select 1 from orders o where lower(o.email) = lower(s.email)
+        and o.status in ('paga', 'enviada', 'entregue') and o.created_at >= ${new Date(promo.start)}))
     on conflict do nothing
     returning email, (select token from subscribers where email = campaign_sends.email) as token,
       (select lang from subscribers where email = campaign_sends.email) as lang`;
