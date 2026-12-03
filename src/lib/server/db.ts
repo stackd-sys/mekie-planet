@@ -294,6 +294,11 @@ async function setup() {
     insert into discount_codes (code, kind, value, welcome, once_per_email, notes)
     values (${site.welcomeCode}, 'percent', ${site.welcomeDiscount}, true, true, 'Boas-vindas da newsletter')
     on conflict (code) do nothing`;
+  /* código de Natal da newsletter: -15% até 14 de dezembro, uma vez por pessoa (cada encomenda só leva um código) */
+  await db`
+    insert into discount_codes (code, kind, value, welcome, once_per_email, ends_at, notes)
+    values ('NATAL15', 'percent', 15, false, true, '2026-12-14', 'Newsletter de Natal: não acumula com outros códigos')
+    on conflict (code) do nothing`;
 }
 
 /** Cliente da base de dados com o esquema garantido. */

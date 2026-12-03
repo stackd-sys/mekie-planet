@@ -21,6 +21,11 @@ type Campaign = {
   preheader?: Text; hero?: string; picks?: string[]; trust?: boolean; review?: [string, number]; sign?: Text;
   /* faixa vermelha e prazo próprios; comparação hoje/amanhã; P.S. no fim; não enviar a quem já comprou na promoção */
   banner?: Text; ends?: Text; compare?: boolean; ps?: Text; skipBuyers?: boolean;
+  /* Natal: código em destaque, prendas por orçamento, prazos e cartão presente */
+  code?: { code: string; pct: number; note: Text };
+  gifts?: { title: Text; slugs: string[] }[];
+  deadlines?: { title: Text; items: [Text, Text][] };
+  giftCard?: Text;
 };
 
 export const campaigns: Campaign[] = [
@@ -126,6 +131,64 @@ export const campaigns: Campaign[] = [
     ],
     skipBuyers: true,
   },
+  {
+    id: 'natal-15',
+    date: '2026-12-03',
+    label: 'Natal: código NATAL15 (-15%)',
+    subject: ['As tuas prendas de Natal com -15%', 'Your Christmas gifts with 15% off', 'Tus regalos de Navidad con -15%'],
+    preheader: [
+      'Código NATAL15: -15% em toda a loja até 14 de dezembro. Ideias de prendas e os prazos para chegar antes do Natal.',
+      'Code NATAL15: 15% off the whole shop until 14 December. Gift ideas and the dates to get it before Christmas.',
+      'Código NATAL15: -15% en toda la tienda hasta el 14 de diciembre. Ideas de regalo y las fechas para que llegue antes de Navidad.',
+    ],
+    title: ['Prendas de Natal', 'Christmas gifts', 'Regalos de Navidad'],
+    hero: '/images/email/natal-{lang}.jpg',
+    intro: [
+      'O Natal está a chegar e nós sabemos como é: a lista de prendas cresce e o tempo encolhe. Por isso juntámos tudo numa só mensagem: um código de desconto, ideias para todos os orçamentos e as datas para chegar a tempo.',
+      'Christmas is coming and we know how it goes: the gift list gets longer and time gets shorter. So we put everything in one message: a discount code, ideas for every budget and the dates to get it in time.',
+      'La Navidad está llegando y ya sabemos cómo es: la lista de regalos crece y el tiempo se encoge. Por eso lo hemos juntado todo en un solo mensaje: un código de descuento, ideas para todos los presupuestos y las fechas para que llegue a tiempo.',
+    ],
+    code: {
+      code: 'NATAL15', pct: 15,
+      note: [
+        'Escreve o código no checkout. Válido até 14 de dezembro, uma vez por pessoa. Não acumula com outros códigos nem se aplica a cartões presente.',
+        'Enter the code at checkout. Valid until 14 December, once per person. It cannot be combined with other codes and does not apply to gift cards.',
+        'Escribe el código en el checkout. Válido hasta el 14 de diciembre, una vez por persona. No se acumula con otros códigos ni se aplica a tarjetas regalo.',
+      ],
+    },
+    body: [
+      'Bordadas e feitas à mão em Portugal, para quem gosta de coisas com história.',
+      'Embroidered and handmade in Portugal, for people who like things with a story.',
+      'Bordadas y hechas a mano en Portugal, para quien aprecia las cosas con historia.',
+    ],
+    gifts: [
+      { title: ['Até 25€', 'Up to €25', 'Hasta 25 €'], slugs: ['meias-esqueleto', 'scrunchie-dourado', 'tote-bag-cogumelos-bege', 'mala-crochet-s-verde'] },
+      { title: ['Até 50€', 'Up to €50', 'Hasta 50 €'], slugs: ['cap-mekie-black', 'mala-crochet-m-rosa', 'bucket-hat-mekie', 'tshirt-khaki-cogumelos'] },
+      { title: ['Para quem merece tudo', 'For someone who deserves it all', 'Para quien se lo merece todo'], slugs: ['hoodie-cogumelos', 'hoodie-amarelo-pastel-esqueleto', 'crewneck-planetas-cru', 'crewneck-mekie-preta'] },
+    ],
+    deadlines: {
+      title: ['Para chegar antes do Natal', 'To arrive before Christmas', 'Para que llegue antes de Navidad'],
+      items: [
+        [['Malas de crochet e scrunchies', 'Crochet bags and scrunchies', 'Bolsos de ganchillo y scrunchies'], ['até amanhã, 4 de dezembro (são feitos à mão, um a um)', 'by tomorrow, 4 December (each one is handmade)', 'hasta mañana, 4 de diciembre (se hacen a mano, uno a uno)']],
+        [['Restantes peças, em Portugal', 'Everything else, in Portugal', 'El resto, en Portugal'], ['até 14 de dezembro', 'by 14 December', 'hasta el 14 de diciembre']],
+        [['Cartão presente', 'Gift card', 'Tarjeta regalo'], ['até dia 24, chega por email na hora', 'until the 24th, it arrives by email straight away', 'hasta el día 24, llega por email al momento']],
+      ],
+    },
+    giftCard: [
+      'Não sabes o tamanho ou a cor preferida? Oferece um cartão presente. Escolhes o valor, chega por email e quem o recebe escolhe à vontade.',
+      'Not sure about the size or favourite colour? Give a gift card. You choose the amount, it arrives by email and they choose what they like.',
+      '¿No sabes la talla o el color favorito? Regala una tarjeta regalo. Eliges el importe, llega por email y quien la recibe elige lo que quiera.',
+    ],
+    button: ['Escolher prendas', 'Choose gifts', 'Elegir regalos'],
+    trust: true,
+    review: ['Hoodie Cogumelos', 0],
+    sign: ['Boas festas,<br><strong>Rita e Rafael, da Mekie</strong>', 'Happy holidays,<br><strong>Rita and Rafael, from Mekie</strong>', 'Felices fiestas,<br><strong>Rita y Rafael, de Mekie</strong>'],
+    ps: [
+      'P.S. O código NATAL15 acaba a 14 de dezembro, o último dia para as encomendas chegarem antes do Natal em Portugal.',
+      'P.S. The NATAL15 code ends on 14 December, the last day for orders to arrive in Portugal before Christmas.',
+      'P.D. El código NATAL15 termina el 14 de diciembre, el último día para que los pedidos lleguen a Portugal antes de Navidad.',
+    ],
+  },
 ];
 
 const ix = (lang: Lang) => (lang === 'en' ? 1 : lang === 'es' ? 2 : 0);
@@ -206,6 +269,7 @@ export function campaignHtml(c: Campaign, lang: Lang, leave: string) {
   const rows = [list.slice(0, 2), list.slice(2, 4)].map((r) => `<tr>${r.map(cell).join('')}</tr>`).join('');
   const shopBtn = (label: string, url = home, color = '#e10600') =>
     `<p style="text-align:center;margin:22px 0 6px"><a href="${url}" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;padding:15px 32px;border-radius:999px;font-size:13px;letter-spacing:1.5px;font-weight:bold">${escapeHtml(label.toUpperCase())}</a></p>`;
+  if (c.gifts) return natalHtml(c, lang, leave, home, shopBtn);
   if (c.picks) {
     const picks = pickProducts(c.picks);
     const card = (p: Product) => {
@@ -261,6 +325,78 @@ export function campaignHtml(c: Campaign, lang: Lang, leave: string) {
     <p style="font-size:12px;color:#5c5c5c;margin-top:28px">${useT(lang)('bf.auto')}</p>
     <p style="font-size:12px;color:#5c5c5c">${whyText(lang, leave)}</p>`;
   return layout(c.title[i], body, lang);
+}
+
+/* email de Natal: código em destaque, prendas por orçamento com o preço já com o código, prazos e cartão presente */
+function natalHtml(c: Campaign, lang: Lang, leave: string, home: string, shopBtn: (label: string, url?: string, color?: string) => string) {
+  const i = ix(lang);
+  const green = '#123524', red = '#c8102e';
+  const k = c.code!;
+  const withCode = (p: number) => Math.round(p * (100 - k.pct)) / 100;
+  const L = {
+    off: [`-${k.pct}% em toda a loja`, `${k.pct}% off the whole shop`, `-${k.pct}% en toda la tienda`][i],
+    codeWord: ['O teu código', 'Your code', 'Tu código'][i],
+    withCode: (n: string) => [`${n} com ${k.code}`, `${n} with ${k.code}`, `${n} con ${k.code}`][i],
+    see: ['Ver', 'See', 'Ver'][i],
+    giftTitle: ['Cartão presente', 'Gift card', 'Tarjeta regalo'][i],
+    giftBtn: ['Oferecer um cartão', 'Give a gift card', 'Regalar una tarjeta'][i],
+  };
+  const coupon = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;background:${green};border-radius:8px"><tr><td align="center" style="padding:22px 18px 20px;color:#ffffff">
+      <p style="margin:0;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#f3d38b">${L.codeWord}</p>
+      <p style="margin:10px 0 6px"><span style="display:inline-block;border:2px dashed #f3d38b;padding:10px 22px;font-size:30px;font-weight:bold;letter-spacing:4px;color:#ffffff">${k.code}</span></p>
+      <p style="margin:8px 0 0;font-size:18px;font-weight:bold">${escapeHtml(L.off)}</p>
+      <p style="margin:8px 0 0;font-size:12.5px;line-height:1.5;color:#d9e3dc">${escapeHtml(k.note[i])}</p>
+    </td></tr></table>`;
+  const card = (p: Product) => {
+    const url = `${site.url}${href(lang, `/produto/${p.slug}/`)}?${utm(c.id)}`;
+    return `<td width="50%" style="padding:6px;vertical-align:top">
+      <a href="${url}" style="display:block;text-decoration:none;color:#1f1f1f;background:#ffffff;border:1px solid #e2e2df;border-radius:6px;overflow:hidden">
+        <img src="${site.url}${jpg(p.images[0])}" width="260" alt="${escapeHtml(`${trName(p.name, lang)} ${trColor(p.color, lang)}`)}" style="display:block;width:100%;height:auto;border:0;background:#f2f1ed">
+        <span style="display:block;padding:12px 12px 14px">
+          <span style="display:block;font-size:14px;font-weight:bold">${escapeHtml(trName(p.name, lang))}</span>
+          <span style="display:block;font-size:12px;color:#5c5c5c;margin-top:2px">${escapeHtml(trColor(p.color, lang))}</span>
+          <span style="display:block;margin-top:8px;font-size:15px;color:#5c5c5c"><s>${amount(p.price, lang)}</s></span>
+          <span style="display:block;font-size:17px;font-weight:bold;color:${red}">${escapeHtml(L.withCode(amount(withCode(p.price), lang)))}</span>
+        </span>
+      </a></td>`;
+  };
+  const groups = c.gifts!.map((g) => {
+    const items = pickProducts(g.slugs);
+    if (!items.length) return '';
+    const rows = [items.slice(0, 2), items.slice(2, 4)].filter((r) => r.length).map((r) => `<tr>${r.map(card).join('')}${r.length === 1 ? '<td width="50%"></td>' : ''}</tr>`).join('');
+    return `<p style="margin:28px 0 8px;font-size:17px;font-weight:bold;color:${green}">${escapeHtml(g.title[i])}</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>`;
+  }).join('');
+  const dl = c.deadlines ? `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:30px 0 0;border:2px solid ${green};border-radius:8px"><tr><td style="padding:18px 18px 8px">
+      <p style="margin:0 0 10px;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;font-weight:bold;color:${green}">${escapeHtml(c.deadlines.title[i])}</p>
+      ${c.deadlines.items.map(([a, b]) => `<p style="margin:0 0 10px;font-size:14.5px;line-height:1.5"><strong>${escapeHtml(a[i])}</strong>: ${escapeHtml(b[i])}</p>`).join('')}
+    </td></tr></table>` : '';
+  const gc = c.giftCard ? `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;background:#f2f1ed;border-radius:8px"><tr><td align="center" style="padding:22px 20px 24px">
+      <p style="margin:0 0 8px;font-size:20px;font-weight:bold">${L.giftTitle}</p>
+      <p style="margin:0 0 16px;font-size:14.5px;line-height:1.55">${escapeHtml(c.giftCard[i])}</p>
+      <a href="${site.url}${href(lang, '/cartao-presente/')}?${utm(c.id)}" style="display:inline-block;background:#1f1f1f;color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:999px;font-size:12px;letter-spacing:1.5px;font-weight:bold">${L.giftBtn.toUpperCase()}</a>
+    </td></tr></table>` : '';
+  const rv = c.review ? reviewsByName[c.review[0]]?.[c.review[1]] : undefined;
+  const btn = (l: string) => shopBtn(l, home, red);
+  const body = `
+    ${c.hero ? `<a href="${home}"><img src="${site.url}${c.hero.replace('{lang}', lang)}" width="520" alt="" style="display:block;width:100%;height:auto;border:0;border-radius:6px;margin:0 0 16px"></a>` : ''}
+    ${coupon}
+    ${c.intro ? `<p style="font-size:17px;line-height:1.55;margin:0 0 6px">${escapeHtml(c.intro[i])}</p>` : ''}
+    ${btn(c.button[i])}
+    ${dl}
+    <p style="margin:26px 0 0">${escapeHtml(c.body[i])}</p>
+    ${groups}
+    ${btn(c.button[i])}
+    ${gc}
+    ${c.trust ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;border-top:1px solid #e2e2df;border-bottom:1px solid #e2e2df"><tr>${TXT.trust[i].map((x) => `<td width="33%" style="padding:14px 6px;text-align:center;font-size:12px;line-height:1.4;color:#1f1f1f">${x}</td>`).join('')}</tr></table>` : ''}
+    ${rv ? `<p style="margin:26px 0 0;text-align:center;font-size:15px;line-height:1.6;font-style:italic">“${escapeHtml(rv.text)}”</p><p style="margin:6px 0 0;text-align:center;font-size:12.5px;color:#5c5c5c"><span style="color:#e1a400;letter-spacing:2px">★★★★★</span> ${escapeHtml(rv.author)}, ${escapeHtml(trName(c.review![0], lang))}</p>` : ''}
+    ${c.sign ? `<p style="margin:30px 0 0;font-size:15px;line-height:1.6">${c.sign[i]}</p>` : ''}
+    ${c.ps ? `<p style="margin:18px 0 0;font-size:14.5px;line-height:1.55">${escapeHtml(c.ps[i])}</p>${btn(c.button[i])}` : ''}
+    <p style="font-size:12px;color:#5c5c5c;margin-top:28px">${whyText(lang, leave)}</p>`;
+  return layout(c.title[i], body, lang, c.preheader?.[i] ?? '');
 }
 
 /* hoje e amanhã lado a lado: o preço de uma peça de cada tipo e do melhor pack */
