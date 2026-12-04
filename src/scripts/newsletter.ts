@@ -83,7 +83,7 @@ export type GiftStatus = {
 export const giftCheck = (code: string) => call<GiftStatus>({ action: 'gift', code: code.trim().toUpperCase() });
 
 export type CodeStatus =
-  | { status: 'ok'; code: string; kind: 'percent' | 'fixed'; value: number; welcome: boolean }
+  | { status: 'ok'; code: string; kind: 'percent' | 'fixed'; value: number; welcome: boolean; excluded?: string[] }
   | { status: 'invalid'; message: string };
 
 /** Valida um código de desconto no CRM (goods: valor dos artigos físicos). */

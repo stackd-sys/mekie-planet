@@ -173,6 +173,8 @@ create table if not exists discount_codes (
   created_at timestamptz not null default now()
 );
 
+alter table discount_codes add column if not exists excluded_categories text[] not null default '{}';
+
 create table if not exists code_uses (
   id serial primary key,
   code text not null,
@@ -299,6 +301,9 @@ async function setup() {
     insert into discount_codes (code, kind, value, welcome, once_per_email, ends_at, notes)
     values ('NATAL15', 'percent', 15, false, true, '2026-12-14', 'Newsletter de Natal: não acumula com outros códigos')
     on conflict (code) do nothing`;
+  /* as malas não levam o NATAL15 (uma só vez: depois manda o que estiver no CRM) */
+  const [first] = await db`insert into settings (key, value) values ('mig_natal15_malas', ${db.json({ at: new Date().toISOString() })}) on conflict (key) do nothing returning key`;
+  if (first) await db`update discount_codes set excluded_categories = '{malas}' where code = 'NATAL15'`;
 }
 
 /** Cliente da base de dados com o esquema garantido. */

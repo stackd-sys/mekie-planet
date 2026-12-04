@@ -25,7 +25,7 @@ export const POST: APIRoute = async ({ request }) => {
 
     if (action === 'code') {
       const r = await checkCode(cut('code', 40), email, Number(p.get('goods')) || 0, lang);
-      return json(r.ok ? { status: 'ok', code: r.code, kind: r.kind, value: r.value, welcome: r.welcome } : { status: 'invalid', message: r.message });
+      return json(r.ok ? { status: 'ok', code: r.code, kind: r.kind, value: r.value, welcome: r.welcome, excluded: r.excluded } : { status: 'invalid', message: r.message });
     }
 
     if (!isEmail(email)) return json({ status: 'error', error: 'email inválido' }, 400);

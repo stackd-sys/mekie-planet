@@ -103,7 +103,7 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
   const CODE = newsletter.CODE;
   const RATE = 0.1;
   /* Código de desconto aplicado: validado no CRM; sem CRM, só o de boas-vindas */
-  type Discount = { code: string; kind: 'percent' | 'fixed'; value: number };
+  type Discount = { code: string; kind: 'percent' | 'fixed'; value: number; excluded?: string[] };
   let discount: Discount | null = null;
   let applied = '';
   try { applied = localStorage.getItem('mekie-code-applied') || ''; } catch {}
@@ -124,7 +124,7 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
     const goods = cart.goodsSubtotal;
     /* packs da promoção; os códigos só contam as peças sem promoção e fora de packs */
     const pack = cart.packs.discount;
-    const base = cart.codeSubtotal;
+    const base = cart.codeSubtotalFor(discount?.excluded ?? []);
     const disc = !discount ? 0 : Math.round((discount.kind === 'percent' ? base * discount.value / 100 : Math.min(discount.value, base)) * 100) / 100;
     /* o envio grátis conta os artigos físicos já com o preço dos packs, antes do código */
     const ship = shippingCost(zone(), goods - pack, cart.grams);
@@ -142,8 +142,10 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
       try {
         const email = document.querySelector<HTMLInputElement>('[name=email]')?.value || '';
         const res = await newsletter.codeCheck(value, email, cart.codeSubtotal);
+        const ex = res.status === 'ok' ? res.excluded ?? [] : [];
         if (res.status === 'ok' && cart.codeSubtotal <= 0) message = tc('co.codePromo');
-        else if (res.status === 'ok') result = { code: res.code, kind: res.kind, value: res.value };
+        else if (res.status === 'ok' && cart.codeSubtotalFor(ex) <= 0) message = tc('co.codeExcluded');
+        else if (res.status === 'ok') result = { code: res.code, kind: res.kind, value: res.value, excluded: ex };
         else if (res.status === 'invalid') message = res.message;
         else result = welcomeFallback(value);
       } catch {

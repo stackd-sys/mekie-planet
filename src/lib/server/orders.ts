@@ -21,6 +21,8 @@ export type OrderLine = {
   qty: number; price: number; grams: number; digital: boolean; madeToOrder: boolean;
   /** promoção: tipo de peça para os packs e se já tem desconto */
   kind?: Kind; onSale?: boolean;
+  /** categoria (para códigos que excluem algumas) */
+  category?: string;
 };
 
 export type Customer = {
@@ -35,7 +37,7 @@ export const isEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.
 /* ---------- Códigos de desconto ---------- */
 
 export type CodeCheck =
-  | { ok: true; code: string; kind: 'percent' | 'fixed'; value: number; welcome: boolean }
+  | { ok: true; code: string; kind: 'percent' | 'fixed'; value: number; welcome: boolean; excluded: string[] }
   | { ok: false; message: string };
 
 export async function checkCode(rawCode: string, email: string, goods: number, lang: Lang = 'pt'): Promise<CodeCheck> {
@@ -63,7 +65,7 @@ export async function checkCode(rawCode: string, email: string, goods: number, l
     const [u] = await sql<any[]>`select 1 from code_uses u where code = ${c.code} and email = ${mail} and not exists (select 1 from orders o where o.number = u.order_number and (o.status = 'cancelada' or (o.status = 'pendente' and o.stripe_session <> '')))`;
     if (u) return { ok: false, message: t('code.used', { code: c.code }) };
   }
-  return { ok: true, code: c.code, kind: c.kind, value: Number(c.value), welcome: c.welcome };
+  return { ok: true, code: c.code, kind: c.kind, value: Number(c.value), welcome: c.welcome, excluded: (c.excluded_categories ?? []) as string[] };
 }
 
 /* ---------- Cartões presente ---------- */
@@ -181,7 +183,7 @@ export async function priceOrder(raw: RawLine[], country: string, codeRaw: strin
       errors.push(stock > 0 ? t('err.only', { n: stock, name: nameOf(p, size) }) : t('err.soldout', { name: nameOf(p, size) }));
       continue;
     }
-    lines.push({ id, slug: p.slug, name: p.name, color: p.customizable ? '' : p.color, size, custom, qty, price, grams: weightOf(p), digital: false, madeToOrder: Boolean(p.madeToOrderDays), kind: kindOf(p), onSale: price < base });
+    lines.push({ id, slug: p.slug, name: p.name, color: p.customizable ? '' : p.color, size, custom, qty, price, grams: weightOf(p), digital: false, madeToOrder: Boolean(p.madeToOrderDays), kind: kindOf(p), onSale: price < base, category: p.category });
   }
 
   const dest = destinations.find((d) => d.name === country) ?? destinations[0];
@@ -195,15 +197,18 @@ export async function priceOrder(raw: RawLine[], country: string, codeRaw: strin
   /* o envio grátis conta os artigos físicos já com o preço dos packs */
   const shipping = shippingCost(dest.zone as Zone, round(goods - packDiscount), grams);
   /* os códigos só descontam peças sem promoção e fora de packs */
-  const codeBase = round(lines.reduce((n, l, i) => n + (l.digital || l.onSale || packs.packedKeys.has(String(i)) ? 0 : l.qty * l.price), 0));
+  const baseFor = (excluded: string[]) => round(lines.reduce((n, l, i) => n + (l.digital || l.onSale || packs.packedKeys.has(String(i)) || (l.category && excluded.includes(l.category)) ? 0 : l.qty * l.price), 0));
+  const codeBase = baseFor([]);
 
   let discount = 0, discountCode = '', codeError = '';
   if (clean(codeRaw)) {
     const c = await checkCode(codeRaw, email, codeBase, lang);
+    const base = c.ok ? baseFor(c.excluded) : 0;
     if (c.ok && codeBase <= 0) codeError = t('code.promo');
+    else if (c.ok && base <= 0) codeError = t('code.excluded');
     else if (c.ok) {
       discountCode = c.code;
-      discount = round(c.kind === 'percent' ? codeBase * c.value / 100 : Math.min(c.value, codeBase));
+      discount = round(c.kind === 'percent' ? base * c.value / 100 : Math.min(c.value, base));
     } else codeError = c.message;
   }
 

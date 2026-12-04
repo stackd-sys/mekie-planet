@@ -6,6 +6,10 @@ import { db } from '../../../lib/server/db';
 import { euro, date } from '../../../lib/server/format';
 import { postForm, done, str, num } from '../../../lib/server/admin';
 import { site } from '../../../data/site';
+import { categories, products } from '../../../data/products';
+/* categorias com peças (as que um código pode excluir) */
+const cats = categories.filter((c) => products.some((p) => p.category === c.slug));
+const catName = (slug: string) => categories.find((c) => c.slug === slug)?.name ?? slug;
 
 const sql = await db();
 const f = await postForm(Astro);
@@ -26,11 +30,12 @@ if (f) {
       once_per_email: f.get('once_per_email') === 'on',
       min_subtotal: num(f, 'min_subtotal') ?? 0,
       notes: str(f, 'notes'),
+      excluded_categories: f.getAll('excluded').map(String).filter((x) => cats.some((c) => c.slug === x)),
     };
     await sql`
       insert into discount_codes ${sql(row as Record<string, unknown>)}
       on conflict (code) do update set kind = excluded.kind, value = excluded.value, active = excluded.active, starts_at = excluded.starts_at,
-        ends_at = excluded.ends_at, max_uses = excluded.max_uses, once_per_email = excluded.once_per_email, min_subtotal = excluded.min_subtotal, notes = excluded.notes`;
+        ends_at = excluded.ends_at, max_uses = excluded.max_uses, once_per_email = excluded.once_per_email, min_subtotal = excluded.min_subtotal, notes = excluded.notes, excluded_categories = excluded.excluded_categories`;
     return done(Astro, `Código ${code} guardado.`);
   }
   if (action === 'toggle') {
@@ -62,7 +67,7 @@ const d = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) 
           <tr>
             <td><strong>{c.code}</strong>{c.notes && <><br /><span class="muted">{c.notes}</span></>}</td>
             <td>{c.kind === 'percent' ? `${Number(c.value)}%` : euro(c.value)}</td>
-            <td class="muted">{[c.welcome && 'Só subscritores', c.once_per_email && '1 por cliente', c.max_uses && `máx. ${c.max_uses}`, Number(c.min_subtotal) > 0 && `mín. ${euro(c.min_subtotal)}`, c.starts_at && `desde ${date(c.starts_at)}`, c.ends_at && `até ${date(c.ends_at)}`].filter(Boolean).join(' · ') || '—'}</td>
+            <td class="muted">{[c.welcome && 'Só subscritores', c.once_per_email && '1 por cliente', c.max_uses && `máx. ${c.max_uses}`, Number(c.min_subtotal) > 0 && `mín. ${euro(c.min_subtotal)}`, c.starts_at && `desde ${date(c.starts_at)}`, c.ends_at && `até ${date(c.ends_at)}`, c.excluded_categories?.length && `exceto ${c.excluded_categories.map(catName).join(', ')}`].filter(Boolean).join(' · ') || '—'}</td>
             <td class="num">{c.uses}</td>
             <td class="num">{euro(c.revenue)}</td>
             <td class="num">{euro(c.given)}</td>
@@ -91,6 +96,12 @@ const d = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) 
         <label>Acaba<input name="ends_at" type="date" value={d(edit?.ends_at)} /></label>
       </div>
       <label>Notas<input name="notes" value={edit?.notes ?? ''} placeholder="Ex.: parceria com @joana, 10% de comissão" /></label>
+      <fieldset style="border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:0">
+        <legend style="font-size:13px;color:var(--soft);padding:0 6px">Não se aplica a</legend>
+        <div class="bar" style="margin:0;flex-wrap:wrap">
+          {cats.map((c) => <label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" name="excluded" value={c.slug} checked={edit?.excluded_categories?.includes(c.slug)} /> {c.name}</label>)}
+        </div>
+      </fieldset>
       <div class="bar" style="margin:0">
         <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="active" checked={edit ? edit.active : true} /> Ativo</label>
         <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="once_per_email" checked={edit ? edit.once_per_email : true} /> Uma vez por cliente</label>

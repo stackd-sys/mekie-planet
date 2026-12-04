@@ -22,7 +22,7 @@ type Campaign = {
   /* faixa vermelha e prazo próprios; comparação hoje/amanhã; P.S. no fim; não enviar a quem já comprou na promoção */
   banner?: Text; ends?: Text; compare?: boolean; ps?: Text; skipBuyers?: boolean;
   /* Natal: código em destaque, prendas por orçamento, prazos e cartão presente */
-  code?: { code: string; pct: number; note: Text };
+  code?: { code: string; pct: number; note: Text; excluded?: string[] };
   gifts?: { title: Text; slugs: string[] }[];
   deadlines?: { title: Text; items: [Text, Text][] };
   giftCard?: Text;
@@ -137,23 +137,23 @@ export const campaigns: Campaign[] = [
     label: 'Natal: código NATAL15 (-15%)',
     subject: ['As tuas prendas de Natal com -15%', 'Your Christmas gifts with 15% off', 'Tus regalos de Navidad con -15%'],
     preheader: [
-      'Código NATAL15: -15% em toda a loja até 14 de dezembro. Ideias de prendas e os prazos para chegar antes do Natal.',
-      'Code NATAL15: 15% off the whole shop until 14 December. Gift ideas and the dates to get it before Christmas.',
-      'Código NATAL15: -15% en toda la tienda hasta el 14 de diciembre. Ideas de regalo y las fechas para que llegue antes de Navidad.',
+      'Código NATAL15: -15% em toda a loja (exceto malas) até 14 de dezembro. Ideias de prendas e os prazos para chegar antes do Natal.',
+      'Code NATAL15: 15% off the whole shop (except bags) until 14 December. Gift ideas and the dates to get it before Christmas.',
+      'Código NATAL15: -15% en toda la tienda (excepto bolsos) hasta el 14 de diciembre. Ideas de regalo y las fechas para que llegue antes de Navidad.',
     ],
     title: ['Prendas de Natal', 'Christmas gifts', 'Regalos de Navidad'],
-    hero: '/images/email/natal-{lang}.jpg',
+    hero: '/images/email/natal-v2-{lang}.jpg',
     intro: [
       'O Natal está a chegar e nós sabemos como é: a lista de prendas cresce e o tempo encolhe. Por isso juntámos tudo numa só mensagem: um código de desconto, ideias para todos os orçamentos e as datas para chegar a tempo.',
       'Christmas is coming and we know how it goes: the gift list gets longer and time gets shorter. So we put everything in one message: a discount code, ideas for every budget and the dates to get it in time.',
       'La Navidad está llegando y ya sabemos cómo es: la lista de regalos crece y el tiempo se encoge. Por eso lo hemos juntado todo en un solo mensaje: un código de descuento, ideas para todos los presupuestos y las fechas para que llegue a tiempo.',
     ],
     code: {
-      code: 'NATAL15', pct: 15,
+      code: 'NATAL15', pct: 15, excluded: ['malas'],
       note: [
-        'Escreve o código no checkout. Válido até 14 de dezembro, uma vez por pessoa. Não acumula com outros códigos nem se aplica a cartões presente.',
-        'Enter the code at checkout. Valid until 14 December, once per person. It cannot be combined with other codes and does not apply to gift cards.',
-        'Escribe el código en el checkout. Válido hasta el 14 de diciembre, una vez por persona. No se acumula con otros códigos ni se aplica a tarjetas regalo.',
+        'Escreve o código no checkout. Válido até 14 de dezembro, uma vez por pessoa. Não acumula com outros códigos e não se aplica às malas de crochet nem a cartões presente.',
+        'Enter the code at checkout. Valid until 14 December, once per person. It cannot be combined with other codes and does not apply to crochet bags or gift cards.',
+        'Escribe el código en el checkout. Válido hasta el 14 de diciembre, una vez por persona. No se acumula con otros códigos y no se aplica a los bolsos de ganchillo ni a tarjetas regalo.',
       ],
     },
     body: [
@@ -169,7 +169,7 @@ export const campaigns: Campaign[] = [
     deadlines: {
       title: ['Para chegar antes do Natal', 'To arrive before Christmas', 'Para que llegue antes de Navidad'],
       items: [
-        [['Malas de crochet e scrunchies', 'Crochet bags and scrunchies', 'Bolsos de ganchillo y scrunchies'], ['até amanhã, 4 de dezembro (são feitos à mão, um a um)', 'by tomorrow, 4 December (each one is handmade)', 'hasta mañana, 4 de diciembre (se hacen a mano, uno a uno)']],
+        [['Malas de crochet e scrunchies', 'Crochet bags and scrunchies', 'Bolsos de ganchillo y scrunchies'], ['são feitos à mão, um a um: encomenda já para chegarem a tempo', 'each one is handmade: order now so they arrive in time', 'se hacen a mano, uno a uno: pídelos ya para que lleguen a tiempo']],
         [['Restantes peças, em Portugal', 'Everything else, in Portugal', 'El resto, en Portugal'], ['até 14 de dezembro', 'by 14 December', 'hasta el 14 de diciembre']],
         [['Cartão presente', 'Gift card', 'Tarjeta regalo'], ['até dia 24, chega por email na hora', 'until the 24th, it arrives by email straight away', 'hasta el día 24, llega por email al momento']],
       ],
@@ -334,7 +334,8 @@ function natalHtml(c: Campaign, lang: Lang, leave: string, home: string, shopBtn
   const k = c.code!;
   const withCode = (p: number) => Math.round(p * (100 - k.pct)) / 100;
   const L = {
-    off: [`-${k.pct}% em toda a loja`, `${k.pct}% off the whole shop`, `-${k.pct}% en toda la tienda`][i],
+    off: [`-${k.pct}% em toda a loja`, `${k.pct}% off the whole shop`, `-${k.pct}% en toda la tienda`][i] + (k.excluded?.includes('malas') ? [', exceto malas', ', except bags', ', excepto bolsos'][i] : ''),
+    noCode: ['Novidade, feita à mão', 'New, handmade', 'Novedad, hecho a mano'][i],
     codeWord: ['O teu código', 'Your code', 'Tu código'][i],
     withCode: (n: string) => [`${n} com ${k.code}`, `${n} with ${k.code}`, `${n} con ${k.code}`][i],
     see: ['Ver', 'See', 'Ver'][i],
@@ -356,8 +357,10 @@ function natalHtml(c: Campaign, lang: Lang, leave: string, home: string, shopBtn
         <span style="display:block;padding:12px 12px 14px">
           <span style="display:block;font-size:14px;font-weight:bold">${escapeHtml(trName(p.name, lang))}</span>
           <span style="display:block;font-size:12px;color:#5c5c5c;margin-top:2px">${escapeHtml(trColor(p.color, lang))}</span>
-          <span style="display:block;margin-top:8px;font-size:15px;color:#5c5c5c"><s>${amount(p.price, lang)}</s></span>
-          <span style="display:block;font-size:17px;font-weight:bold;color:${red}">${escapeHtml(L.withCode(amount(withCode(p.price), lang)))}</span>
+          ${k.excluded?.includes(p.category)
+            ? `<span style="display:block;margin-top:8px;font-size:12px;color:#5c5c5c">${L.noCode}</span><span style="display:block;font-size:17px;font-weight:bold">${amount(p.price, lang)}</span>`
+            : `<span style="display:block;margin-top:8px;font-size:15px;color:#5c5c5c"><s>${amount(p.price, lang)}</s></span>
+          <span style="display:block;font-size:17px;font-weight:bold;color:${red}">${escapeHtml(L.withCode(amount(withCode(p.price), lang)))}</span>`}
         </span>
       </a></td>`;
   };

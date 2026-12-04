@@ -858,6 +858,8 @@ export const cartInfo = (p: Product) => ({
   stock: p.stock, sizeStock: p.sizeStock, madeToOrderDays: p.madeToOrderDays, grams: weightOf(p),
   /* para os packs e para saber se a peça já está com desconto */
   kind: kindOf(p), onSale: p.price < p.regularPrice,
+  /* categoria: há códigos que não se aplicam a certas categorias (ex.: malas) */
+  category: p.category,
 });
 export const variantsOf = (p: Product) => products.filter((o) => o.name === p.name);
 export const discount = (p: Product) =>
