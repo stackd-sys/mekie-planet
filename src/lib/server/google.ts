@@ -13,7 +13,7 @@ function key(): Key {
   return JSON.parse(raw.trim().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8'));
 }
 
-async function accessToken() {
+export async function accessToken() {
   if (token && token.exp > Date.now() + 60_000) return token.value;
   const k = key();
   const now = Math.floor(Date.now() / 1000);
@@ -104,3 +104,30 @@ export async function gscQuery(body: Record<string, unknown>) {
 
 /** Data (AAAA-MM-DD) de há n dias */
 export const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+
+/** Propriedade do Search Console que respondeu (depois da primeira consulta) */
+export const gscSiteUrl = () => gscSite;
+
+/** Leitura simples da propriedade (ex.: 'sitemaps') */
+export async function gscGet(path: string) {
+  if (!gscSite) await gscQuery({ startDate: daysAgo(10), endDate: daysAgo(3) });
+  const res = await fetch(`https://searchconsole.googleapis.com/webmasters/v3/sites/${encodeURIComponent(gscSite)}/${path}`, {
+    headers: { Authorization: `Bearer ${await accessToken()}` },
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error?.message || `Search Console respondeu ${res.status}`);
+  return data;
+}
+
+/** Inspeção de URL: se a página está no índice do Google, quando foi visitada e que resultados ricos tem */
+export async function gscInspect(url: string) {
+  if (!gscSite) await gscQuery({ startDate: daysAgo(10), endDate: daysAgo(3) });
+  const res = await fetch('https://searchconsole.googleapis.com/v1/urlInspection/index:inspect', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ inspectionUrl: url, siteUrl: gscSite, languageCode: 'pt-PT' }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error?.message || `Inspeção respondeu ${res.status}`);
+  return data;
+}
