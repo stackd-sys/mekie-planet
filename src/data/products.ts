@@ -564,7 +564,7 @@ export const allProducts: Product[] = [
     regularPrice: 30,
     price: 30,
     stock: 0,
-    images: [img('cap-brown-1'), look('cap-brown-sweat-duo')],
+    images: [img('cap-brown-2'), look('cap-brown-sweat-duo')],
     description: '',
     details: cap,
   },
