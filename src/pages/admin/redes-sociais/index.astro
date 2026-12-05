@@ -1,0 +1,154 @@
+---
+export const prerender = false;
+/* Redes sociais: os posts do Instagram já feitos, com imagens, vídeo, legenda pronta a copiar, data e hora.
+   Marcar como publicado aqui ou no Calendário de publicações dá o mesmo resultado (mesma tabela, mesmo id). */
+import Admin from '../../../layouts/Admin.astro';
+import Flash from '../../../components/admin/Flash.astro';
+import { db } from '../../../lib/server/db';
+import { postForm, str } from '../../../lib/server/admin';
+import { socialPosts, FORMAT_LABEL } from '../../../data/social-posts';
+import { CHANNEL } from '../../../data/marketing-plan';
+
+const sql = await db();
+const f = await postForm(Astro);
+if (f) {
+  const id = str(f, 'id', 40);
+  if (socialPosts.some((p) => p.id === id)) {
+    if (str(f, 'action') === 'undo') await sql`delete from marketing_done where id = ${id}`;
+    else await sql`insert into marketing_done (id, by) values (${id}, ${Astro.locals.admin || ''}) on conflict (id) do nothing`;
+  }
+  return Astro.redirect(`${Astro.url.pathname}${Astro.url.search}#${id}`);
+}
+const doneIds = new Set((await sql<any[]>`select id from marketing_done`).map((r) => r.id));
+const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+const show = Astro.url.searchParams.get('ver') || 'por-publicar';
+
+const COLOR = { imagem: CHANNEL.post.color, carrossel: CHANNEL.carrossel.color, reel: CHANNEL.reel.color, stories: CHANNEL.stories.color };
+const posts = socialPosts
+  .map((p) => ({ ...p, done: doneIds.has(p.id) }))
+  .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+const list = show === 'todos' ? posts : posts.filter((p) => !p.done);
+const next = posts.find((p) => !p.done);
+
+const weekOf = (d: string) => { const x = new Date(`${d}T12:00:00Z`); const wd = (x.getUTCDay() + 6) % 7; x.setUTCDate(x.getUTCDate() - wd); return x.toISOString().slice(0, 10); };
+const weeks = [...new Set(list.map((r) => weekOf(r.date)))];
+const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const fmtShort = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const fmtWeek = (d: string) => { const e = new Date(`${d}T12:00:00Z`); e.setUTCDate(e.getUTCDate() + 6); return `${fmtShort(d)} a ${fmtShort(e.toISOString().slice(0, 10))}`; };
+const src = (file: string) => `/images/social/${file}`;
+---
+<Admin title="Redes sociais" wide>
+  <h1>Redes sociais</h1>
+  <p class="sub">Posts do Instagram prontos a publicar: imagens e vídeos, legenda, dia e hora. Descarreguem os ficheiros para o telemóvel, copiem a legenda e marquem como publicado. Também aparecem no <a href="/admin/calendario/">Calendário de publicações</a>.</p>
+  <Flash />
+
+  <div class="grid kpis" style="margin-bottom:14px">
+    <div class="card kpi"><p>Próximo</p><strong style="font-size:18px">{next ? next.title : 'Tudo publicado'}</strong><small>{next ? `${fmtDay(next.date)}, ${next.time}` : ''}</small></div>
+    <div class="card kpi"><p>Publicados</p><strong>{posts.filter((p) => p.done).length} de {posts.length}</strong><small>posts prontos</small></div>
+    <div class="card kpi" style={posts.some((p) => !p.done && p.date < today) ? 'border-color:#e8c37a' : ''}><p>Em atraso</p><strong>{posts.filter((p) => !p.done && p.date < today).length}</strong><small>de dias anteriores</small></div>
+  </div>
+
+  <nav class="tabs">
+    <a href="?ver=por-publicar" class:list={{ 'is-on': show !== 'todos' }}>Por publicar</a>
+    <a href="?ver=todos" class:list={{ 'is-on': show === 'todos' }}>Todos</a>
+  </nav>
+
+  {weeks.map((w) => (
+    <section>
+      <h2 class="sp-week">Semana de {fmtWeek(w)}</h2>
+      <div class="sp-list">
+        {list.filter((p) => weekOf(p.date) === w).map((p) => {
+          const video = p.format === 'reel';
+          const imgs = video ? [p.files[1]] : p.files;
+          return (
+            <article class:list={['card sp', { 'is-done': p.done, 'is-today': p.date === today, 'is-late': !p.done && p.date < today }]} id={p.id}>
+              <header class="sp__head">
+                <span class="sp-chip" style={`background:${COLOR[p.format]}`}>{FORMAT_LABEL[p.format]}{p.files.length > 1 && !video ? ` · ${p.files.length}` : ''}</span>
+                <strong>{fmtDay(p.date).replace(/^./, (c) => c.toUpperCase())}, {p.time}</strong>
+                <span class="muted">{p.pillar}</span>
+              </header>
+              <h3>{p.title}</h3>
+              <div class:list={['sp__media', { 'is-tall': p.format === 'stories' || video }]}>
+                {video
+                  ? <video src={src(p.files[0])} poster={src(p.files[1])} controls playsinline preload="none"></video>
+                  : imgs.map((file, i) => <a href={src(file)} target="_blank"><img src={src(file)} alt={`${p.title}, ${i + 1}`} loading="lazy" /></a>)}
+              </div>
+              <div class="sp__body">
+                <p class="sp__why">{p.why}</p>
+                <div class="sp__cap">
+                  <div class="sp__cap-top">
+                    <b>{p.format === 'stories' ? 'O que juntar na story' : 'Legenda'}</b>
+                    <button type="button" class="btn ghost small" data-copy={p.id}>Copiar</button>
+                  </div>
+                  <pre id={`cap-${p.id}`}>{p.caption}</pre>
+                </div>
+                <dl>{p.notes.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
+                <div class="sp__actions">
+                  <div class="sp__files">
+                    {p.files.map((file, i) => (
+                      <a class="btn ghost small" href={src(file)} download={`mekie-${p.date}-${file}`}>
+                        {video ? (i === 0 ? 'Descarregar vídeo' : 'Descarregar capa') : p.files.length > 1 ? `Imagem ${i + 1}` : 'Descarregar imagem'}
+                      </a>
+                    ))}
+                  </div>
+                  <form method="post">
+                    <input type="hidden" name="id" value={p.id} />
+                    {p.done
+                      ? <><span class="badge ok">Publicado</span> <button class="btn ghost small" name="action" value="undo">Desfazer</button></>
+                      : <button class="btn small" name="action" value="done">Marcar como publicado</button>}
+                  </form>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  ))}
+  {!list.length && <p class="card empty">Está tudo publicado. Vejam todos em <a href="?ver=todos">Todos</a>.</p>}
+
+  <p class="note">No Instagram não se falam de descontos nem de códigos: esses ficam para a newsletter. Os Reels vêm sem música, para escolherem um som em tendência na própria app.</p>
+</Admin>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const t = document.getElementById(`cap-${b.dataset.copy}`)?.textContent || '';
+      try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado'; }
+      catch { const r = document.createRange(); r.selectNodeContents(document.getElementById(`cap-${b.dataset.copy}`)!); getSelection()?.removeAllRanges(); getSelection()?.addRange(r); b.textContent = 'Selecionado'; }
+      setTimeout(() => (b.textContent = 'Copiar'), 1800);
+    });
+  });
+</script>
+
+<style>
+  .sp-week { margin: 22px 0 10px; }
+  .sp-list { display: grid; gap: 14px; }
+  .sp { display: grid; gap: 10px; scroll-margin-top: 20px; }
+  .sp.is-today { border-color: #1f1f1f; box-shadow: 0 0 0 1px #1f1f1f; }
+  .sp.is-late { border-color: #e8c37a; }
+  .sp.is-done { opacity: .6; }
+  .sp__head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .sp-chip { color: #fff; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px; }
+  .sp h3 { margin: 0; font-size: 17px; }
+  .sp__media { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }
+  .sp__media a { flex: 0 0 auto; scroll-snap-align: start; }
+  .sp__media img { display: block; height: 260px; width: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 8px; border: 1px solid var(--line, #e6e6e6); }
+  .sp__media.is-tall img, .sp__media video { height: 380px; width: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: #000; }
+  .sp__why { margin: 0; color: var(--soft); font-size: 14px; }
+  .sp__body { display: grid; gap: 10px; }
+  .sp__cap { border: 1px solid var(--line, #e6e6e6); border-radius: 8px; padding: 10px 12px; background: #fafafa; }
+  .sp__cap-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 13px; }
+  .sp__cap pre { margin: 0; white-space: pre-wrap; font: inherit; font-size: 14px; line-height: 1.5; }
+  .sp dl { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 5px 12px; margin: 0; font-size: 13px; }
+  .sp dt { color: var(--soft); }
+  .sp dd { margin: 0; }
+  .sp__actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
+  .sp__files { display: flex; flex-wrap: wrap; gap: 6px; }
+  @media (max-width: 700px) {
+    .sp__media img { height: 200px; }
+    .sp__media.is-tall img, .sp__media video { height: 320px; }
+    .sp dl { grid-template-columns: 1fr; }
+    .sp dt { margin-top: 4px; }
+  }
+</style>

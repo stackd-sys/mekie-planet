@@ -87,7 +87,7 @@ const progress = all.filter((p) => p.date.startsWith(month));
             <div class="cal-item__body">
               <h3>{r.title}</h3>
               <dl>
-                <dt>Criativo</dt><dd>{r.creative}</dd>
+                <dt>Criativo</dt><dd>{r.id.startsWith('sp') ? <a href={`/admin/redes-sociais/?ver=todos#${r.id}`}>{r.creative}</a> : r.creative}</dd>
                 {r.copy && <><dt>Texto</dt><dd>{r.copy}</dd></>}
                 <dt>Objetivo</dt><dd>{r.goal}</dd>
                 <dt>Medir</dt><dd>{r.kpi}</dd>

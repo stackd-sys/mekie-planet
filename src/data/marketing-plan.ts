@@ -3,6 +3,8 @@
    As horas são as que costumam funcionar para marcas de moda em Portugal; confirmem com as estatísticas do
    Instagram (Profissional > Estatísticas > Seguidores > Horas mais ativas) e ajustem. */
 
+import { socialPosts, type SocialFormat } from './social-posts';
+
 export type Channel = 'reel' | 'post' | 'carrossel' | 'stories' | 'newsletter' | 'anuncios' | 'site';
 export type PlanItem = {
   id: string; date: string; time: string; channel: Channel;
@@ -19,7 +21,7 @@ export const CHANNEL: Record<Channel, { label: string; color: string }> = {
   site: { label: 'Site e loja', color: '#5c5c5c' },
 };
 
-export const plan: PlanItem[] = [
+const base: PlanItem[] = [
   /* ---------------- Fim da Black Friday e arranque do Natal ---------------- */
   { id: 'd1130a', date: '2026-11-30', time: '12:30', channel: 'stories', title: 'Últimas horas da Black Friday',
     creative: '3 stories: (1) foto do hoodie com o autocolante de contagem decrescente até às 23:59; (2) os packs com o preço; (3) sticker de link para a loja.',
@@ -43,15 +45,6 @@ export const plan: PlanItem[] = [
     creative: 'Email com 4 blocos por orçamento: até 20€ (scrunchie, meias), até 35€ (malas, caps, bucket hat), até 70€ (hoodies) e o cartão presente. Link para o artigo do blog.',
     copy: 'Assunto: "Prendas que não vão parar ao fundo da gaveta". Pré-visualização: "Ideias de 15€ a 70€, todas a chegar antes do Natal."', goal: 'Vendas de prendas', kpi: '% que visitou o site e vendas' },
 
-  { id: 'd1207', date: '2026-12-07', time: '12:30', channel: 'carrossel', title: 'Prendas por orçamento',
-    creative: '5 imagens: fotos de produto em fundo neutro com o preço grande. Até 20€ / até 35€ / até 70€ / Para quem tem tudo: cartão presente / "Encomenda até 14 de dezembro".',
-    copy: 'Marca aqui quem merece uma destas. 🎁', goal: 'Alcance (marcações) e vendas', kpi: 'Comentários com marcações e guardados' },
-  { id: 'd1208', date: '2026-12-08', time: '11:00', channel: 'reel', title: 'Feriado: dia de não fazer nada',
-    creative: 'Vídeo 9:16 de 8 a 12 segundos: alguém de hoodie e meias Mekie no sofá ou no café, câmara lenta, luz natural. Texto: "Feriado é isto."',
-    copy: 'O básico nunca falha. Muito menos num feriado.', goal: 'Marca e mood', kpi: 'Alcance e novos seguidores' },
-  { id: 'd1210', date: '2026-12-10', time: '19:30', channel: 'carrossel', title: 'Que tamanho escolher?',
-    creative: '4 imagens: o mesmo hoodie em duas pessoas de alturas diferentes com o tamanho escrito; a tabela de medidas; "Se estás entre dois tamanhos, escolhe o maior para o corte oversized"; "Trocas grátis? Tens 14 dias".',
-    copy: 'A dúvida número um antes de comprar. Guarda para quando precisares.', goal: 'Tirar o medo de errar o tamanho (conversão)', kpi: 'Guardados' },
   { id: 'd1211', date: '2026-12-11', time: '12:30', channel: 'stories', title: 'Caixa de perguntas',
     creative: 'Sticker de perguntas "Pergunta-nos tudo sobre tamanhos, prazos e prendas". Respondam com vídeo curto ou print.',
     copy: 'Respondemos a tudo hoje.', goal: 'Proximidade e dúvidas que travam compras', kpi: 'Número de perguntas' },
@@ -65,9 +58,6 @@ export const plan: PlanItem[] = [
   { id: 'd1214b', date: '2026-12-14', time: '23:59', channel: 'anuncios', title: 'Trocar os anúncios para o cartão presente',
     creative: 'Imagem 4:5 do cartão presente com o texto "Chega por email em minutos".',
     copy: 'Desliguem a campanha de vendas de Natal e criem uma de 3€/dia (15 a 24 de dezembro) só com o cartão presente, para quem já conhece a marca.', goal: 'Vendas depois do prazo de envio', kpi: 'Cartões vendidos' },
-  { id: 'd1215', date: '2026-12-15', time: '19:30', channel: 'post', title: 'Esqueceste-te de uma prenda?',
-    creative: 'Foto do cartão presente (ou do email do cartão num telemóvel) em cima de uma pilha de roupa Mekie.',
-    copy: 'Cartão presente Mekie: chega por email na hora e a pessoa escolhe o que quer. Link na bio.', goal: 'Vendas de cartões', kpi: 'Toques no link da bio' },
   { id: 'd1217', date: '2026-12-17', time: '19:30', channel: 'reel', title: 'Como chega a tua encomenda',
     creative: 'Vídeo 9:16 de embrulho: dobrar o hoodie, papel de seda, nota escrita à mão, fechar a caixa. 12 a 15 segundos, plano de cima.',
     copy: 'Cada encomenda sai daqui embrulhada à mão.', goal: 'Confiança e desejo', kpi: 'Guardados e partilhas' },
@@ -78,15 +68,6 @@ export const plan: PlanItem[] = [
     creative: 'Usem a foto da pilha de roupa (bucket hat, t-shirts, crewneck, hoodie) e 3 looks de camadas, um por imagem.',
     copy: 'T-shirt, crewneck e hoodie: o inverno resolve-se por camadas. Guia completo no blog (link na bio).', goal: 'Tráfego para o blog e SEO', kpi: 'Guardados e visitas ao artigo' },
 
-  { id: 'd1224', date: '2026-12-24', time: '11:00', channel: 'post', title: 'Feliz Natal da Rita e do Rafael',
-    creative: 'Foto vossa, verdadeira, a fazer embrulhos ou com a coleção. Nada de produto em destaque.',
-    copy: 'Obrigado por este primeiro Natal da Mekie. Feliz Natal, bro. 🎄', goal: 'Relação com a comunidade', kpi: 'Comentários' },
-  { id: 'd1226', date: '2026-12-26', time: '12:30', channel: 'stories', title: 'Recebeste um cartão presente? Trocas?',
-    creative: '2 stories: "Recebeste um cartão presente Mekie? Usa-o aqui" e "O tamanho não serviu? Tens 14 dias para trocar".',
-    copy: 'Respondam a todas as mensagens no mesmo dia.', goal: 'Usar cartões e trocas sem atrito', kpi: 'Mensagens respondidas' },
-  { id: 'd1227', date: '2026-12-27', time: '19:30', channel: 'carrossel', title: 'O primeiro ano da Mekie',
-    creative: '6 a 8 imagens: o lançamento, os bordados, as malas, os bastidores, uma foto vossa, e um "obrigado" final. Fotos reais, pouco texto.',
-    copy: 'Um ano a fazer o básico que nunca falha. Obrigado por estarem aqui.', goal: 'Marca e lealdade', kpi: 'Alcance e partilhas' },
   { id: 'd1228', date: '2026-12-28', time: '12:30', channel: 'post', title: 'Look para a passagem de ano (artigo novo no blog)',
     creative: 'Foto de um look Mekie à noite (hoodie ou crewneck com casaco por cima), luzes ao fundo.',
     copy: 'Passagem de ano descontraída: o guia está no blog.', goal: 'Tráfego para o blog', kpi: 'Visitas ao artigo' },
@@ -98,9 +79,6 @@ export const plan: PlanItem[] = [
     copy: 'Bom ano. O básico nunca falha.', goal: 'Presença', kpi: 'Respostas' },
 
   /* ---------------- Janeiro: contactos baratos e conteúdo de marca ---------------- */
-  { id: 'j0104a', date: '2027-01-04', time: '12:30', channel: 'post', title: 'Ano novo, básicos que não falham',
-    creative: 'Foto de produto limpa: hoodie dobrado com a t-shirt e a cap por cima.',
-    copy: 'Resoluções para 2027: menos coisas, melhores coisas.', goal: 'Marca', kpi: 'Guardados' },
   { id: 'j0104b', date: '2027-01-04', time: '09:00', channel: 'anuncios', title: 'Janeiro: o mês mais barato para anunciar',
     creative: '2 vídeos novos de 7 a 12 segundos (pessoas a usar, peça nos primeiros 2 segundos) e 1 imagem 4:5.',
     copy: 'Depois das festas o custo por mil impressões cai. Campanha de contactos (formulário) a 5€/dia todo o mês e campanha de seguidores ou vídeo a 2€/dia.', goal: 'Construir a lista e a audiência para a primavera', kpi: 'Custo por contacto e custo por seguidor' },
@@ -164,6 +142,17 @@ export const plan: PlanItem[] = [
   { id: 'f0226', date: '2027-02-26', time: '19:30', channel: 'post', title: 'A primavera está a chegar',
     creative: 'Foto com t-shirt e bucket hat ao sol.', copy: 'Já se começa a tirar o hoodie. Quase.', goal: 'Preparar a coleção de primavera', kpi: 'Guardados' },
 ];
+
+/* os posts prontos de Marketing > Redes sociais entram no calendário com o mesmo id */
+const FMT: Record<SocialFormat, Channel> = { imagem: 'post', carrossel: 'carrossel', reel: 'reel', stories: 'stories' };
+export const plan: PlanItem[] = [
+  ...base,
+  ...socialPosts.map((s) => ({
+    id: s.id, date: s.date, time: s.time, channel: FMT[s.format], title: s.title,
+    creative: `Pronto em Marketing > Redes sociais (${s.files.length} ${s.files.length === 1 ? 'ficheiro' : 'ficheiros'}).`,
+    copy: s.caption.split('\n')[0], goal: s.pillar, kpi: s.notes.find((n) => n[0] === 'Medir')?.[1] ?? '',
+  })),
+].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 
 /** Regras da casa: o que fazer e o que não fazer */
 export const rules: { title: string; items: string[] }[] = [
