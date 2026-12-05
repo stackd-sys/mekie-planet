@@ -5,6 +5,11 @@ const NAMES: [RegExp, string][] = [
   [/^(an|audience_network)$/i, 'Meta (outras apps)'],
   [/^(msg|messenger)$/i, 'Messenger'],
   [/^(threads|threads\.net)$/i, 'Threads'],
+  [/^(chatgpt\.com|chat\.openai\.com|chatgpt)$/i, 'ChatGPT'],
+  [/^(perplexity\.ai|www\.perplexity\.ai|perplexity)$/i, 'Perplexity'],
+  [/^(gemini\.google\.com|bard\.google\.com|gemini)$/i, 'Gemini'],
+  [/^(copilot\.microsoft\.com|copilot)$/i, 'Copilot'],
+  [/^(claude\.ai|claude)$/i, 'Claude'],
   [/^(google|www\.google\.[a-z.]+|google\.[a-z.]+)$/i, 'Google'],
   [/^(tiktok|tiktok\.com)$/i, 'TikTok'],
   [/^newsletter$/i, 'Newsletter'],
@@ -26,3 +31,6 @@ export const mediumName = (m: string | null | undefined) => {
   if (/^(influencer|parceria|affiliate)$/.test(v)) return 'Parceria';
   return v;
 };
+
+/** Assistentes de IA (para medir o GEO: visitas que vêm de respostas de IA) */
+export const AI_SOURCES = ['ChatGPT', 'Perplexity', 'Gemini', 'Copilot', 'Claude'];

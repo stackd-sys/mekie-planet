@@ -44,7 +44,8 @@ const {
 } = Astro.props;
 /* o Google corta as descrições acima de ~160 caracteres: cortamos nós, numa palavra inteira */
 const metaDesc = description.length > 158 ? `${description.slice(0, 155).replace(/[\s,.;:]+\S*$/, '')}…` : description;
-const fullTitle = title ? `${title} | ${site.name}` : `${site.name} | ${t('meta.title')}`;
+/* o Google corta os títulos à volta dos 60 caracteres: num título comprido, o nome da loja sai do fim */
+const fullTitle = title ? (`${title} | ${site.name}`.length > 60 && title.length >= 40 ? title : `${title} | ${site.name}`) : `${site.name} | ${t('meta.title')}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 /* a mesma página nas outras línguas (o blog só existe em português) */
 const ptPath = toPt(Astro.url.pathname);

@@ -1,0 +1,250 @@
+---
+export const prerender = false;
+/* SEO, AEO e GEO: como a Mekie aparece no Google (Search Console) e quantas visitas chegam
+   dos motores de busca e dos assistentes de IA (contagem própria do site, com ou sem cookies). */
+import Admin from '../../../layouts/Admin.astro';
+import DayBars from '../../../components/admin/DayBars.astro';
+import { db } from '../../../lib/server/db';
+import { hasGoogleKey, serviceEmail, gscQuery, daysAgo } from '../../../lib/server/google';
+import { sourceName, AI_SOURCES } from '../../../lib/server/sources';
+
+const n = (v: number) => Math.round(v || 0).toLocaleString('pt-PT');
+const pct = (v: number) => `${(v * 100).toFixed(1).replace('.', ',')}%`;
+const pos = (v: number) => (v ? v.toFixed(1).replace('.', ',') : '—');
+const change = (now: number, before: number, lowerIsBetter = false) => {
+  if (!before) return now ? { t: 'novo', c: 'up' } : { t: '', c: '' };
+  const d = (now - before) / before * 100;
+  const good = lowerIsBetter ? d < 0 : d > 0;
+  return { t: `${d >= 0 ? '+' : ''}${d.toFixed(0)}%`, c: Math.abs(d) < 1 ? '' : good ? 'up' : 'down' };
+};
+const BRAND = /mekie|mekei|meki planet/i;
+
+/* ---------- Search Console ---------- */
+/* os dados do Google chegam com 2 a 3 dias de atraso: os períodos acabam há 3 dias */
+const END = 3, P = 28;
+let gsc: any = null, gscError = '';
+if (hasGoogleKey()) {
+  try {
+    const cur = { startDate: daysAgo(END + P - 1), endDate: daysAgo(END) };
+    const prev = { startDate: daysAgo(END + 2 * P - 1), endDate: daysAgo(END + P) };
+    const [tNow, tPrev, days, queries, queriesPrev, pages, countries, devices] = await Promise.all([
+      gscQuery({ ...cur }),
+      gscQuery({ ...prev }),
+      gscQuery({ startDate: daysAgo(END + 16 * 7 - 1), endDate: daysAgo(END), dimensions: ['date'], rowLimit: 200 }),
+      gscQuery({ ...cur, dimensions: ['query'], rowLimit: 250 }),
+      gscQuery({ ...prev, dimensions: ['query'], rowLimit: 250 }),
+      gscQuery({ ...cur, dimensions: ['page'], rowLimit: 25 }),
+      gscQuery({ ...cur, dimensions: ['country'], rowLimit: 8 }),
+      gscQuery({ ...cur, dimensions: ['device'], rowLimit: 5 }),
+    ]);
+    const tot = (r: any[]) => r[0] ?? { clicks: 0, impressions: 0, ctr: 0, position: 0 };
+    /* semanas (segunda a domingo) com cliques e impressões */
+    const weeks = new Map<string, { clicks: number; impressions: number }>();
+    for (const d of days) {
+      const dt = new Date(`${d.keys[0]}T12:00:00Z`); dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7));
+      const k = dt.toISOString().slice(0, 10);
+      const w = weeks.get(k) ?? { clicks: 0, impressions: 0 };
+      w.clicks += d.clicks; w.impressions += d.impressions; weeks.set(k, w);
+    }
+    const before = new Map(queriesPrev.map((q: any) => [q.keys[0], q]));
+    const brand = queries.filter((q: any) => BRAND.test(q.keys[0]));
+    const generic = queries.filter((q: any) => !BRAND.test(q.keys[0]));
+    gsc = {
+      now: tot(tNow), prev: tot(tPrev),
+      weeks: [...weeks.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, w]) => ({ date, a: w.clicks, b: w.impressions })),
+      queries: queries.slice(0, 30).map((q: any) => ({ ...q, before: before.get(q.keys[0]) })),
+      chances: generic.filter((q: any) => q.position >= 4 && q.position <= 20 && q.impressions >= 10).sort((a: any, b: any) => b.impressions - a.impressions).slice(0, 15),
+      brand: { clicks: brand.reduce((s: number, q: any) => s + q.clicks, 0), impressions: brand.reduce((s: number, q: any) => s + q.impressions, 0) },
+      generic: { clicks: generic.reduce((s: number, q: any) => s + q.clicks, 0), impressions: generic.reduce((s: number, q: any) => s + q.impressions, 0), n: generic.length },
+      pages, countries, devices,
+      period: `${new Date(cur.startDate).toLocaleDateString('pt-PT')} a ${new Date(cur.endDate).toLocaleDateString('pt-PT')}`,
+    };
+  } catch (e) {
+    gscError = (e as Error).message;
+  }
+}
+const email = serviceEmail();
+
+/* ---------- contagem própria: motores de busca e assistentes de IA, por semana ---------- */
+const sql = await db();
+const SEARCH = ['Google', 'Bing', 'DuckDuckGo', 'Ecosia', 'Yahoo'];
+const kindOf = (dim: string) => {
+  const name = sourceName(dim === 'direto' ? '' : dim);
+  if (AI_SOURCES.includes(name)) return { kind: 'ia', name };
+  if (SEARCH.includes(name) || /duckduckgo|ecosia|yahoo|search\.brave|yandex/i.test(dim)) return { kind: 'busca', name: /duckduckgo/i.test(dim) ? 'DuckDuckGo' : /ecosia/i.test(dim) ? 'Ecosia' : /yahoo/i.test(dim) ? 'Yahoo' : /brave/i.test(dim) ? 'Brave' : name };
+  return { kind: 'outro', name };
+};
+const raw = await sql<any[]>`select date_trunc('week', day)::date::text as week, dim, sum(n)::int as n from stats
+  where metric = 'entrada' and day > (now() at time zone 'Europe/Lisbon')::date - 112 group by 1, 2`;
+const weekly = new Map<string, { busca: number; ia: number; total: number }>();
+const byName: Record<string, Record<string, number>> = { busca: {}, ia: {} };
+for (const r of raw) {
+  const w = weekly.get(r.week) ?? { busca: 0, ia: 0, total: 0 };
+  const k = kindOf(r.dim);
+  w.total += r.n;
+  if (k.kind !== 'outro') { w[k.kind as 'busca' | 'ia'] += r.n; byName[k.kind][k.name] = (byName[k.kind][k.name] ?? 0) + r.n; }
+  weekly.set(r.week, w);
+}
+const weeks = [...weekly.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, w]) => ({ date, ...w }));
+const last4 = weeks.slice(-5, -1), prev4 = weeks.slice(-9, -5);
+const sum = (ws: typeof weeks, k: 'busca' | 'ia' | 'total') => ws.reduce((s, w) => s + w[k], 0);
+const searchNow = sum(last4, 'busca'), searchPrev = sum(prev4, 'busca');
+const aiNow = sum(last4, 'ia'), aiPrev = sum(prev4, 'ia');
+const share = sum(last4, 'total') ? searchNow / sum(last4, 'total') : 0;
+const listOf = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1]);
+
+/* vendas que vieram de pesquisa ou de IA (origem guardada na encomenda, só com cookies aceites) */
+const sales = await sql<any[]>`select coalesce(utm->>'source', utm->>'ref', '') as src, count(*)::int as n, coalesce(sum(coalesce(charged, total) - refunded), 0)::float as v
+  from orders where status in ('paga','enviada','entregue') and source = 'site' and created_at > now() - interval '112 days' group by 1`;
+const salesBy = (kind: string) => sales.filter((s) => kindOf(s.src).kind === kind).reduce((a, s) => ({ n: a.n + s.n, v: a.v + s.v }), { n: 0, v: 0 });
+const salesSearch = salesBy('busca'), salesAi = salesBy('ia');
+const eur = (v: number) => `${v.toFixed(2).replace('.', ',')}€`;
+const short = (u: string) => u.replace('https://mekie-planet.com', '') || '/';
+const COUNTRY: Record<string, string> = { prt: 'Portugal', esp: 'Espanha', fra: 'França', bra: 'Brasil', gbr: 'Reino Unido', deu: 'Alemanha', usa: 'Estados Unidos', che: 'Suíça', lux: 'Luxemburgo', bel: 'Bélgica', nld: 'Países Baixos', ita: 'Itália', irl: 'Irlanda' };
+const DEVICE: Record<string, string> = { MOBILE: 'Telemóvel', DESKTOP: 'Computador', TABLET: 'Tablet' };
+---
+<Admin title="SEO, AEO e GEO" wide>
+  <h1>SEO, AEO e GEO</h1>
+  <p class="sub">Como a Mekie aparece no Google e nos assistentes de IA. O Search Console mostra as pesquisas e as posições; a contagem própria do site mostra quantas pessoas chegam de cada motor de busca e de cada IA (com ou sem cookies).</p>
+  <nav class="jump"><a href="#google">Google</a><a href="#pesquisas">Pesquisas</a><a href="#oportunidades">Oportunidades</a><a href="#visitas">Visitas de pesquisa e IA</a><a href="#tecnico">Parte técnica</a></nav>
+
+  <section id="google">
+    <h2>Google Search Console</h2>
+    {!gsc && (
+      <div class="card setup">
+        <p style="margin-top:0"><strong>{gscError ? 'O Search Console ainda não deixa ler os dados.' : 'Falta ligar o Search Console.'}</strong> {gscError && <span class="muted">({gscError})</span>}</p>
+        {email ? (
+          <ol>
+            <li>Abrir o <a href="https://search.google.com/search-console/users" target="_blank" rel="noopener">Search Console, em Definições &gt; Utilizadores e autorizações</a>, na propriedade mekie-planet.com.</li>
+            <li>Carregar em "Adicionar utilizador" e colar este email: <code class="copy" data-copy={email}>{email}</code> <button type="button" class="linkish" data-copy={email}>copiar</button></li>
+            <li>Autorização: "Restrita" (só lê). Guardar e voltar a abrir esta página.</li>
+          </ol>
+        ) : <p>Falta a variável GOOGLE_SERVICE_ACCOUNT na Vercel (a mesma do Google Analytics, vê o README).</p>}
+        <p class="note" style="margin-bottom:0">É a mesma conta que já lê o Google Analytics. Os dados do Search Console vão até 16 meses para trás, por isso a evolução aparece logo toda.</p>
+      </div>
+    )}
+    {gsc && (
+      <>
+        <p class="note">Últimos 28 dias com dados ({gsc.period}), comparados com os 28 dias antes. O Google mostra os dados com 2 a 3 dias de atraso.</p>
+        <div class="grid kpis">
+          {[
+            ['Cliques', n(gsc.now.clicks), change(gsc.now.clicks, gsc.prev.clicks), 'pessoas que entraram vindas do Google'],
+            ['Impressões', n(gsc.now.impressions), change(gsc.now.impressions, gsc.prev.impressions), 'vezes que a Mekie apareceu nos resultados'],
+            ['CTR', pct(gsc.now.ctr), change(gsc.now.ctr, gsc.prev.ctr), 'cliques por cada vez que aparece'],
+            ['Posição média', pos(gsc.now.position), change(gsc.now.position, gsc.prev.position, true), 'quanto mais baixo, melhor (1 é o primeiro)'],
+          ].map(([label, value, ch, hint]: any) => (
+            <div class="card kpi"><p>{label}</p><strong>{value}</strong><small><span class={`chg ${ch.c}`}>{ch.t}</span> {hint}</small></div>
+          ))}
+        </div>
+        <section class="card" style="margin-top:14px">
+          <h3 style="margin-top:0">Por semana, últimas 16 semanas</h3>
+          {gsc.weeks.length ? <DayBars days={gsc.weeks} a="Cliques" b="Impressões" /> : <p class="empty">Ainda sem dados.</p>}
+        </section>
+        <div class="grid two" style="margin-top:14px">
+          <section class="card">
+            <h3 style="margin-top:0">Marca e pesquisas genéricas</h3>
+            <p>Quem pesquisa "mekie" já conhece a marca. As pesquisas genéricas (ex.: "hoodie bordado") são as que trazem gente nova e são as que o SEO faz crescer.</p>
+            <table><tbody>
+              <tr><td>Pesquisas com "Mekie"</td><td class="num">{n(gsc.brand.clicks)} cliques</td><td class="num">{n(gsc.brand.impressions)} impressões</td></tr>
+              <tr><td>Pesquisas genéricas ({n(gsc.generic.n)} diferentes)</td><td class="num">{n(gsc.generic.clicks)} cliques</td><td class="num">{n(gsc.generic.impressions)} impressões</td></tr>
+            </tbody></table>
+          </section>
+          <section class="card">
+            <h3 style="margin-top:0">Países e aparelhos</h3>
+            <table><tbody>
+              {gsc.countries.map((c: any) => <tr><td>{COUNTRY[c.keys[0]] ?? c.keys[0].toUpperCase()}</td><td class="num">{n(c.clicks)} cliques</td><td class="num">{n(c.impressions)} impressões</td></tr>)}
+              {gsc.devices.map((c: any) => <tr><td>{DEVICE[c.keys[0]] ?? c.keys[0]}</td><td class="num">{n(c.clicks)} cliques</td><td class="num">{pct(c.ctr)} CTR</td></tr>)}
+            </tbody></table>
+          </section>
+        </div>
+
+        <section class="card" id="pesquisas" style="margin-top:14px">
+          <h3 style="margin-top:0">O que as pessoas pesquisam</h3>
+          <div class="scroll"><table>
+            <thead><tr><th>Pesquisa</th><th class="num">Cliques</th><th class="num">Impressões</th><th class="num">CTR</th><th class="num">Posição</th><th class="num">vs. antes</th></tr></thead>
+            <tbody>{gsc.queries.map((q: any) => {
+              const d = q.before ? q.before.position - q.position : null;
+              return <tr><td>{q.keys[0]}</td><td class="num">{n(q.clicks)}</td><td class="num">{n(q.impressions)}</td><td class="num">{pct(q.ctr)}</td><td class="num">{pos(q.position)}</td><td class="num">{d === null ? <span class="chg up">nova</span> : Math.abs(d) < 0.5 ? '=' : <span class={`chg ${d > 0 ? 'up' : 'down'}`}>{d > 0 ? '▲' : '▼'} {Math.abs(d).toFixed(1).replace('.', ',')}</span>}</td></tr>;
+            })}</tbody>
+          </table></div>
+        </section>
+
+        <section class="card" id="oportunidades" style="margin-top:14px">
+          <h3 style="margin-top:0">Oportunidades: quase na primeira página</h3>
+          <p class="note">Pesquisas genéricas em que a Mekie aparece entre a posição 4 e a 20. Subir umas posições nestas dá mais visitas do que começar do zero: vale a pena reforçar a página que aparece (título, texto, fotografias) ou escrever um artigo no blog sobre o tema.</p>
+          {gsc.chances.length ? (
+            <div class="scroll"><table>
+              <thead><tr><th>Pesquisa</th><th class="num">Impressões</th><th class="num">Posição</th><th class="num">Cliques</th></tr></thead>
+              <tbody>{gsc.chances.map((q: any) => <tr><td>{q.keys[0]}</td><td class="num">{n(q.impressions)}</td><td class="num">{pos(q.position)}</td><td class="num">{n(q.clicks)}</td></tr>)}</tbody>
+            </table></div>
+          ) : <p class="empty">Ainda sem pesquisas genéricas nestas posições com impressões suficientes.</p>}
+        </section>
+
+        <section class="card" style="margin-top:14px">
+          <h3 style="margin-top:0">Páginas que aparecem mais</h3>
+          <div class="scroll"><table>
+            <thead><tr><th>Página</th><th class="num">Cliques</th><th class="num">Impressões</th><th class="num">CTR</th><th class="num">Posição</th></tr></thead>
+            <tbody>{gsc.pages.map((p: any) => <tr><td><a href={p.keys[0]} target="_blank" rel="noopener">{short(p.keys[0])}</a></td><td class="num">{n(p.clicks)}</td><td class="num">{n(p.impressions)}</td><td class="num">{pct(p.ctr)}</td><td class="num">{pos(p.position)}</td></tr>)}</tbody>
+          </table></div>
+        </section>
+      </>
+    )}
+  </section>
+
+  <section id="visitas" style="margin-top:28px">
+    <h2>Visitas de motores de busca e de IA</h2>
+    <p class="note">Contagem própria do site (conta toda a gente, com ou sem cookies), pela página de onde a pessoa veio. As visitas que chegam de respostas do ChatGPT, Perplexity, Gemini, Copilot ou Claude são a melhor medida do GEO. Últimas 4 semanas completas, comparadas com as 4 antes.</p>
+    <div class="grid kpis">
+      <div class="card kpi"><p>Entradas de pesquisa</p><strong>{n(searchNow)}</strong><small><span class={`chg ${change(searchNow, searchPrev).c}`}>{change(searchNow, searchPrev).t}</span> Google, Bing e outros</small></div>
+      <div class="card kpi"><p>Peso da pesquisa</p><strong>{pct(share)}</strong><small>das entradas no site</small></div>
+      <div class="card kpi"><p>Entradas de IA</p><strong>{n(aiNow)}</strong><small><span class={`chg ${change(aiNow, aiPrev).c}`}>{change(aiNow, aiPrev).t}</span> ChatGPT, Perplexity, Gemini…</small></div>
+      <div class="card kpi"><p>Vendas (16 semanas)</p><strong>{salesSearch.n + salesAi.n}</strong><small>{salesSearch.n} de pesquisa ({eur(salesSearch.v)}) · {salesAi.n} de IA ({eur(salesAi.v)}), só com cookies aceites</small></div>
+    </div>
+    <section class="card" style="margin-top:14px">
+      <h3 style="margin-top:0">Por semana, últimas 16 semanas</h3>
+      {weeks.length ? <DayBars days={weeks.map((w) => ({ date: w.date, a: w.busca, b: w.ia }))} a="Entradas de pesquisa" b="Entradas de IA" /> : <p class="empty">Ainda sem visitas.</p>}
+    </section>
+    <div class="grid two" style="margin-top:14px">
+      <section class="card">
+        <h3 style="margin-top:0">Motores de busca (16 semanas)</h3>
+        {listOf(byName.busca).length ? <table><tbody>{listOf(byName.busca).map(([k, v]) => <tr><td>{k}</td><td class="num">{n(v)}</td></tr>)}</tbody></table> : <p class="empty">Ainda sem entradas.</p>}
+      </section>
+      <section class="card">
+        <h3 style="margin-top:0">Assistentes de IA (16 semanas)</h3>
+        {listOf(byName.ia).length ? <table><tbody>{listOf(byName.ia).map(([k, v]) => <tr><td>{k}</td><td class="num">{n(v)}</td></tr>)}</tbody></table> : <p class="empty">Ainda nenhuma visita veio de uma resposta de IA. É normal numa marca nova: cresce com menções noutros sites (imprensa, blogs, listas de marcas portuguesas) e com avaliações.</p>}
+      </section>
+    </div>
+  </section>
+
+  <section id="tecnico" class="card" style="margin-top:28px">
+    <h2 style="margin-top:0">Parte técnica (já feita no site)</h2>
+    <ul class="checks">
+      <li><strong>Sitemap</strong> com as páginas nas 3 línguas, enviado ao Google; o Bing e outros motores recebem as páginas novas na hora (IndexNow).</li>
+      <li><strong>Títulos e descrições</strong> próprios em todas as páginas, com a versão em inglês e espanhol ligada (hreflang).</li>
+      <li><strong>Dados estruturados</strong>: loja, produtos com preço, stock, portes e devoluções, avaliações, perguntas frequentes, artigos do blog e migalhas de navegação. É o que dá estrelas, preço e stock nos resultados do Google (AEO).</li>
+      <li><strong>Assistentes de IA</strong> autorizados a ler a loja (ChatGPT, Claude, Perplexity, Gemini, Copilot, Apple), com um resumo da marca em <a href="https://mekie-planet.com/llms.txt" target="_blank" rel="noopener">llms.txt</a> e o catálogo completo em llms-full.txt (GEO).</li>
+      <li><strong>Perguntas frequentes</strong> nas páginas de categoria, escritas como respostas diretas: é o formato que o Google e as IAs citam.</li>
+    </ul>
+  </section>
+</Admin>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy || ''); if (b.tagName === 'BUTTON') b.textContent = 'copiado'; } catch { /* sem acesso à área de transferência */ }
+  }));
+</script>
+
+<style>
+  h2 { margin: 0 0 10px; }
+  .jump { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 18px; font-size: 13px; }
+  .jump a { color: var(--soft); }
+  .setup ol { padding-left: 20px; display: grid; gap: 8px; }
+  .setup code { word-break: break-all; background: var(--surface, #f3f1ed); padding: 2px 6px; border-radius: 4px; }
+  .linkish { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+  .chg { font-weight: 600; }
+  .chg.up { color: #1d7a3e; }
+  .chg.down { color: #b3261e; }
+  .scroll { overflow-x: auto; }
+  .scroll table { min-width: 520px; }
+  .checks { padding-left: 18px; display: grid; gap: 8px; margin: 0; }
+</style>

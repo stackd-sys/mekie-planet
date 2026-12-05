@@ -3,6 +3,7 @@
 import { createSign } from 'node:crypto';
 
 export const hasGa = () => Boolean(process.env.GA4_PROPERTY_ID && process.env.GOOGLE_SERVICE_ACCOUNT);
+export const hasGoogleKey = () => Boolean(process.env.GOOGLE_SERVICE_ACCOUNT);
 
 type Key = { client_email: string; private_key: string };
 let token: { value: string; exp: number } | null = null;
@@ -18,7 +19,7 @@ async function accessToken() {
   const now = Math.floor(Date.now() / 1000);
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
-    iss: k.client_email, scope: 'https://www.googleapis.com/auth/analytics.readonly',
+    iss: k.client_email, scope: 'https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/webmasters.readonly',
     aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
   })}`;
   const sig = createSign('RSA-SHA256').update(unsigned).sign(k.private_key, 'base64url');
@@ -62,3 +63,44 @@ export function rows(report: any): Record<string, any>[] {
 }
 
 export const range = (days: number) => [{ startDate: `${days}daysAgo`, endDate: 'today' }];
+
+/* ---------- Google Search Console (Search Analytics), com a mesma conta de serviço ----------
+   A conta de serviço tem de ser utilizadora da propriedade no Search Console (autorização Restrita chega).
+   Propriedade: GSC_SITE, ou a de domínio (sc-domain:mekie-planet.com) e, se não der, a de prefixo de URL. */
+
+/** Email da conta de serviço, para juntar como utilizador no Search Console */
+export function serviceEmail() {
+  try { return key().client_email; } catch { return ''; }
+}
+
+let gscSite = '';
+const SITES = () => [process.env.GSC_SITE, 'sc-domain:mekie-planet.com', 'https://mekie-planet.com/'].filter(Boolean) as string[];
+
+/** Consulta do Search Console. Fica em memória 30 minutos (os dados só mudam uma vez por dia). */
+export async function gscQuery(body: Record<string, unknown>) {
+  const id = 'gsc' + JSON.stringify(body);
+  const hit = cache.get(id);
+  if (hit && Date.now() - hit.at < 1_800_000) return hit.data as any[];
+  const tok = await accessToken();
+  let lastError = '';
+  for (const site of gscSite ? [gscSite] : SITES()) {
+    const res = await fetch(`https://searchconsole.googleapis.com/webmasters/v3/sites/${encodeURIComponent(site)}/searchAnalytics/query`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataState: 'all', ...body }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      gscSite = site;
+      const out = (data.rows ?? []) as any[];
+      cache.set(id, { at: Date.now(), data: out });
+      return out;
+    }
+    lastError = data.error?.message || `Search Console respondeu ${res.status}`;
+    if (res.status !== 403 && res.status !== 404) break;
+  }
+  throw new Error(lastError);
+}
+
+/** Data (AAAA-MM-DD) de há n dias */
+export const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);

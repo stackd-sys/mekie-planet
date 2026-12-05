@@ -43,7 +43,7 @@ export default defineConfig({
   integrations: [
     sitemap({
       filter: (page) =>
-        !['/404', '/checkout', '/admin', '/encomenda-recebida', '/order-received', '/pedido-recibido', '/newsletter/', '/teste-landing'].some((p) => page.includes(p)),
+        !['/404', '/checkout', '/admin', '/encomenda-recebida', '/order-received', '/pedido-recibido', '/newsletter/', '/teste-landing', '/avaliar'].some((p) => page.includes(p)),
     }),
     indexNow(),
   ],
