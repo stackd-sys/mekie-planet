@@ -62,76 +62,110 @@ const pc = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1).replace(
 const view = Astro.url.searchParams.get('ver') ?? '';
 const lang = (['pt', 'en', 'es'] as const).find((l) => l === Astro.url.searchParams.get('l')) ?? 'pt';
 const preview = campaigns.find((c) => c.id === view);
+/* separadores: por enviar (com estado) e enviadas (com resultados) */
+const tab = Astro.url.searchParams.get('aba') === 'enviadas' ? 'enviadas' : 'por-enviar';
+const state = (c: (typeof campaigns)[number]) => {
+  const sc = sched[c.id];
+  if (stats[c.id]) return ['Enviada', 'ok'] as const;
+  if (sc && !sc.done_at) return [`Agendada para ${date(sc.send_at, true)}`, 'info'] as const;
+  if (c.date < today) return ['Data passou sem envio', 'warn'] as const;
+  return [`Prevista para ${date(new Date(`${c.date}T09:00:00Z`))}`, 'done'] as const;
+};
+const expired = (c: (typeof campaigns)[number]) => c.date < today && !(sched[c.id] && !sched[c.id].done_at);
+/* primeiro as próximas, depois as que passaram de prazo sem ser enviadas */
+const pending = campaigns.filter((c) => !stats[c.id]).sort((x, y) => Number(expired(x)) - Number(expired(y)) || x.date.localeCompare(y.date));
+const firstExpired = pending.findIndex(expired);
+const sent = campaigns.filter((c) => stats[c.id]).sort((x, y) => new Date(stats[y.id].last).getTime() - new Date(stats[x.id].last).getTime());
+const list = tab === 'enviadas' ? sent : pending;
+const res = (id: string) => results.find((r) => r.id === id)!;
 ---
-<Admin title="Campanhas">
-  <h1>Campanhas</h1>
-  <p class="sub">Emails para a newsletter, já escritos e traduzidos. Cada subscritor recebe na sua língua e nunca recebe a mesma campanha duas vezes. Subscritores ativos: <strong>{active}</strong>.</p>
-  <p class="note">Podes agendar cada campanha para um dia e uma hora (hora de Lisboa). Sai para quem estiver subscrito nesse momento, normalmente nos minutos seguintes à hora marcada. Recebes uma notificação quando sair.</p>
+<Admin title="Campanhas de email">
+  <h1>Campanhas de email</h1>
+  <p class="sub">Emails para os subscritores da newsletter, já escritos e traduzidos. Cada pessoa recebe na sua língua e nunca recebe a mesma campanha duas vezes. Subscritores ativos: <strong>{active}</strong>.</p>
   <Flash />
 
-  <section class="card" style="margin-top:14px">
-    <h2 style="margin-top:0">Resultados das campanhas</h2>
-    <div class="table" style="overflow-x:auto"><table>
-      <thead><tr><th>Campanha</th><th class="num">Enviados</th><th class="num">Visitas ao site</th><th class="num">% que visitou</th><th class="num">Encomendas</th><th class="num">Vendas</th><th class="num">Conversão das visitas</th><th class="num">Vendas por email</th></tr></thead>
-      <tbody>{results.map((r) => (
-        <tr><td><strong>{r.label}</strong></td><td class="num">{r.sent || '—'}</td><td class="num">{r.visits || '—'}</td><td class="num">{r.sent ? pc(r.visits, r.sent) : '—'}</td>
-          <td class="num">{r.orders || '—'}</td><td class="num">{r.revenue ? euro(r.revenue) : '—'}</td><td class="num">{r.visits ? pc(r.orders, r.visits) : '—'}</td><td class="num">{r.sent && r.revenue ? euro(r.revenue / r.sent) : '—'}</td></tr>
-      ))}</tbody>
-    </table></div>
-    <p class="note">As visitas contam toda a gente que entrou no site por um link do email (com ou sem cookies). As encomendas são as pagas em que o último link com etiqueta foi o deste email. Referências para lojas de moda: 2% a 5% dos enviados visitam o site e 1% a 3% das visitas compram. As aberturas não aparecem de propósito: desde 2021 o iPhone marca quase todos os emails como abertos, por isso não são de confiança.</p>
-    <ol class="nl-notes">{nlNotes.map((x) => <li class={`nl-${x.tone}`}><strong>{x.title}</strong><p>{x.text}</p>{x.action && <p><b>O que fazer:</b> {x.action}</p>}</li>)}</ol>
-  </section>
+  <div class="grid kpis">
+    <div class="card kpi"><p>Por enviar</p><strong>{pending.length}</strong><small>{pending.filter((c) => sched[c.id] && !sched[c.id].done_at).length} agendadas</small></div>
+    <div class="card kpi"><p>Enviadas</p><strong>{sent.length}</strong><small>{results.reduce((a, r) => a + r.sent, 0)} emails no total</small></div>
+    <div class="card kpi"><p>Visitas vindas dos emails</p><strong>{results.reduce((a, r) => a + r.visits, 0)}</strong><small>{pc(results.reduce((a, r) => a + r.visits, 0), results.reduce((a, r) => a + r.sent, 0))} dos enviados (moda: 2% a 5%)</small></div>
+    <div class="card kpi"><p>Vendas vindas dos emails</p><strong>{euro(results.reduce((a, r) => a + r.revenue, 0))}</strong><small>{results.reduce((a, r) => a + r.orders, 0)} encomendas</small></div>
+  </div>
 
-  {campaigns.map((c) => {
+  <nav class="tabs big" style="margin-top:18px">
+    <a href="?aba=por-enviar" class:list={{ 'is-on': tab === 'por-enviar' }}>Por enviar ({pending.length})</a>
+    <a href="?aba=enviadas" class:list={{ 'is-on': tab === 'enviadas' }}>Enviadas e resultados ({sent.length})</a>
+  </nav>
+
+  {tab === 'enviadas' && (
+    <section class="card">
+      <h2 style="margin-top:0">Resultados</h2>
+      <div class="table" style="overflow-x:auto"><table>
+        <thead><tr><th>Campanha</th><th class="num">Enviados</th><th class="num">Visitas ao site</th><th class="num">% que visitou</th><th class="num">Encomendas</th><th class="num">Vendas</th><th class="num">Conversão das visitas</th><th class="num">Vendas por email</th></tr></thead>
+        <tbody>{sent.map((c) => { const r = res(c.id); return (
+          <tr><td><strong>{r.label}</strong></td><td class="num">{r.sent || '—'}</td><td class="num">{r.visits || '—'}</td><td class="num">{r.sent ? pc(r.visits, r.sent) : '—'}</td>
+            <td class="num">{r.orders || '—'}</td><td class="num">{r.revenue ? euro(r.revenue) : '—'}</td><td class="num">{r.visits ? pc(r.orders, r.visits) : '—'}</td><td class="num">{r.sent && r.revenue ? euro(r.revenue / r.sent) : '—'}</td></tr>
+        ); })}</tbody>
+      </table></div>
+      <p class="note">As visitas contam toda a gente que entrou no site por um link do email (com ou sem cookies). As encomendas são as pagas em que o último link com etiqueta foi o deste email. Referências para lojas de moda: 2% a 5% dos enviados visitam o site e 1% a 3% das visitas compram. As aberturas não aparecem de propósito: o iPhone marca quase todos os emails como abertos, por isso não são de confiança.</p>
+      <ol class="nl-notes">{nlNotes.map((x) => <li class={`nl-${x.tone}`}><strong>{x.title}</strong><p>{x.text}</p>{x.action && <p><b>O que fazer:</b> {x.action}</p>}</li>)}</ol>
+    </section>
+  )}
+  {tab === 'por-enviar' && <p class="note">Podem agendar cada campanha para um dia e uma hora (hora de Lisboa). Sai para quem estiver subscrito nesse momento, nos minutos seguintes à hora marcada, e recebem uma notificação quando sair.</p>}
+  {!list.length && <p class="card empty">{tab === 'enviadas' ? 'Ainda nenhuma campanha foi enviada.' : 'Não há campanhas por enviar.'}</p>}
+
+  {list.map((c, i) => {
     const s = stats[c.id];
-    const due = c.date <= today;
+    const divider = tab === 'por-enviar' && i === firstExpired;
+    const [label, tone] = state(c);
+    const sc = sched[c.id];
+    const pendingSc = sc && !sc.done_at;
+    const r = res(c.id);
     return (
-      <section class="card" style="margin-top:14px">
-        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
+      <>
+      {divider && <><h2 style="margin-top:26px">Passaram de prazo</h2><p class="note" style="margin-top:-6px">Não chegaram a ser enviadas na data prevista. Revejam o texto antes de agendar: algumas falam de promoções que já acabaram.</p></>}
+      <section class:list={['card camp', { 'is-old': divider || (tab === 'por-enviar' && firstExpired >= 0 && i > firstExpired) }]}>
+        <div class="camp__head">
           <h2 style="margin:0">{c.label}</h2>
-          <span class:list={['muted']}>Enviar a {date(new Date(`${c.date}T09:00:00Z`))}{s ? ` · já enviada a ${s.n} (última vez ${date(s.last, true)})` : due ? ' · por enviar' : ''}</span>
+          <span class={`badge ${tone}`}>{label}</span>
         </div>
-        <p style="margin:8px 0 0"><strong>Assunto:</strong> {c.subject[0]}</p>
-        {(() => {
-          const sc = sched[c.id];
-          const pending = sc && !sc.done_at;
-          return (
-            <div class="sched">
-              {pending ? (
-                <p class="sched__on">Agendada para <strong>{date(sc.send_at, true)}</strong>. Sai sozinha a essa hora.</p>
-              ) : sc?.done_at ? (
-                <p class="muted" style="margin:0">Agendamento cumprido a {date(sc.done_at, true)}. {sc.result}</p>
-              ) : null}
-              <form method="post" class="inline">
-                <input type="hidden" name="action" value="schedule" /><input type="hidden" name="id" value={c.id} />
-                <label class="muted" style="display:flex;gap:8px;align-items:center">{pending ? 'Mudar para' : 'Agendar para'}
-                  <input type="datetime-local" name="at" required value={pending ? toLisbonInput(new Date(sc.send_at)) : `${c.date}T10:00`} />
-                </label>
-                <button class="btn ghost">{pending ? 'Guardar' : 'Agendar envio'}</button>
-              </form>
-              {pending && (
-                <form method="post" class="inline">
-                  <input type="hidden" name="action" value="unschedule" /><input type="hidden" name="id" value={c.id} />
-                  <button class="btn ghost">Cancelar agendamento</button>
-                </form>
-              )}
-            </div>
-          );
-        })()}
-        <div class="bar" style="margin:14px 0 0;flex-wrap:wrap">
-          <a class="btn ghost" href={`?ver=${c.id}#ver`}>Ver o email</a>
+        <p class="camp__subj"><span class="muted">Assunto:</span> {c.subject[0]}</p>
+        {s && <p class="muted" style="margin:6px 0 0">Enviada a {s.n} {s.n === 1 ? 'pessoa' : 'pessoas'}, última vez a {date(s.last, true)} · {r.visits} visitas ao site · {r.orders} {r.orders === 1 ? 'encomenda' : 'encomendas'}{r.revenue ? ` (${euro(r.revenue)})` : ''}. Se entretanto houver subscritores novos, "Enviar a todos" só envia para eles.</p>}
+        {sc?.done_at && <p class="muted" style="margin:6px 0 0">Agendamento cumprido a {date(sc.done_at, true)}. {sc.result}</p>}
+        <div class="camp__actions">
+          <a class="btn ghost small" href={`?aba=${tab}&ver=${c.id}#ver`}>Ver o email</a>
           <form method="post" class="inline">
             <input type="hidden" name="action" value="test" /><input type="hidden" name="id" value={c.id} />
             <select name="lang" aria-label="Língua do teste"><option value="pt">PT</option><option value="en">EN</option><option value="es">ES</option></select>
-            <button class="btn ghost">Enviar teste para mim</button>
-          </form>
-          <form method="post" class="inline" onsubmit="return confirm('Enviar esta campanha a todos os subscritores?')">
-            <input type="hidden" name="action" value="send" /><input type="hidden" name="id" value={c.id} />
-            <input name="confirm" placeholder="Escreve ENVIAR" autocomplete="off" style="width:130px" />
-            <button class="btn">Enviar a todos</button>
+            <button class="btn ghost small">Enviar teste para mim</button>
           </form>
         </div>
+        {!s && (
+          <div class="sched">
+            <form method="post" class="inline">
+              <input type="hidden" name="action" value="schedule" /><input type="hidden" name="id" value={c.id} />
+              <label class="muted" style="display:flex;gap:8px;align-items:center">{pendingSc ? 'Mudar para' : 'Agendar para'}
+                <input type="datetime-local" name="at" required value={pendingSc ? toLisbonInput(new Date(sc.send_at)) : `${c.date < today ? today : c.date}T10:00`} />
+              </label>
+              <button class="btn small">{pendingSc ? 'Guardar' : 'Agendar envio'}</button>
+            </form>
+            {pendingSc && (
+              <form method="post" class="inline">
+                <input type="hidden" name="action" value="unschedule" /><input type="hidden" name="id" value={c.id} />
+                <button class="btn ghost small">Cancelar agendamento</button>
+              </form>
+            )}
+          </div>
+        )}
+        <details class="camp__now">
+          <summary>{s ? 'Enviar a quem ainda não recebeu' : 'Enviar já, sem agendar'}</summary>
+          <form method="post" class="inline" onsubmit="return confirm('Enviar esta campanha a todos os subscritores que ainda não a receberam?')">
+            <input type="hidden" name="action" value="send" /><input type="hidden" name="id" value={c.id} />
+            <input name="confirm" placeholder="Escreve ENVIAR" autocomplete="off" style="width:130px" />
+            <button class="btn small">Enviar a todos</button>
+          </form>
+        </details>
       </section>
+      </>
     );
   })}
 
@@ -139,7 +173,7 @@ const preview = campaigns.find((c) => c.id === view);
     <section class="card" id="ver" style="margin-top:14px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
         <h2 style="margin:0">{preview.label}</h2>
-        <span>{(['pt', 'en', 'es'] as const).map((l) => <a href={`?ver=${preview.id}&l=${l}#ver`} style={`margin-left:10px;${l === lang ? 'font-weight:700' : ''}`}>{l.toUpperCase()}</a>)}</span>
+        <span>{(['pt', 'en', 'es'] as const).map((l) => <a href={`?aba=${tab}&ver=${preview.id}&l=${l}#ver`} style={`margin-left:10px;${l === lang ? 'font-weight:700' : ''}`}>{l.toUpperCase()}</a>)}</span>
       </div>
       <iframe title="Pré-visualização" srcdoc={campaignHtml(preview, lang, '#')} style="width:100%;height:1100px;border:1px solid var(--line);margin-top:12px;background:#fff"></iframe>
     </section>
@@ -147,6 +181,15 @@ const preview = campaigns.find((c) => c.id === view);
 </Admin>
 
 <style>
+  .tabs.big a { font-size: 14px; padding: 8px 16px; }
+  .camp { margin-top: 12px; }
+  .camp.is-old { opacity: .75; }
+  .camp__head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .camp__subj { margin: 8px 0 0; }
+  .camp__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+  .camp__now { margin-top: 10px; font-size: 13px; }
+  .camp__now summary { cursor: pointer; color: var(--soft); }
+  .camp__now form { margin-top: 8px; }
   .nl-notes { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
   .nl-notes li { border-left: 4px solid #cfcfcb; padding: 8px 12px; background: #fafaf9; border-radius: 0 8px 8px 0; }
   .nl-notes li p { margin: 4px 0 0; }

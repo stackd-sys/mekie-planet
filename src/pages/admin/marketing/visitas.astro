@@ -1,0 +1,287 @@
+---
+export const prerender = false;
+/* Visitas: tudo sobre quem entra no site. Junta a contagem própria (toda a gente, com ou sem cookies) com o
+   Google Analytics (quem aceitou as estatísticas: pessoas, tempo, peças vistas, cidades). */
+import Admin from '../../../layouts/Admin.astro';
+import { db } from '../../../lib/server/db';
+import { euro, date } from '../../../lib/server/format';
+import { hasGa, gaReport, rows, range } from '../../../lib/server/google';
+import { sourceName, mediumName } from '../../../lib/server/sources';
+import WorldMap from '../../../components/admin/WorldMap.astro';
+import DayBars from '../../../components/admin/DayBars.astro';
+import worldmap from '../../../data/worldmap.json';
+
+const countryName = Object.fromEntries((worldmap.countries as [string, string, string][]).map(([c, name]) => [c, name]));
+const PERIODS = [7, 30, 90];
+const days = PERIODS.includes(Number(Astro.url.searchParams.get('dias'))) ? Number(Astro.url.searchParams.get('dias')) : 30;
+const pct = (a: number, b: number) => (b ? `${(a / b * 100).toFixed(1).replace('.', ',')}%` : '—');
+const n = (v: number) => Math.round(v || 0).toLocaleString('pt-PT');
+const delta = (now: number, before: number) => {
+  if (!before) return now ? 'sem comparação' : '';
+  const d = (now - before) / before * 100;
+  return `${d >= 0 ? '+' : ''}${d.toFixed(0)}% face aos ${days} dias anteriores`;
+};
+const sql = await db();
+
+/* ---------- contagem própria ---------- */
+const st = await sql<any[]>`select day::text as day, metric, dim, consent, sum(n)::int as n from stats
+  where day > (now() at time zone 'Europe/Lisbon')::date - ${days}::int group by 1, 2, 3, 4`;
+const [prev] = await sql<any[]>`select coalesce(sum(n), 0)::int as n from stats where metric = 'entrada'
+  and day <= (now() at time zone 'Europe/Lisbon')::date - ${days}::int and day > (now() at time zone 'Europe/Lisbon')::date - ${days * 2}::int`;
+const sumBy = (metric: string, f: (r: any) => boolean = () => true) => st.filter((r) => r.metric === metric && f(r)).reduce((a, r) => a + r.n, 0);
+const topOf = (metric: string, k = 12, name: (d: string) => string = (d) => d) => Object.entries(st.filter((r) => r.metric === metric).reduce((a: Record<string, number>, r) => ((a[name(r.dim)] = (a[name(r.dim)] ?? 0) + r.n), a), {}))
+  .sort((a, b) => b[1] - a[1]).slice(0, k) as [string, number][];
+const entries = sumBy('entrada');
+const pages = sumBy('pagina');
+const ev = (e: string) => sumBy('evento', (r) => r.dim === e);
+const consent = { sim: sumBy('entrada', (r) => r.consent === 'sim'), nao: sumBy('entrada', (r) => r.consent === 'nao'), sem: sumBy('entrada', (r) => r.consent === 'sem') };
+
+/* vendas do site no mesmo período, por dia */
+const orders = await sql<any[]>`select (created_at at time zone 'Europe/Lisbon')::date::text as day, count(*)::int as n, coalesce(sum(total), 0)::float as v
+  from orders where status in ('paga','enviada','entregue') and source = 'site' and created_at > now() - ${days + ' days'}::interval group by 1`;
+const [prevOrders] = await sql<any[]>`select count(*)::int as n from orders where status in ('paga','enviada','entregue') and source = 'site'
+  and created_at <= now() - ${days + ' days'}::interval and created_at > now() - ${days * 2 + ' days'}::interval`;
+const siteOrders = orders.reduce((a, o) => a + o.n, 0);
+const siteRevenue = orders.reduce((a, o) => a + o.v, 0);
+
+const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+const series = Array.from({ length: days }, (_, i) => {
+  const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - (days - 1 - i));
+  const day = d.toISOString().slice(0, 10);
+  return { date: day, a: st.filter((r) => r.day === day && r.metric === 'entrada').reduce((s, r) => s + r.n, 0), b: orders.find((o) => o.day === day)?.n ?? 0 };
+});
+const best = [...series].sort((x, y) => y.a - x.a)[0];
+
+const steps: [string, number][] = [['Entradas no site', entries], ['Viram uma peça', ev('view_item')], ['Puseram no carrinho', ev('add_to_cart')], ['Foram ao checkout', ev('begin_checkout')], ['Compraram', ev('purchase')]];
+const sources = topOf('entrada', 15, (d) => sourceName(d === 'direto' ? '' : d));
+const mediums = topOf('meio', 10, (d) => mediumName(d) || d);
+const campaigns = topOf('campanha', 15);
+const landings = topOf('landing', 15);
+const pagesTop = topOf('pagina', 15);
+const countries = topOf('pais', 250);
+const hours = Array.from({ length: 24 }, (_, h) => sumBy('hora', (r) => Number(r.dim) === h));
+const maxHour = Math.max(1, ...hours);
+const devices = topOf('aparelho', 3);
+const weekdays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((w, i) => [w, series.filter((s) => (new Date(`${s.date}T12:00:00Z`).getUTCDay() + 6) % 7 === i).reduce((a, s) => a + s.a, 0)] as [string, number]);
+const maxWd = Math.max(1, ...weekdays.map(([, v]) => v));
+const newData = countries.length === 0 && entries > 0;
+
+/* ---------- Google Analytics ---------- */
+let ga: any = null, gaError = '';
+if (hasGa()) {
+  try {
+    const dateRanges = range(days);
+    const [totals, items, geo, cities, nvr, srcs] = await Promise.all([
+      gaReport({ dateRanges, metrics: [{ name: 'sessions' }, { name: 'totalUsers' }, { name: 'newUsers' }, { name: 'engagementRate' }, { name: 'averageSessionDuration' }, { name: 'screenPageViewsPerSession' }] }),
+      gaReport({ dateRanges, dimensions: [{ name: 'itemName' }], metrics: [{ name: 'itemsViewed' }, { name: 'itemsAddedToCart' }, { name: 'itemsPurchased' }], limit: 20, orderBys: [{ metric: { metricName: 'itemsViewed' }, desc: true }] }).catch(() => null),
+      gaReport({ dateRanges, dimensions: [{ name: 'countryId' }, { name: 'country' }], metrics: [{ name: 'activeUsers' }], limit: 250, orderBys: [{ metric: { metricName: 'activeUsers' }, desc: true }] }).catch(() => null),
+      gaReport({ dateRanges, dimensions: [{ name: 'city' }, { name: 'countryId' }], metrics: [{ name: 'activeUsers' }], limit: 12, orderBys: [{ metric: { metricName: 'activeUsers' }, desc: true }] }).catch(() => null),
+      gaReport({ dateRanges, dimensions: [{ name: 'newVsReturning' }], metrics: [{ name: 'totalUsers' }, { name: 'engagementRate' }] }).catch(() => null),
+      gaReport({ dateRanges, dimensions: [{ name: 'sessionSourceMedium' }], metrics: [{ name: 'sessions' }, { name: 'engagementRate' }, { name: 'averageSessionDuration' }], limit: 12, orderBys: [{ metric: { metricName: 'sessions' }, desc: true }] }).catch(() => null),
+    ]);
+    ga = {
+      t: rows(totals)[0] ?? {}, items: items ? rows(items) : [], sources: srcs ? rows(srcs) : [],
+      geo: geo ? rows(geo).filter((r) => r.countryId && r.countryId !== '(not set)') : [],
+      cities: cities ? rows(cities).filter((r) => r.city && r.city !== '(not set)') : [],
+      nvr: nvr ? rows(nvr).filter((r) => r.newVsReturning === 'new' || r.newVsReturning === 'returning') : [],
+    };
+  } catch (e) { gaError = (e as Error).message; }
+}
+const mins = (s: number) => `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')} s`;
+const mapValues = countries.length ? Object.fromEntries(countries) : ga ? Object.fromEntries(ga.geo.map((r: any) => [r.countryId, r.activeUsers])) : {};
+const mapTotal = Object.values(mapValues).reduce((a: number, v: any) => a + v, 0) as number;
+
+/* ---------- checkouts abandonados ---------- */
+const abandoned = await sql<any[]>`
+  select o.number, o.created_at, o.name, o.email, o.total, o.status, o.recovery_sent_at, o.stripe_url <> '' as has_link,
+    exists (select 1 from order_events e where e.order_id = o.id and e.text like 'Email de checkout abandonado%') as mail_ok,
+    exists (select 1 from orders n where n.email = o.email and n.created_at > o.created_at and n.status in ('paga','enviada','entregue')) as bought_later
+  from orders o
+  where o.source = 'site' and o.stripe_session <> '' and o.created_at > now() - ${days + ' days'}::interval
+    and ((o.status in ('pendente','cancelada') and o.paid_at is null) or o.recovery_sent_at is not null)
+  order by o.created_at desc limit 60`;
+const PAIDS = ['paga', 'enviada', 'entregue'];
+const recovered = abandoned.filter((o) => o.recovery_sent_at && PAIDS.includes(o.status));
+const recState = (o: any) => {
+  if (o.recovery_sent_at && PAIDS.includes(o.status)) return ['Pagou depois do email', 'ok'];
+  if (o.recovery_sent_at) return o.mail_ok ? [`Email enviado a ${date(o.recovery_sent_at, true)}`, 'info'] : ['O email falhou ao sair', 'warn'];
+  if (o.bought_later) return ['Voltou e comprou noutra encomenda', 'ok'];
+  if (!o.has_link) return ['Sem email: encomenda de antes da recuperação', 'done'];
+  const due = new Date(new Date(o.created_at).getTime() + 3600_000);
+  if (due.getTime() > Date.now()) return [`O email sai depois das ${date(due, true).split(' ').pop()}`, 'info'];
+  if (Date.now() - new Date(o.created_at).getTime() > 20 * 3600_000) return ['Não enviado: passou o prazo de 20 horas', 'warn'];
+  return ['O email sai nos próximos minutos', 'info'];
+};
+---
+<Admin title="Visitas" wide>
+  <div class="bar" style="justify-content:space-between">
+    <div><h1>Visitas</h1><p class="sub">Quem entra no site, de onde vem, o que vê e onde desiste. Os números principais contam toda a gente, com ou sem cookies. O que diz "Google Analytics" só conta quem aceitou as estatísticas.</p></div>
+    <nav class="tabs">{PERIODS.map((d) => <a href={`?dias=${d}`} class:list={{ 'is-on': d === days }}>{d} dias</a>)}</nav>
+  </div>
+  <nav class="jump">
+    <a href="#resumo">Resumo</a><a href="#compra">Caminho até à compra</a><a href="#origem">De onde vêm</a><a href="#paginas">Páginas e peças</a><a href="#onde">Países e cidades</a><a href="#quando">Quando e como</a><a href="#abandonos">Checkouts abandonados</a>
+  </nav>
+
+  <section id="resumo">
+    <div class="grid kpis">
+      <div class="card kpi"><p>Entradas no site</p><strong>{n(entries)}</strong><small>{delta(entries, prev.n)}</small></div>
+      <div class="card kpi"><p>Páginas vistas</p><strong>{n(pages)}</strong><small>{entries ? (pages / entries).toFixed(1).replace('.', ',') : '—'} por entrada</small></div>
+      <div class="card kpi"><p>Encomendas no site</p><strong>{n(siteOrders)}</strong><small>{euro(siteRevenue)} · {delta(siteOrders, prevOrders.n)}</small></div>
+      <div class="card kpi"><p>Conversão</p><strong>{pct(siteOrders, entries)}</strong><small>encomendas por entrada (moda: 1% a 2%)</small></div>
+      {ga && <div class="card kpi"><p>Pessoas (Analytics)</p><strong>{n(ga.t.totalUsers)}</strong><small>{n(ga.t.newUsers)} novas · {ga.nvr.find((r: any) => r.newVsReturning === 'returning') ? `${n(ga.nvr.find((r: any) => r.newVsReturning === 'returning').totalUsers)} voltaram` : ''}</small></div>}
+      {ga && <div class="card kpi"><p>Tempo por visita (Analytics)</p><strong style="font-size:22px">{mins(ga.t.averageSessionDuration || 0)}</strong><small>{pct(ga.t.engagementRate || 0, 1)} com interesse real</small></div>}
+    </div>
+    <section class="card" style="margin-top:14px">
+      <h2 style="margin-top:0">Por dia</h2>
+      {entries ? <DayBars days={series} a="Entradas" b="Encomendas" /> : <p class="empty">Ainda sem visitas neste período.</p>}
+      {best?.a > 0 && <p class="note" style="margin-bottom:0">Melhor dia: {new Date(`${best.date}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}, com {n(best.a)} entradas.</p>}
+    </section>
+  </section>
+
+  <h2 id="compra">Caminho até à compra</h2>
+  <div class="grid two">
+    <section class="card">
+      {steps.map(([label, v], i) => (
+        <div class="step">
+          <div class="step__top"><span>{label}</span><strong>{n(v)}{i > 0 && <span class="muted" style="font-weight:400"> · {pct(v, steps[i - 1][1])} do passo anterior</span>}</strong></div>
+          <div class="step__bar"><span style={`width:${steps[0][1] ? Math.max(1, v / steps[0][1] * 100) : 1}%`}></span></div>
+        </div>
+      ))}
+      <p class="note" style="margin-bottom:0">Subscreveram a newsletter: <strong>{n(ev('sign_up'))}</strong>. Contam passos, não pessoas: quem vê três peças conta três vezes em "Viram uma peça".</p>
+    </section>
+    <section class="card">
+      <h2 style="margin-top:0">Onde se perdem mais</h2>
+      {(() => {
+        const drops = steps.slice(1).map(([l, v], i) => [l, steps[i][1] ? 1 - v / steps[i][1] : 0, steps[i][0]] as [string, number, string]);
+        const worst = [...drops].sort((x, y) => y[1] - x[1])[0];
+        return entries ? (
+          <>
+            <table><tbody>{drops.map(([l, d, from]) => <tr><td>De "{from}" para "{l}"</td><td class="num">{pct(d, 1)} saem</td></tr>)}</tbody></table>
+            <p class="note" style="margin-bottom:0">O maior salto é antes de "{worst[0]}". {worst[0] === 'Viram uma peça' ? 'A página de entrada não está a levar as pessoas às peças: destaquem produtos logo no topo.' : worst[0] === 'Puseram no carrinho' ? 'Veem as peças mas não as põem no carrinho: fotos, tamanhos e preço são o que mais pesa aqui.' : worst[0] === 'Foram ao checkout' ? 'Põem no carrinho mas não avançam: portes e prazos de entrega à vista ajudam.' : 'Chegam ao pagamento e desistem: vejam os checkouts abandonados mais abaixo.'}</p>
+          </>
+        ) : <p class="empty">Sem dados.</p>;
+      })()}
+    </section>
+  </div>
+
+  <h2 id="origem">De onde vêm</h2>
+  <div class="grid two">
+    <section class="card">
+      <h2 style="margin-top:0">Origem</h2>
+      <table><thead><tr><th>Origem</th><th class="num">Entradas</th><th class="num">%</th></tr></thead>
+        <tbody>{sources.map(([k, v]) => <tr><td>{k}</td><td class="num">{n(v)}</td><td class="num muted">{pct(v, entries)}</td></tr>)}</tbody></table>
+      <p class="note" style="margin-bottom:0">As vendas de cada origem estão em <a href="/admin/origens/">Vendas por origem</a>.</p>
+    </section>
+    <section class="card">
+      <h2 style="margin-top:0">Tipo de link e campanhas</h2>
+      {mediums.length ? <table><thead><tr><th>Tipo</th><th class="num">Entradas</th></tr></thead><tbody>{mediums.map(([k, v]) => <tr><td>{k}</td><td class="num">{n(v)}</td></tr>)}</tbody></table> : <p class="note" style="margin-top:0">O tipo de link (anúncio, story, bio, email) começa a contar a partir de hoje.</p>}
+      <h2>Campanhas (utm_campaign)</h2>
+      {campaigns.length ? <table><tbody>{campaigns.map(([k, v]) => <tr><td>{k}</td><td class="num">{n(v)}</td></tr>)}</tbody></table> : <p class="empty">Sem entradas por links de campanha neste período.</p>}
+    </section>
+  </div>
+  {ga && ga.sources.length > 0 && (
+    <section class="card" style="margin-top:14px">
+      <h2 style="margin-top:0">Qualidade de cada origem (Google Analytics)</h2>
+      <table><thead><tr><th>Origem / meio</th><th class="num">Visitas</th><th class="num">Com interesse</th><th class="num">Tempo médio</th></tr></thead>
+        <tbody>{ga.sources.map((s: any) => <tr><td>{s.sessionSourceMedium}</td><td class="num">{n(s.sessions)}</td><td class="num">{pct(s.engagementRate, 1)}</td><td class="num">{mins(s.averageSessionDuration)}</td></tr>)}</tbody></table>
+      <p class="note" style="margin-bottom:0">"Com interesse" é a percentagem de visitas que ficou mais de 10 segundos, viu duas páginas ou fez uma ação. Uma origem com muitas visitas e pouco interesse está a trazer as pessoas erradas.</p>
+    </section>
+  )}
+
+  <h2 id="paginas">Páginas e peças</h2>
+  <div class="grid two">
+    <section class="card">
+      <h2 style="margin-top:0">Páginas de entrada</h2>
+      {landings.length ? <table><tbody>{landings.map(([k, v]) => <tr><td><a href={k} target="_blank">{k}</a></td><td class="num">{n(v)}</td><td class="num muted">{pct(v, entries)}</td></tr>)}</tbody></table> : <p class="note" style="margin-top:0">Começa a contar a partir de hoje.</p>}
+    </section>
+    <section class="card">
+      <h2 style="margin-top:0">Páginas mais vistas</h2>
+      <table><tbody>{pagesTop.map(([k, v]) => <tr><td><a href={k} target="_blank">{k}</a></td><td class="num">{n(v)}</td></tr>)}</tbody></table>
+    </section>
+  </div>
+  {ga && ga.items.length > 0 && (
+    <section class="card" style="margin-top:14px">
+      <h2 style="margin-top:0">Peças mais vistas (Google Analytics)</h2>
+      <div class="table"><table><thead><tr><th>Peça</th><th class="num">Vistas</th><th class="num">Ao carrinho</th><th class="num">Taxa</th><th class="num">Compradas</th></tr></thead>
+        <tbody>{ga.items.map((r: any) => <tr><td>{r.itemName}</td><td class="num">{n(r.itemsViewed)}</td><td class="num">{n(r.itemsAddedToCart)}</td><td class="num">{pct(r.itemsAddedToCart, r.itemsViewed)}</td><td class="num">{n(r.itemsPurchased)}</td></tr>)}</tbody></table></div>
+      <p class="note" style="margin-bottom:0">Uma peça muito vista e pouco posta no carrinho costuma ter um problema de foto, preço ou tamanhos.</p>
+    </section>
+  )}
+
+  <h2 id="onde">Países e cidades</h2>
+  <section class="card">
+    {mapTotal ? <WorldMap values={mapValues} label={countries.length ? 'entradas' : 'utilizadores'} /> : <p class="empty">Sem dados de país neste período.</p>}
+    <div class="grid two" style="margin-top:14px">
+      <div>
+        <h2>Países {countries.length ? '' : '(Google Analytics)'}</h2>
+        <table><tbody>{Object.entries(mapValues).sort((a: any, b: any) => b[1] - a[1]).slice(0, 12).map(([c, v]: any) => <tr><td>{countryName[c] ?? c}</td><td class="num">{n(v)}</td><td class="num muted">{pct(v, mapTotal)}</td></tr>)}</tbody></table>
+        {newData && <p class="note">Os países de toda a gente começam a contar a partir de hoje. Até lá, vêm do Google Analytics.</p>}
+      </div>
+      <div>
+        <h2>Cidades (Google Analytics)</h2>
+        {ga && ga.cities.length ? <table><tbody>{ga.cities.map((r: any) => <tr><td>{r.city}<span class="muted"> · {countryName[r.countryId] ?? r.countryId}</span></td><td class="num">{n(r.activeUsers)}</td></tr>)}</tbody></table> : <p class="empty">Sem dados.</p>}
+      </div>
+    </div>
+  </section>
+
+  <h2 id="quando">Quando e como</h2>
+  <div class="grid two">
+    <section class="card">
+      <h2 style="margin-top:0">Hora do dia</h2>
+      {hours.some(Boolean) ? (
+        <div class="hours">{hours.map((v, h) => <div title={`${h}h: ${n(v)} entradas`}><span style={`height:${v / maxHour * 100}%`}></span><small>{h % 3 === 0 ? `${h}h` : ''}</small></div>)}</div>
+      ) : <p class="note" style="margin-top:0">A hora das entradas começa a contar a partir de hoje.</p>}
+      <h2>Dia da semana</h2>
+      <table><tbody>{weekdays.map(([w, v]) => <tr><td style="width:50px">{w}</td><td><div class="wd"><span style={`width:${v / maxWd * 100}%`}></span></div></td><td class="num">{n(v)}</td></tr>)}</tbody></table>
+    </section>
+    <section class="card">
+      <h2 style="margin-top:0">Aparelho</h2>
+      <table><tbody>{devices.map(([k, v]) => <tr><td style="text-transform:capitalize">{k}</td><td class="num">{n(v)}</td><td class="num muted">{pct(v, entries)}</td></tr>)}</tbody></table>
+      <h2>Aviso de cookies</h2>
+      <table><tbody>
+        <tr><td>Aceitaram as estatísticas</td><td class="num">{n(consent.sim)}</td><td class="num muted">{pct(consent.sim, entries)}</td></tr>
+        <tr><td>Recusaram</td><td class="num">{n(consent.nao)}</td><td class="num muted">{pct(consent.nao, entries)}</td></tr>
+        <tr><td>Não responderam</td><td class="num">{n(consent.sem)}</td><td class="num muted">{pct(consent.sem, entries)}</td></tr>
+      </tbody></table>
+      <p class="note" style="margin-bottom:0">O Google Analytics e o Pixel da Meta só veem quem aceitou: cerca de {pct(consent.sim, entries)} das visitas.</p>
+    </section>
+  </div>
+
+  <h2 id="abandonos">Checkouts abandonados</h2>
+  <section class="card">
+    <p class="note" style="margin-top:0">Quem preenche o checkout e chega à página de pagamento sem pagar recebe um email, uma vez, 1 hora depois, com o link para acabar a compra. Quem só põe peças no carrinho não deixa email, por isso não dá para avisar.</p>
+    <div class="grid kpis">
+      <div class="card kpi"><p>Deixaram o pagamento a meio</p><strong>{abandoned.length}</strong><small>{euro(abandoned.reduce((t, o) => t + Number(o.total), 0))} em carrinhos</small></div>
+      <div class="card kpi"><p>Receberam o email</p><strong>{abandoned.filter((o) => o.recovery_sent_at && o.mail_ok).length}</strong></div>
+      <div class="card kpi"><p>Pagaram depois do email</p><strong>{recovered.length}</strong><small>{euro(recovered.reduce((t, o) => t + Number(o.total), 0))} recuperados</small></div>
+    </div>
+    {abandoned.length ? (
+      <div class="table" style="margin-top:12px"><table>
+        <thead><tr><th>Encomenda</th><th>Data</th><th>Cliente</th><th class="num">Total</th><th>Email de recuperação</th></tr></thead>
+        <tbody>{abandoned.map((o) => { const [txt, tone] = recState(o); return (
+          <tr><td><a href={`/admin/encomendas/${o.number}/`}>{o.number}</a></td><td class="muted">{date(o.created_at, true)}</td><td>{o.name}<br /><span class="muted">{o.email}</span></td><td class="num">{euro(o.total)}</td><td><span class={`badge ${tone}`}>{txt}</span></td></tr>
+        ); })}</tbody>
+      </table></div>
+    ) : <p class="empty">Ninguém deixou o pagamento a meio neste período.</p>}
+  </section>
+
+  {hasGa() ? gaError && <p class="msg err" style="margin-top:14px">Google Analytics: {gaError}</p> : (
+    <div class="card setup" style="margin-top:14px"><p style="margin:0"><strong>Google Analytics por ligar.</strong> Na Vercel, juntem <code>GA4_PROPERTY_ID</code> e <code>GOOGLE_SERVICE_ACCOUNT</code> (passos no README) e façam Redeploy.</p></div>
+  )}
+</Admin>
+
+<style>
+  .jump { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 16px; font-size: 13px; }
+  .jump a { color: var(--soft); }
+  section[id], h2[id] { scroll-margin-top: 16px; }
+  .step { margin: 0 0 12px; }
+  .step__top { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 4px; font-size: 14px; flex-wrap: wrap; }
+  .step__bar { height: 9px; background: #f0f0ee; border-radius: 5px; overflow: hidden; }
+  .step__bar span { display: block; height: 100%; background: #1f1f1f; border-radius: 5px; }
+  .hours { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; height: 120px; align-items: end; }
+  .hours div { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+  .hours span { display: block; background: #1f1f1f; border-radius: 2px 2px 0 0; min-height: 1px; }
+  .hours small { font-size: 10px; color: var(--soft); height: 14px; white-space: nowrap; }
+  .wd { height: 8px; background: #f0f0ee; border-radius: 4px; overflow: hidden; }
+  .wd span { display: block; height: 100%; background: #1f1f1f; }
+</style>

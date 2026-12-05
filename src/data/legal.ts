@@ -13,7 +13,7 @@ export type LegalPage = {
   sections: { heading?: string; body: Block[] }[];
 };
 
-export const legalUpdated = '20 de outubro de 2026';
+export const legalUpdated = '5 de dezembro de 2026';
 
 const { company, email } = site;
 const seller = [company.legalName, company.kind, company.nif && `NIF ${company.nif}`, `com sede na ${company.address}`]
@@ -265,7 +265,7 @@ export const legalPages: LegalPage[] = [
             },
           },
           'Não tomamos decisões automáticas sobre ti. As estatísticas e a publicidade só funcionam se aceitares no aviso de cookies, e podes mudar de ideias a qualquer momento em Definições de cookies, no fundo de todas as páginas.',
-          'Independentemente dos cookies, contamos de forma anónima as visitas ao site: que páginas são vistas, de que site ou campanha se chega, o tipo de aparelho (telemóvel ou computador), os passos da compra e se a pessoa aceitou, recusou ou não respondeu ao aviso de cookies. Não usamos cookies nem guardamos o endereço IP ou qualquer identificador: cada visita só soma uma unidade a totais por dia, que não permitem identificar ninguém.',
+          'Independentemente dos cookies, contamos de forma anónima as visitas ao site: que páginas são vistas, de que site ou campanha se chega, a página por onde se entra, o tipo de aparelho (telemóvel ou computador), o país (tirado da ligação, sem guardar o endereço IP), a hora, os passos da compra e se a pessoa aceitou, recusou ou não respondeu ao aviso de cookies. Não usamos cookies nem guardamos o endereço IP ou qualquer identificador: cada visita só soma uma unidade a totais por dia, que não permitem identificar ninguém.',
         ],
       },
       {

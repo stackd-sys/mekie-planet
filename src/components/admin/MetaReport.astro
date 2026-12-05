@@ -1,16 +1,13 @@
 ---
-/* Página Meta do CRM: anúncios em detalhe, Página do Facebook e perfil do Instagram.
-   Cada parte carrega à parte: se faltar uma permissão no token, só essa parte mostra o aviso. */
-import { hasMeta, metaAds, metaPage, metaInstagram } from '../../lib/server/meta';
+/* Anúncios da Meta em detalhe (Paid media > Meta). O Instagram e a Página do Facebook estão em Instagram e Facebook. */
+import { hasMeta, metaAds } from '../../lib/server/meta';
 import { euro } from '../../lib/server/format';
 import { metaAdvice, adVerdict, BENCH } from '../../lib/server/advice';
 interface Props { days: number; sales: { orders: number; revenue: number }; crm?: { visits: number; carts: number; checkouts: number; orders: number } }
 const { days, sales, crm } = Astro.props;
 
 const settle = async <T,>(p: Promise<T>) => { try { return { data: await p, error: '' }; } catch (e) { return { data: null as T | null, error: (e as Error).message }; } };
-const [ads, page, ig] = hasMeta()
-  ? await Promise.all([settle(metaAds(days)), settle(metaPage(days)), settle(metaInstagram(days))])
-  : [null, null, null];
+const ads = hasMeta() ? await settle(metaAds(days)) : null;
 
 const n = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Math.round(v).toLocaleString('pt-PT'));
 const dec = (v: number, d = 2) => v.toFixed(d).replace('.', ',');
@@ -77,8 +74,6 @@ const missing = (e: string) => /permission|permiss|scope|not authorized|\(#10\)|
   </div>
 ) : (
   <>
-    <!-- ================= Anúncios ================= -->
-    <h2>Anúncios</h2>
     {ads!.error ? <p class="msg err">Anúncios: {ads!.error}</p> : !t!.impressions ? (
       <div class="card empty">Sem anúncios a correr neste período{a!.active ? ` (${a!.active === 1 ? 'há 1 campanha ativa' : `há ${a!.active} campanhas ativas`}, ainda sem resultados)` : ''}. Experimenta os 90 dias.</div>
     ) : (
@@ -248,70 +243,6 @@ const missing = (e: string) => /permission|permiss|scope|not authorized|\(#10\)|
       </>
     )}
 
-    <!-- ================= Instagram ================= -->
-    <h2>Instagram</h2>
-    {ig!.error ? (
-      <div class="card setup"><p style="margin:0"><strong>Por ligar.</strong> {missing(ig!.error) || /instagram/i.test(ig!.error)
-        ? 'No Meta Business, atribui a conta de Instagram ao utilizador de sistema "CRM Mekie" (com as estatísticas) e gera um token novo com as permissões instagram_basic e instagram_manage_insights. Depois troca o META_ACCESS_TOKEN na Vercel e faz Redeploy.'
-        : ig!.error}</p></div>
-    ) : (() => { const g = ig!.data!; return (
-      <>
-        <div class="card mprofile">
-          {g.picture && <img src={g.picture} alt="" width="64" height="64" />}
-          <div><strong>@{g.username}</strong>{g.bio && <p class="note" style="margin:4px 0 0">{cut(g.bio, 160)}</p>}</div>
-          <a class="btn ghost small" href={`https://www.instagram.com/${g.username}/`} target="_blank" rel="noopener">Abrir no Instagram</a>
-        </div>
-        <div class="grid kpis" style="margin-top:14px">
-          <div class="card kpi"><p>Seguidores</p><strong>{n(g.followers)}</strong><small>a seguir {n(g.follows)} · {n(g.mediaCount)} publicações</small></div>
-          <div class="card kpi"><p>Alcance</p><strong>{n(g.reach)}</strong><small>contas, últimos {g.periodDays} dias</small></div>
-          <div class="card kpi"><p>Visualizações</p><strong>{n(g.views)}</strong><small>do conteúdo</small></div>
-          <div class="card kpi"><p>Interações</p><strong>{n(g.interactions)}</strong><small>{n(g.engaged)} contas interagiram</small></div>
-          <div class="card kpi"><p>Visitas ao perfil</p><strong>{n(g.profileViews)}</strong><small>{n(g.websiteClicks)} cliques no link da bio</small></div>
-        </div>
-        {g.media.length > 0 && (
-          <>
-            <h2>Últimas publicações</h2>
-            <div class="mgrid">
-              {g.media.map((m: any) => (
-                <a class="card mpost" href={m.link} target="_blank" rel="noopener">
-                  {m.image ? <img src={m.image} alt="" loading="lazy" /> : <div class="madcard__ph"></div>}
-                  <span class="badge done mpost__type">{m.type}</span>
-                  <p class="note" style="margin:8px 0 4px">{date(m.date)}{m.caption && ` · ${cut(m.caption, 60)}`}</p>
-                  <p class="mpost__stats">{n(m.likes)} gostos · {n(m.comments)} comentários{m.reach !== null && ` · alcance ${n(m.reach)}`}{m.saved !== null && ` · guardados ${n(m.saved)}`}{m.shares !== null && ` · partilhas ${n(m.shares)}`}</p>
-                </a>
-              ))}
-            </div>
-          </>
-        )}
-      </>
-    ); })()}
-
-    <!-- ================= Página do Facebook ================= -->
-    <h2>Página do Facebook</h2>
-    {page!.error ? (
-      <div class="card setup"><p style="margin:0"><strong>Por ligar.</strong> {missing(page!.error)
-        ? 'O token precisa das permissões read_insights, pages_read_engagement e pages_show_list, e a Página tem de estar atribuída ao utilizador de sistema "CRM Mekie" com as estatísticas.'
-        : page!.error}</p></div>
-    ) : (() => { const p = page!.data!; return (
-      <>
-        <div class="grid kpis">
-          <div class="card kpi"><p>Seguidores</p><strong>{n(p.followers)}</strong><small>{n(p.fans)} gostos</small></div>
-          <div class="card kpi"><p>Novos seguidores</p><strong>{n(p.newFollows)}</strong><small>no período</small></div>
-          <div class="card kpi"><p>Alcance</p><strong>{n(p.reach)}</strong><small>pessoas no período</small></div>
-          <div class="card kpi"><p>Interações</p><strong>{n(p.engagement)}</strong><small>com publicações</small></div>
-          <div class="card kpi"><p>Visitas à Página</p><strong>{n(p.views)}</strong></div>
-        </div>
-        {p.posts.length > 0 && (
-          <div class="table" style="margin-top:14px">
-            <table>
-              <thead><tr><th>Publicação</th><th>Data</th><th class="num">Reações</th><th class="num">Comentários</th><th class="num">Partilhas</th></tr></thead>
-              <tbody>{p.posts.map((x: any) => <tr><td><a href={x.link} target="_blank" rel="noopener">{cut(x.text || 'Sem texto', 80)}</a></td><td>{date(x.date)}</td><td class="num">{n(x.reactions)}</td><td class="num">{n(x.comments)}</td><td class="num">{n(x.shares)}</td></tr>)}</tbody>
-            </table>
-          </div>
-        )}
-        <p class="note">Alguns números da Página podem aparecer como "—": a Meta tem vindo a retirar estatísticas antigas e só mostramos as que ela ainda dá.</p>
-      </>
-    ); })()}
   </>
 )}
 

@@ -45,7 +45,7 @@ Na fase seguinte liga-se o pagamento online (Stripe com MB WAY, Multibanco, cart
 
 O pop up e o formulário do rodapé guardam o email no CRM (`/api/newsletter/`) e mostram o código `MEKIE10`. O CRM não deixa o mesmo email entrar duas vezes e, no checkout, confirma que o código de boas-vindas é usado por quem subscreveu e só uma vez.
 
-O código e a percentagem iniciais estão em `welcomeCode` e `welcomeDiscount` (`src/data/site.ts`); depois gerem-se em CRM > Códigos e links.
+O código e a percentagem iniciais estão em `welcomeCode` e `welcomeDiscount` (`src/data/site.ts`); depois gerem-se em CRM > Códigos de desconto.
 
 ## Cartão presente
 
@@ -70,8 +70,8 @@ Painel privado em `/admin/` (login por link enviado por email, só para os email
 - **Clientes**: histórico, total gasto, grupos (uma compra, voltaram a comprar, sem comprar há 6 meses, só newsletter), notas, exportação CSV.
 - **Stock e produtos**: preço e stock por tamanho, pedidos de aviso; ao guardar, o site volta a ser construído com os valores novos.
 - **Trocas e devoluções**: registo a partir da encomenda; as peças voltam ao stock quando chegam.
-- **Newsletter e avisos**, **Cartões presente**, **Códigos e links** (códigos de desconto com regras, gerador de links com `utm_*` e vendas por origem).
-- **Analytics e campanhas**: Google Analytics 4 (visitas, origem, funil até à compra, peças mais vistas), campanhas Meta e campanhas Google (via Analytics).
+- **Newsletter e avisos**, **Cartões presente**, **Códigos de desconto** (códigos com regras). O gerador de links com `utm_*` está em Vendas por origem.
+- **Marketing**: Visitas (contagem própria de toda a gente mais o Google Analytics: origem, funil, páginas, países, horas, checkouts abandonados), Vendas por origem (canal, campanha, peças, códigos, destino, horas e o gerador de links), Instagram e Facebook (crescimento, alcance, formatos, publicações e seguidores), Paid media (Meta e Google com o retorno pelas vendas do CRM), Calendário de publicações, Campanhas de email e Newsletter.
 
 O código está em `src/pages/admin/`, `src/pages/api/` e `src/lib/server/`. As tabelas da base de dados são criadas sozinhas no primeiro acesso.
 

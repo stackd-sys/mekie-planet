@@ -1,4 +1,5 @@
-/* Contagem anónima de visitas: conta páginas, entradas e passos da compra de toda a gente,
+/* Contagem anónima de visitas: conta páginas, entradas (origem, campanha, meio, página de entrada, país, hora,
+   aparelho) e passos da compra de toda a gente,
    incluindo quem recusou ou não respondeu ao aviso de cookies. Não usa cookies nem guarda
    IP, identificadores ou o browser: só soma +1 a totais do dia. */
 export const prerender = false;
@@ -33,6 +34,13 @@ export const POST: APIRoute = async ({ request, url }) => {
       const campaign = clip(b.k, 60);
       if (campaign) rows.push(['campanha', campaign]);
       rows.push(['entrada', source], ['aparelho', /Mobi|Android|iPhone|iPod/i.test(ua) ? 'telemóvel' : /iPad|Tablet/i.test(ua) ? 'tablet' : 'computador']);
+      /* página por onde entrou, país (pelo cabeçalho da Vercel, sem guardar o IP) e hora de Lisboa */
+      rows.push(['landing', path]);
+      const country = (request.headers.get('x-vercel-ip-country') || '').toUpperCase();
+      if (/^[A-Z]{2}$/.test(country)) rows.push(['pais', country]);
+      rows.push(['hora', new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', hour12: false }).slice(0, 2)]);
+      const medium = clip(b.m, 30);
+      if (medium) rows.push(['meio', medium]);
     }
   } else if (b?.t === 'event' && EVENTS.includes(b.e)) {
     rows.push(['evento', b.e]);

@@ -1,0 +1,226 @@
+---
+export const prerender = false;
+/* Instagram e Facebook (orgânico, sem anúncios): crescimento, alcance, o que funciona por formato, as publicações
+   uma a uma, quem segue a conta e o que o Instagram traz ao site. Os anúncios estão em Paid media. */
+import Admin from '../../../layouts/Admin.astro';
+import { db } from '../../../lib/server/db';
+import { euro } from '../../../lib/server/format';
+import { hasMeta, metaInstagram, metaPage } from '../../../lib/server/meta';
+import DayBars from '../../../components/admin/DayBars.astro';
+
+const PERIODS = [7, 30];
+const days = PERIODS.includes(Number(Astro.url.searchParams.get('dias'))) ? Number(Astro.url.searchParams.get('dias')) : 30;
+const rede = Astro.url.searchParams.get('rede') === 'facebook' ? 'facebook' : 'instagram';
+const SORTS = { data: 'Mais recentes', alcance: 'Alcance', guardados: 'Guardados', partilhas: 'Partilhas', interacao: 'Taxa de interação' } as const;
+const sort = (Object.keys(SORTS) as (keyof typeof SORTS)[]).find((k) => k === Astro.url.searchParams.get('ordem')) ?? 'data';
+const qs = (o: Record<string, string>) => `?${new URLSearchParams({ rede, dias: String(days), ordem: sort, ...o })}`;
+
+const n = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Math.round(v).toLocaleString('pt-PT'));
+const pct = (a: number, b: number) => (b ? `${(a / b * 100).toFixed(1).replace('.', ',')}%` : '—');
+const cut = (s: string, k = 90) => (s.length > k ? `${s.slice(0, k).trim()}…` : s);
+const fdate = (s: string) => new Date(s).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', timeZone: 'Europe/Lisbon' });
+const ftime = (s: string) => new Date(s).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' });
+const missing = (e: string) => /permission|permiss|scope|not authorized|\(#10\)|\(#200\)|\(#100\)|instagram/i.test(e);
+const countryName = new Intl.DisplayNames(['pt-PT'], { type: 'region' });
+const GENDER: Record<string, string> = { F: 'Mulheres', M: 'Homens', U: 'Sem informação' };
+const TYPE: Record<string, string> = { POST: 'Publicações', REEL: 'Reels', STORY: 'Stories', CAROUSEL_CONTAINER: 'Carrosséis', AD: 'Anúncios', IGTV: 'Vídeos' };
+
+const settle = async <T,>(p: Promise<T>) => { try { return { data: await p, error: '' }; } catch (e) { return { data: null as T | null, error: (e as Error).message }; } };
+const ig = hasMeta() && rede === 'instagram' ? await settle(metaInstagram(days)) : null;
+const page = hasMeta() && rede === 'facebook' ? await settle(metaPage(days)) : null;
+const g = ig?.data;
+
+/* o que o Instagram traz ao site (contagem própria e encomendas do CRM) */
+const sql = await db();
+const [visits] = await sql<any[]>`select coalesce(sum(n), 0)::int as n from stats where metric = 'entrada' and dim ~ '(instagram|^ig$)'
+  and day > (now() at time zone 'Europe/Lisbon')::date - ${days}::int`;
+const igOrders = await sql<any[]>`select lower(coalesce(utm->>'medium', '')) as medium, count(*)::int as n, coalesce(sum(total), 0)::float as v from orders
+  where status in ('paga','enviada','entregue') and created_at > now() - ${days + ' days'}::interval
+    and lower(coalesce(utm->>'source', utm->>'ref', '')) ~ '(instagram|^ig$)' group by 1`;
+const paidRe = /^(paid|cpc|ppc|paid_social|paidsocial|ads?)$/;
+const organic = igOrders.filter((r) => !paidRe.test(r.medium)).reduce((a, r) => ({ n: a.n + r.n, v: a.v + r.v }), { n: 0, v: 0 });
+const paid = igOrders.filter((r) => paidRe.test(r.medium)).reduce((a, r) => ({ n: a.n + r.n, v: a.v + r.v }), { n: 0, v: 0 });
+
+/* análise das publicações */
+const media = (g?.media ?? []).map((m: any) => ({ ...m, rate: m.reach ? m.interactions / m.reach : null }));
+const sorted = [...media].sort((a: any, b: any) =>
+  sort === 'alcance' ? (b.reach ?? -1) - (a.reach ?? -1) : sort === 'guardados' ? (b.saved ?? -1) - (a.saved ?? -1) : sort === 'partilhas' ? (b.shares ?? -1) - (a.shares ?? -1)
+    : sort === 'interacao' ? (b.rate ?? -1) - (a.rate ?? -1) : Date.parse(b.date) - Date.parse(a.date));
+const avg = (list: any[], k: string) => { const v = list.map((x) => x[k]).filter((x) => x !== null && x !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+const formats = ['Reel', 'Carrossel', 'Foto', 'Vídeo'].map((t) => { const l = media.filter((m: any) => m.type === t); return { t, count: l.length, reach: avg(l, 'reach'), inter: avg(l, 'interactions'), saved: avg(l, 'saved'), shares: avg(l, 'shares'), rate: avg(l, 'rate') }; }).filter((f) => f.count);
+const bestFormat = [...formats].filter((f) => f.reach !== null).sort((a, b) => (b.reach ?? 0) - (a.reach ?? 0))[0];
+const lis = (s: string) => new Date(new Date(s).toLocaleString('en-US', { timeZone: 'Europe/Lisbon' }));
+const WD = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const byWd = WD.map((w, i) => { const l = media.filter((m: any) => m.reach !== null && lis(m.date).getDay() === i); return { w, count: l.length, reach: avg(l, 'reach') }; });
+const SLOTS: [string, number, number][] = [['Manhã (7h às 12h)', 7, 12], ['Almoço (12h às 15h)', 12, 15], ['Tarde (15h às 19h)', 15, 19], ['Noite (19h às 24h)', 19, 24], ['Madrugada', 0, 7]];
+const bySlot = SLOTS.map(([l, a, b]) => { const list = media.filter((m: any) => m.reach !== null && lis(m.date).getHours() >= a && lis(m.date).getHours() < b); return { l, count: list.length, reach: avg(list, 'reach') }; }).filter((s) => s.count);
+const bestDay = [...byWd].filter((d) => d.count).sort((a, b) => (b.reach ?? 0) - (a.reach ?? 0))[0];
+const bestSlot = [...bySlot].sort((a, b) => (b.reach ?? 0) - (a.reach ?? 0))[0];
+const net = g && g.follows.gained !== null ? g.follows.gained - (g.follows.lost ?? 0) : g ? g.followerDaily.reduce((a: number, d: any) => a + d.value, 0) : 0;
+const rateAll = g && g.reach ? (g.interactions ?? 0) / g.reach : 0;
+---
+<Admin title="Instagram e Facebook" wide>
+  <div class="bar" style="justify-content:space-between">
+    <div><h1>Instagram e Facebook</h1><p class="sub">O que acontece nas redes sem pagar: crescimento, alcance, o que funciona melhor e quem vos segue. Os anúncios estão em <a href="/admin/marketing/anuncios/">Paid media</a> e o que publicar está no <a href="/admin/calendario/">Calendário de publicações</a>.</p></div>
+    <nav class="tabs">{PERIODS.map((d) => <a href={qs({ dias: String(d) })} class:list={{ 'is-on': d === days }}>{d} dias</a>)}</nav>
+  </div>
+  <nav class="tabs big">
+    <a href={qs({ rede: 'instagram' })} class:list={{ 'is-on': rede === 'instagram' }}>Instagram</a>
+    <a href={qs({ rede: 'facebook' })} class:list={{ 'is-on': rede === 'facebook' }}>Página do Facebook</a>
+  </nav>
+
+  {!hasMeta() ? (
+    <div class="card setup"><p style="margin:0"><strong>Por ligar.</strong> Na Vercel, juntem <code>META_ACCESS_TOKEN</code> e <code>META_AD_ACCOUNT_ID</code> (passos no README) e façam Redeploy.</p></div>
+  ) : rede === 'instagram' ? (
+    ig!.error ? (
+      <div class="card setup"><p style="margin:0"><strong>Instagram por ligar.</strong> {missing(ig!.error)
+        ? 'No Meta Business, atribuam a conta de Instagram ao utilizador de sistema do CRM (com acesso às estatísticas) e gerem um token novo com as permissões instagram_basic e instagram_manage_insights. Depois troquem o META_ACCESS_TOKEN na Vercel e façam Redeploy.'
+        : ig!.error}</p></div>
+    ) : (
+      <>
+        <div class="card iprofile">
+          {g.picture && <img src={g.picture} alt="" width="56" height="56" />}
+          <div><strong>@{g.username}</strong>{g.bio && <p class="note" style="margin:4px 0 0">{cut(g.bio, 160)}</p>}</div>
+          <a class="btn ghost small" href={`https://www.instagram.com/${g.username}/`} target="_blank" rel="noopener">Abrir no Instagram</a>
+        </div>
+
+        <div class="grid kpis" style="margin-top:14px">
+          <div class="card kpi"><p>Seguidores</p><strong>{n(g.followers)}</strong><small>{net >= 0 ? '+' : ''}{n(net)} no período{g.follows.lost !== null ? ` · ${n(g.follows.gained)} novos, ${n(g.follows.lost)} saíram` : ''}</small></div>
+          <div class="card kpi"><p>Alcance</p><strong>{n(g.reach)}</strong><small>contas diferentes, últimos {g.periodDays} dias</small></div>
+          <div class="card kpi"><p>Visualizações</p><strong>{n(g.views)}</strong><small>de publicações, Reels e stories</small></div>
+          <div class="card kpi"><p>Interações</p><strong>{n(g.interactions)}</strong><small>{pct(rateAll, 1)} do alcance · {n(g.engaged)} contas</small></div>
+          <div class="card kpi"><p>Visitas ao perfil</p><strong>{n(g.profileViews)}</strong><small>{n(g.websiteClicks)} cliques no link da bio</small></div>
+          <div class="card kpi"><p>Do Instagram para o site</p><strong>{n(visits.n)}</strong><small>entradas · {organic.n} encomendas sem anúncio ({euro(organic.v)}){paid.n ? ` · ${paid.n} com anúncio` : ''}</small></div>
+        </div>
+
+        {g.followerDaily.length > 0 && (
+          <section class="card" style="margin-top:14px">
+            <h2 style="margin-top:0">Novos seguidores por dia</h2>
+            <DayBars days={g.followerDaily.map((d: any) => ({ date: d.date, a: d.value }))} a="Novos seguidores" />
+          </section>
+        )}
+
+        <h2>O que funciona melhor</h2>
+        <div class="grid two">
+          <section class="card">
+            <h2 style="margin-top:0">Por formato</h2>
+            {formats.length ? (
+              <table class="ftable">
+                <thead><tr><th>Formato</th><th class="num">Publicações</th><th class="num">Alcance médio</th><th class="num">Guardados</th><th class="num">Partilhas</th><th class="num">Interação</th></tr></thead>
+                <tbody>{formats.map((f) => <tr><td>{f.t}</td><td class="num">{f.count}</td><td class="num">{n(f.reach)}</td><td class="num">{n(f.saved)}</td><td class="num">{n(f.shares)}</td><td class="num">{f.rate !== null ? pct(f.rate, 1) : '—'}</td></tr>)}</tbody>
+              </table>
+            ) : <p class="empty">Sem publicações.</p>}
+            {bestFormat && <p class="note" style="margin-bottom:0">Nas últimas {media.length} publicações, {bestFormat.t === 'Foto' ? 'as fotos' : bestFormat.t === 'Reel' ? 'os Reels' : bestFormat.t === 'Carrossel' ? 'os carrosséis' : 'os vídeos'} chegam a mais gente. Guardados e partilhas valem mais do que gostos: são o que o Instagram usa para mostrar o conteúdo a quem ainda não vos segue.</p>}
+            {g.reachByType.length > 0 && (
+              <>
+                <h2>Alcance por tipo, no período</h2>
+                <table><tbody>{g.reachByType.sort((a: any, b: any) => b[1] - a[1]).map(([k, v]: [string, number]) => <tr><td>{TYPE[k] ?? k}</td><td class="num">{n(v)}</td></tr>)}</tbody></table>
+              </>
+            )}
+          </section>
+          <section class="card">
+            <h2 style="margin-top:0">Quando publicar</h2>
+            {bySlot.length ? (
+              <>
+                <table><thead><tr><th>Hora</th><th class="num">Publicações</th><th class="num">Alcance médio</th></tr></thead>
+                  <tbody>{bySlot.map((s) => <tr><td>{s.l}</td><td class="num">{s.count}</td><td class="num">{n(s.reach)}</td></tr>)}</tbody></table>
+                <h2>Dia da semana</h2>
+                <table><tbody>{byWd.filter((d) => d.count).map((d) => <tr><td>{d.w}</td><td class="num">{d.count}</td><td class="num">{n(d.reach)}</td></tr>)}</tbody></table>
+                {bestDay && bestSlot && <p class="note" style="margin-bottom:0">Até agora, o que chega a mais gente sai {bestDay.w.endsWith('a') ? `à ${bestDay.w.toLowerCase()}-feira` : `ao ${bestDay.w.toLowerCase()}`}, {bestSlot.l.split(' (')[0].toLowerCase()}. Com poucas publicações isto ainda é uma pista, não uma regra.</p>}
+              </>
+            ) : <p class="empty">Sem dados.</p>}
+          </section>
+        </div>
+
+        {g.stories.length > 0 && (
+          <>
+            <h2>Stories ativas agora</h2>
+            <div class="igrid">
+              {g.stories.map((s: any) => (
+                <a class="card ipost is-story" href={s.link} target="_blank" rel="noopener">
+                  {s.image ? <img src={s.image} alt="" loading="lazy" /> : <div class="ipost__ph"></div>}
+                  <p class="ipost__stats">{ftime(s.date)} · alcance {n(s.reach)} · {n(s.replies)} respostas</p>
+                </a>
+              ))}
+            </div>
+          </>
+        )}
+
+        <div class="bar" style="justify-content:space-between;margin-top:22px">
+          <h2 style="margin:0">Publicações, uma a uma</h2>
+          <nav class="tabs" style="margin:0">{(Object.entries(SORTS) as [string, string][]).map(([k, l]) => <a href={qs({ ordem: k })} class:list={{ 'is-on': k === sort }}>{l}</a>)}</nav>
+        </div>
+        <div class="table ptable" style="margin-top:10px">
+          <table>
+            <thead><tr><th>Publicação</th><th class="num">Alcance</th><th class="num">Visualizações</th><th class="num">Gostos</th><th class="num">Comentários</th><th class="num">Guardados</th><th class="num">Partilhas</th><th class="num">Interação</th></tr></thead>
+            <tbody>{sorted.map((m: any) => (
+              <tr>
+                <td><a class="pcell" href={m.link} target="_blank" rel="noopener">{m.image ? <img src={m.image} alt="" loading="lazy" width="48" height="48" /> : <span class="ipost__ph" style="width:48px;height:48px"></span>}<span><strong>{m.type}</strong> · {fdate(m.date)}, {ftime(m.date)}<br /><span class="muted">{cut(m.caption || 'Sem legenda', 70)}</span></span></a></td>
+                <td class="num">{n(m.reach)}</td><td class="num">{n(m.views)}</td><td class="num">{n(m.likes)}</td><td class="num">{n(m.comments)}</td><td class="num">{n(m.saved)}</td><td class="num">{n(m.shares)}</td><td class="num">{m.rate !== null ? pct(m.rate, 1) : '—'}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <p class="note">Interação é a soma de gostos, comentários, guardados e partilhas a dividir pelo alcance. Em contas de moda pequenas, acima de 5% é bom.</p>
+
+        <h2>Quem vos segue</h2>
+        {[g.demo.age, g.demo.gender, g.demo.country, g.demo.city].every((x: any) => !x.length) ? (
+          <p class="card empty">A Meta só mostra estes dados a partir de 100 seguidores, ou o token ainda não tem a permissão instagram_manage_insights.</p>
+        ) : (() => {
+          const tot = (l: [string, number][]) => l.reduce((a, [, v]) => a + v, 0);
+          return (
+            <div class="grid four">
+              <section class="card"><h2 style="margin-top:0">Idade</h2><table><tbody>{[...g.demo.age].sort((a: any, b: any) => a[0].localeCompare(b[0])).map(([k, v]: any) => <tr><td>{k}</td><td class="num">{pct(v, tot(g.demo.age))}</td></tr>)}</tbody></table></section>
+              <section class="card"><h2 style="margin-top:0">Género</h2><table><tbody>{g.demo.gender.map(([k, v]: any) => <tr><td>{GENDER[k] ?? k}</td><td class="num">{pct(v, tot(g.demo.gender))}</td></tr>)}</tbody></table></section>
+              <section class="card"><h2 style="margin-top:0">Países</h2><table><tbody>{g.demo.country.slice(0, 8).map(([k, v]: any) => { let name = k; try { name = countryName.of(k) ?? k; } catch {} return <tr><td>{name}</td><td class="num">{pct(v, tot(g.demo.country))}</td></tr>; })}</tbody></table></section>
+              <section class="card"><h2 style="margin-top:0">Cidades</h2><table><tbody>{g.demo.city.slice(0, 8).map(([k, v]: any) => <tr><td>{k.split(',')[0]}</td><td class="num">{pct(v, tot(g.demo.city))}</td></tr>)}</tbody></table></section>
+            </div>
+          );
+        })()}
+      </>
+    )
+  ) : (
+    page!.error ? (
+      <div class="card setup"><p style="margin:0"><strong>Página por ligar.</strong> {missing(page!.error)
+        ? 'O token precisa das permissões read_insights, pages_read_engagement e pages_show_list, e a Página tem de estar atribuída ao utilizador de sistema do CRM com acesso às estatísticas.'
+        : page!.error}</p></div>
+    ) : (() => { const p = page!.data!; return (
+      <>
+        <div class="grid kpis">
+          <div class="card kpi"><p>Seguidores</p><strong>{n(p.followers)}</strong><small>{n(p.fans)} gostos</small></div>
+          <div class="card kpi"><p>Novos seguidores</p><strong>{n(p.newFollows)}</strong><small>no período</small></div>
+          <div class="card kpi"><p>Alcance</p><strong>{n(p.reach)}</strong><small>pessoas no período</small></div>
+          <div class="card kpi"><p>Interações</p><strong>{n(p.engagement)}</strong><small>com publicações</small></div>
+          <div class="card kpi"><p>Visitas à Página</p><strong>{n(p.views)}</strong></div>
+        </div>
+        {p.posts.length > 0 && (
+          <div class="table" style="margin-top:14px">
+            <table>
+              <thead><tr><th>Publicação</th><th>Data</th><th class="num">Reações</th><th class="num">Comentários</th><th class="num">Partilhas</th></tr></thead>
+              <tbody>{p.posts.map((x: any) => <tr><td><a href={x.link} target="_blank" rel="noopener">{cut(x.text || 'Sem texto', 80)}</a></td><td>{fdate(x.date)}</td><td class="num">{n(x.reactions)}</td><td class="num">{n(x.comments)}</td><td class="num">{n(x.shares)}</td></tr>)}</tbody>
+            </table>
+          </div>
+        )}
+        <p class="note">Alguns números da Página podem aparecer como "—": a Meta tem vindo a retirar estatísticas antigas e só mostramos as que ela ainda dá.</p>
+      </>
+    ); })()
+  )}
+</Admin>
+
+<style>
+  .tabs.big a { font-size: 14px; padding: 8px 16px; }
+  .iprofile { display: flex; gap: 14px; align-items: center; }
+  .iprofile img { border-radius: 50%; }
+  .iprofile > div { flex: 1; min-width: 0; }
+  .igrid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .ipost { text-decoration: none; padding: 8px; }
+  .ipost img, .ipost__ph { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 6px; display: block; background: #eee; }
+  .ipost__stats { margin: 6px 0 0; font-size: 12px; }
+  .ptable { overflow-x: auto; }
+  .ptable table { font-size: 13px; }
+  .pcell { display: flex; gap: 10px; align-items: center; text-decoration: none; color: inherit; min-width: 260px; }
+  .pcell img { border-radius: 6px; object-fit: cover; flex: 0 0 auto; }
+  .ftable { width: 100%; font-size: 13px; }
+  .ftable th { white-space: normal; }
+  .grid.four { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+</style>

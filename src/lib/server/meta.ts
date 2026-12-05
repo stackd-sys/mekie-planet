@@ -205,23 +205,61 @@ export async function metaInstagram(days: number) {
     };
     const media = await settle(graph(`${ig.id}/media`, {
       fields: 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count',
-      limit: '12',
+      limit: '30',
     }, page.pageToken));
     const list = media.ok ? (media.data.data ?? []) : [];
-    /* alcance e guardados de cada publicação (pode falhar em publicações antigas) */
-    const per = await Promise.all(list.map((x: any) => settle(graph(`${x.id}/insights`, { metric: 'reach,saved,shares,views' }, page.pageToken))));
+    /* estatísticas de cada publicação: se a lista completa falhar (publicações antigas ou tipos sem "views"), tenta a curta */
+    const perPost = async (id: string) => {
+      const full = await settle(graph(`${id}/insights`, { metric: 'reach,saved,shares,views,total_interactions' }, page.pageToken));
+      return full.ok ? full : settle(graph(`${id}/insights`, { metric: 'reach,saved,shares' }, page.pageToken));
+    };
+    const per = await Promise.all(list.map((x: any) => perPost(x.id)));
+    const ins = (r: any) => (r.ok ? Object.fromEntries((r.data.data ?? []).map((d: any) => [d.name, d.values?.[0]?.value ?? d.total_value?.value ?? 0])) : {});
+
+    /* seguidores ganhos por dia (a Meta só dá os últimos 30 dias, sem o dia de hoje) */
+    const fc = await settle(graph(`${ig.id}/insights`, { metric: 'follower_count', period: 'day', since, until }, page.pageToken));
+    const followerDaily = fc.ok ? ((fc.data as any).data?.[0]?.values ?? []).map((v: any) => ({ date: String(v.end_time).slice(0, 10), value: Number(v.value || 0) })) : [];
+    /* quem segue a conta: idade, género, país e cidade */
+    const demo = async (breakdown: string) => {
+      const r = await settle(graph(`${ig.id}/insights`, { metric: 'follower_demographics', period: 'lifetime', metric_type: 'total_value', timeframe: 'this_month', breakdown }, page.pageToken));
+      if (!r.ok) return [] as [string, number][];
+      return (((r.data as any).data?.[0]?.total_value?.breakdowns?.[0]?.results ?? []) as any[])
+        .map((x) => [String(x.dimension_values?.[0] ?? ''), Number(x.value || 0)] as [string, number]).sort((a, b) => b[1] - a[1]);
+    };
+    const [age, gender, country, city] = await Promise.all(['age', 'gender', 'country', 'city'].map(demo));
+    /* alcance por formato e novos seguidores contra deixaram de seguir */
+    const breakdown = async (metric: string, by: string) => {
+      const r = await settle(graph(`${ig.id}/insights`, { metric, period: 'day', metric_type: 'total_value', breakdown: by, since, until }, page.pageToken));
+      if (!r.ok) return [] as [string, number][];
+      return (((r.data as any).data?.[0]?.total_value?.breakdowns?.[0]?.results ?? []) as any[]).map((x) => [String(x.dimension_values?.[0] ?? ''), Number(x.value || 0)] as [string, number]);
+    };
+    const [reachByType, followMoves] = await Promise.all([breakdown('reach', 'media_product_type'), breakdown('follows_and_unfollows', 'follow_type')]);
+    /* stories ativas agora (as últimas 24 horas) */
+    const st = await settle(graph(`${ig.id}/stories`, { fields: 'id,media_type,media_url,thumbnail_url,permalink,timestamp' }, page.pageToken));
+    const stories = st.ok ? ((st.data as any).data ?? []) : [];
+    const stIns = await Promise.all(stories.map((x: any) => settle(graph(`${x.id}/insights`, { metric: 'reach,views,replies,shares,total_interactions' }, page.pageToken))));
+
     return {
       username: ig.username, name: ig.name, picture: ig.profile_picture_url ?? '', bio: ig.biography ?? '',
       followers: Number(ig.followers_count || 0), follows: Number(ig.follows_count || 0), mediaCount: Number(ig.media_count || 0),
       periodDays: Math.min(days, 30),
       reach: val(0), views: val(1), profileViews: val(2), engaged: val(3), interactions: val(4), websiteClicks: val(5),
+      followerDaily, demo: { age, gender, country, city }, reachByType,
+      follows: { gained: followMoves.find(([k]) => k === 'FOLLOWER')?.[1] ?? null, lost: followMoves.find(([k]) => k === 'NON_FOLLOWER')?.[1] ?? null },
+      stories: stories.map((x: any, i: number) => {
+        const v = ins(stIns[i]);
+        return { image: x.thumbnail_url || x.media_url || '', link: x.permalink, date: x.timestamp, reach: v.reach ?? null, views: v.views ?? null, replies: v.replies ?? null, shares: v.shares ?? null };
+      }),
       media: list.map((x: any, i: number) => {
-        const ins = per[i].ok ? Object.fromEntries(((per[i] as any).data.data ?? []).map((d: any) => [d.name, d.values?.[0]?.value ?? 0])) : {};
+        const v = ins(per[i]);
+        const likes = Number(x.like_count || 0), comments = Number(x.comments_count || 0);
         return {
+          id: x.id,
           type: x.media_product_type === 'REELS' ? 'Reel' : x.media_type === 'CAROUSEL_ALBUM' ? 'Carrossel' : x.media_type === 'VIDEO' ? 'Vídeo' : 'Foto',
           caption: x.caption ?? '', image: x.thumbnail_url || x.media_url || '', link: x.permalink, date: x.timestamp,
-          likes: Number(x.like_count || 0), comments: Number(x.comments_count || 0),
-          reach: ins.reach ?? null, saved: ins.saved ?? null, shares: ins.shares ?? null, views: ins.views ?? null,
+          likes, comments,
+          reach: v.reach ?? null, saved: v.saved ?? null, shares: v.shares ?? null, views: v.views ?? null,
+          interactions: v.total_interactions ?? likes + comments + Number(v.saved || 0) + Number(v.shares || 0),
         };
       }),
     };

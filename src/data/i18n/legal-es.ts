@@ -3,7 +3,7 @@ import { site } from '../site';
 import { giftCard } from '../giftcard';
 import { shipping, packagingGrams } from '../shipping';
 
-export const legalUpdatedEs = '20 de octubre de 2026';
+export const legalUpdatedEs = '5 de diciembre de 2026';
 
 const { company, email } = site;
 const seller = [
@@ -274,7 +274,7 @@ export const legalPagesEs: LegalPage[] = [
             },
           },
           'No tomamos decisiones automatizadas sobre ti. Las estadísticas y la publicidad solo funcionan si las aceptas en el aviso de cookies, y puedes cambiar de opinión en cualquier momento en Ajustes de cookies, al pie de todas las páginas.',
-          'Con independencia de las cookies, contamos de forma anónima las visitas a la web: qué páginas se ven, desde qué web o campaña se llega, el tipo de dispositivo (móvil u ordenador), los pasos de la compra y si la persona aceptó, rechazó o no respondió al aviso de cookies. No usamos cookies ni guardamos la dirección IP ni ningún identificador: cada visita solo suma una unidad a totales diarios, que no permiten identificar a nadie.',
+          'Con independencia de las cookies, contamos de forma anónima las visitas a la web: qué páginas se ven, desde qué web o campaña se llega, la página por la que se entra, el tipo de dispositivo (móvil u ordenador), el país (sacado de la conexión, sin guardar la dirección IP), la hora, los pasos de la compra y si la persona aceptó, rechazó o no respondió al aviso de cookies. No usamos cookies ni guardamos la dirección IP ni ningún identificador: cada visita solo suma una unidad a totales diarios, que no permiten identificar a nadie.',
         ],
       },
       {

@@ -54,9 +54,9 @@ const codes = await sql<any[]>`
 const edit = codes.find((c) => c.code === (Astro.url.searchParams.get('editar') || '').toUpperCase());
 const d = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) : '');
 ---
-<Admin title="Códigos e links">
-  <h1>Códigos e links</h1>
-  <p class="sub">Códigos de desconto (influencers, campanhas, amigos) e links para saber de onde vêm as vendas.</p>
+<Admin title="Códigos de desconto">
+  <h1>Códigos de desconto</h1>
+  <p class="sub">Códigos para influencers, parcerias, campanhas da newsletter e amigos. Usam-se no checkout do site.</p>
   <Flash />
 
   <div class="table">
@@ -111,44 +111,5 @@ const d = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) 
     </form>
   </section>
 
-  <section class="card" style="margin-top:14px">
-    <h2 style="margin-top:0">Criar link com etiqueta</h2>
-    <p class="note" style="margin-top:0">Usa estes links nas bios, publicações, anúncios e parcerias. As vendas que vierem de cada link aparecem na tabela abaixo (de quem aceitou as estatísticas no aviso de cookies) e no Google Analytics.</p>
-    <div class="fields" data-utm>
-      <label>Página<input data-k="url" value={`${site.url}/`} /></label>
-      <label>Onde vai estar<select data-k="source"><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="facebook">Facebook</option><option value="newsletter">Newsletter</option><option value="influencer">Influencer</option><option value="google">Google</option><option value="qr">QR code / papel</option></select></label>
-      <label>Formato<select data-k="medium"><option value="bio">Bio</option><option value="story">Story</option><option value="post">Publicação</option><option value="paid">Anúncio pago</option><option value="email">Email</option><option value="parceria">Parceria</option></select></label>
-      <label>Nome da campanha<input data-k="campaign" placeholder="Ex.: drop-outubro, joana" /></label>
-    </div>
-    <div class="bar" style="margin-top:12px">
-      <textarea data-out readonly rows="2" style="flex:1 1 260px;min-width:0;width:100%;font-family:monospace;font-size:12.5px;word-break:break-all;resize:none"></textarea>
-      <button type="button" class="btn small" data-copy>Copiar</button>
-    </div>
-  </section>
-
-  <p class="note" style="margin-top:14px">As vendas de cada link aparecem em <a href="/admin/origens/">Vendas por origem</a>, por origem, campanha e anúncio.</p>
+  <p class="note" style="margin-top:14px">As vendas de cada código, e os links com etiqueta para bio, stories e parcerias, estão em <a href="/admin/origens/#codigos">Vendas por origem</a>.</p>
 </Admin>
-
-<script>
-  const box = document.querySelector<HTMLElement>('[data-utm]')!;
-  const out = document.querySelector<HTMLInputElement>('[data-out]')!;
-  const slug = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const build = () => {
-    const v = (k: string) => box.querySelector<HTMLInputElement>(`[data-k=${k}]`)!.value;
-    try {
-      const u = new URL(v('url'));
-      u.searchParams.set('utm_source', v('source'));
-      u.searchParams.set('utm_medium', v('medium'));
-      if (slug(v('campaign'))) u.searchParams.set('utm_campaign', slug(v('campaign')));
-      out.value = u.toString();
-    } catch { out.value = 'Página inválida'; }
-  };
-  box.addEventListener('input', build);
-  box.addEventListener('change', build);
-  build();
-  document.querySelector('[data-copy]')!.addEventListener('click', async (e) => {
-    await navigator.clipboard.writeText(out.value).catch(() => out.select());
-    (e.target as HTMLElement).textContent = 'Copiado ✓';
-    setTimeout(() => ((e.target as HTMLElement).textContent = 'Copiar'), 1500);
-  });
-</script>

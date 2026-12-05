@@ -1,0 +1,38 @@
+---
+/* Gráfico de barras por dia (sem bibliotecas). Uma série em barras e, opcionalmente, uma segunda em pontos por cima. */
+interface Props {
+  days: { date: string; a: number; b?: number }[];
+  a: string; b?: string; fmtA?: (v: number) => string; fmtB?: (v: number) => string;
+}
+const { days, a, b, fmtA = (v) => Math.round(v).toLocaleString('pt-PT'), fmtB = (v) => Math.round(v).toLocaleString('pt-PT') } = Astro.props;
+const maxA = Math.max(1, ...days.map((d) => d.a));
+const maxB = Math.max(1, ...days.map((d) => d.b ?? 0));
+const label = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const every = Math.max(1, Math.ceil(days.length / 8));
+---
+<div class="dbars">
+  <div class="dbars__legend"><span><i class="dbars__a"></i>{a}</span>{b && <span><i class="dbars__b"></i>{b}</span>}</div>
+  <div class="dbars__plot" style={`--n:${days.length}`}>
+    {days.map((d) => (
+      <div class="dbars__col" title={`${label(d.date)}: ${a} ${fmtA(d.a)}${b ? ` · ${b} ${fmtB(d.b ?? 0)}` : ''}`}>
+        <span class="dbars__bar" style={`height:${(d.a / maxA) * 100}%`}></span>
+        {b && (d.b ?? 0) > 0 && <span class="dbars__dot" style={`bottom:calc(${((d.b ?? 0) / maxB) * 100}% - 4px)`}></span>}
+      </div>
+    ))}
+  </div>
+  <div class="dbars__axis" style={`--n:${days.length}`}>
+    {days.map((d, i) => <span>{i % every === 0 ? new Date(`${d.date}T12:00:00Z`).toLocaleDateString('pt-PT', { day: 'numeric', month: 'numeric', timeZone: 'UTC' }) : ''}</span>)}
+  </div>
+</div>
+
+<style>
+  .dbars__legend { display: flex; gap: 14px; font-size: 12px; color: var(--soft); margin-bottom: 8px; }
+  .dbars__legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .dbars__a { background: #1f1f1f; } .dbars__b { background: #c8102e; border-radius: 50% !important; }
+  .dbars__plot { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; height: 150px; align-items: end; border-bottom: 1px solid var(--line); }
+  .dbars__col { position: relative; height: 100%; display: flex; align-items: flex-end; }
+  .dbars__col:hover .dbars__bar { background: #555; }
+  .dbars__bar { display: block; width: 100%; min-height: 1px; background: #1f1f1f; border-radius: 2px 2px 0 0; }
+  .dbars__dot { position: absolute; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #c8102e; box-shadow: 0 0 0 2px #fff; }
+  .dbars__axis { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; font-size: 10.5px; color: var(--soft); margin-top: 4px; white-space: nowrap; }
+</style>

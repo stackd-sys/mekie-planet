@@ -1,101 +1,273 @@
 ---
 export const prerender = false;
+/* Vendas por origem: de onde vieram as pessoas que compraram, o que compraram, onde vivem e quando compram.
+   A origem vem dos links com etiqueta (utm_*), que acompanham a pessoa até ao checkout e ficam na encomenda.
+   As vendas feitas fora do site (feira, mensagens, em mão) aparecem como canal próprio. */
 import Admin from '../../../layouts/Admin.astro';
 import { db } from '../../../lib/server/db';
 import { euro, date } from '../../../lib/server/format';
 import { sourceName, mediumName } from '../../../lib/server/sources';
+import DayBars from '../../../components/admin/DayBars.astro';
+import { site } from '../../../data/site';
 
-/* Vendas por origem: de onde vieram as pessoas que compraram (anúncios, Instagram, newsletter...).
-   A origem vem dos links com etiqueta (utm_*), que acompanham a pessoa de página em página até ao checkout,
-   e fica guardada na encomenda. */
 const sql = await db();
 const PERIODS = [7, 30, 90, 365];
 const days = PERIODS.includes(Number(Astro.url.searchParams.get('dias'))) ? Number(Astro.url.searchParams.get('dias')) : 30;
 const since = `${days} days`;
 
 const orders = await sql<any[]>`
-  select number, total, created_at, utm, source from orders
-  where status in ('paga','enviada','entregue') and created_at > now() - ${since}::interval
-  order by created_at desc`;
-/* entradas no site (contagem anónima de toda a gente, com ou sem cookies) */
+  select o.number, o.total::float as total, o.discount::float as discount, o.discount_code, o.created_at, o.utm, o.source, o.lines, o.address, o.email,
+    not exists (select 1 from orders p where p.email = o.email and p.created_at < o.created_at and p.status in ('paga','enviada','entregue')) as first
+  from orders o
+  where o.status in ('paga','enviada','entregue') and o.created_at > now() - ${since}::interval
+  order by o.created_at desc`;
+const [prev] = await sql<any[]>`select count(*)::int as n, coalesce(sum(total), 0)::float as v from orders where status in ('paga','enviada','entregue')
+  and created_at <= now() - ${since}::interval and created_at > now() - ${days * 2 + ' days'}::interval`;
 const entries = await sql<any[]>`
   select dim, sum(n)::int as n from stats
   where metric = 'entrada' and day > (now() at time zone 'Europe/Lisbon')::date - ${days}::int group by dim`;
 
-const src = (o: any) => sourceName(o.utm?.source || o.utm?.ref);
-const bySource = new Map<string, { orders: number; revenue: number; entries: number }>();
-const add = (k: string) => bySource.get(k) ?? (bySource.set(k, { orders: 0, revenue: 0, entries: 0 }), bySource.get(k)!);
-for (const o of orders) { const r = add(src(o)); r.orders++; r.revenue += Number(o.total); }
-for (const e of entries) add(sourceName(e.dim === 'direto' ? 'direto' : e.dim)).entries += e.n;
+const OFFLINE: Record<string, string> = { feira: 'Feira ou evento', manual: 'Mensagem ou Instagram (à mão)', loja: 'Em mão' };
+const channel = (o: any) => (o.source && o.source !== 'site' ? OFFLINE[o.source] ?? o.source : sourceName(o.utm?.source || o.utm?.ref));
+const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1).replace('.', ',')}%` : '—');
+const delta = (now: number, before: number) => (!before ? '' : `${now >= before ? '+' : ''}${(((now - before) / before) * 100).toFixed(0)}% face aos ${days} dias anteriores`);
+
+type Agg = { orders: number; revenue: number; entries: number; first: number; items: number };
+const blank = (): Agg => ({ orders: 0, revenue: 0, entries: 0, first: 0, items: 0 });
+const group = <K extends string>(key: (o: any) => K) => {
+  const m = new Map<K, Agg>();
+  for (const o of orders) {
+    const r = m.get(key(o)) ?? blank(); m.set(key(o), r);
+    r.orders++; r.revenue += o.total; if (o.first) r.first++;
+    r.items += (o.lines ?? []).reduce((s: number, l: any) => s + Number(l.qty || 0), 0);
+  }
+  return m;
+};
+const bySource = group(channel);
+for (const e of entries) { const k = sourceName(e.dim === 'direto' ? '' : e.dim); const r = bySource.get(k) ?? blank(); r.entries += e.n; bySource.set(k, r); }
 const sources = [...bySource.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.revenue - a.revenue || b.entries - a.entries);
 
+const total = orders.reduce((n, o) => n + o.total, 0);
+const siteOrders = orders.filter((o) => o.source === 'site');
+const known = siteOrders.filter((o) => o.utm?.source || o.utm?.ref).length;
+const firsts = orders.filter((o) => o.first);
+const maxRev = Math.max(1, ...sources.map((s) => s.revenue));
+
+const mediums = [...group((o) => (o.source !== 'site' ? 'Fora do site' : mediumName(o.utm?.medium) || (o.utm?.source || o.utm?.ref ? 'Link sem tipo' : 'Direto ou sem cookies'))).entries()]
+  .map(([name, v]) => ({ name, ...v })).sort((a, b) => b.revenue - a.revenue);
+
 const byAd = new Map<string, { source: string; medium: string; campaign: string; content: string; orders: number; revenue: number }>();
-for (const o of orders.filter((x) => x.utm?.campaign || x.utm?.content)) {
-  const key = [src(o), o.utm.medium, o.utm.campaign, o.utm.content].join('|');
-  const r = byAd.get(key) ?? { source: src(o), medium: mediumName(o.utm.medium), campaign: o.utm.campaign || '', content: o.utm.content || '', orders: 0, revenue: 0 };
-  r.orders++; r.revenue += Number(o.total); byAd.set(key, r);
+for (const o of orders.filter((x) => x.source === 'site' && (x.utm?.campaign || x.utm?.content))) {
+  const key = [channel(o), o.utm.medium, o.utm.campaign, o.utm.content].join('|');
+  const r = byAd.get(key) ?? { source: channel(o), medium: mediumName(o.utm.medium), campaign: o.utm.campaign || '', content: o.utm.content || '', orders: 0, revenue: 0 };
+  r.orders++; r.revenue += o.total; byAd.set(key, r);
 }
 const ads = [...byAd.values()].sort((a, b) => b.revenue - a.revenue);
 
-const total = orders.reduce((n, o) => n + Number(o.total), 0);
-const known = orders.filter((o) => o.utm?.source || o.utm?.ref).length;
-const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1).replace('.', ',')}%` : '—');
----
-<Admin title="Vendas por origem">
-  <h1>Vendas por origem</h1>
-  <p class="sub">De onde vieram as pessoas que compraram: anúncios, Instagram, Google, newsletter ou links de parcerias. Conta o último link com etiqueta em que a pessoa carregou nos 30 dias antes da compra.</p>
+/* peças vendidas e de onde vieram */
+const prods = new Map<string, { name: string; qty: number; revenue: number; from: Map<string, number> }>();
+for (const o of orders) for (const l of o.lines ?? []) {
+  const name = `${l.name}${l.color ? ` · ${l.color}` : ''}`;
+  const p = prods.get(name) ?? { name, qty: 0, revenue: 0, from: new Map() }; prods.set(name, p);
+  p.qty += Number(l.qty || 0); p.revenue += Number(l.price || 0) * Number(l.qty || 0);
+  p.from.set(channel(o), (p.from.get(channel(o)) ?? 0) + Number(l.qty || 0));
+}
+const products = [...prods.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 20);
 
-  <nav class="bar" style="margin:0 0 14px">
-    {PERIODS.map((d) => <a href={`?dias=${d}`} class:list={['btn', 'small', { ghost: d !== days }]}>{d === 365 ? '12 meses' : `${d} dias`}</a>)}
-  </nav>
+/* códigos de desconto usados */
+const codes = [...group((o) => o.discount_code || '').entries()].filter(([k]) => k).map(([code, v]) => ({ code, ...v, given: orders.filter((o) => o.discount_code === code).reduce((s, o) => s + o.discount, 0) }))
+  .sort((a, b) => b.revenue - a.revenue);
+
+/* para onde vai: país e localidade de envio */
+const countries = [...group((o) => o.address?.pais || (o.source === 'site' ? 'Sem envio (cartão presente ou levantamento)' : 'Venda fora do site')).entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.revenue - a.revenue);
+const towns = [...group((o) => (o.address?.localidade ? String(o.address.localidade).trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|\s)\S/g, (c: string) => c.toUpperCase()) : '')).entries()]
+  .filter(([k]) => k).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.orders - a.orders).slice(0, 12);
+
+/* quando compram */
+const lisbon = (d: Date) => new Date(d.toLocaleString('en-US', { timeZone: 'Europe/Lisbon' }));
+const hours = Array.from({ length: 24 }, (_, h) => orders.filter((o) => lisbon(new Date(o.created_at)).getHours() === h).length);
+const maxH = Math.max(1, ...hours);
+const wds = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((w, i) => {
+  const list = orders.filter((o) => (lisbon(new Date(o.created_at)).getDay() + 6) % 7 === i);
+  return [w, list.length, list.reduce((s, o) => s + o.total, 0)] as [string, number, number];
+});
+const maxWd = Math.max(1, ...wds.map((w) => w[2]));
+const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+const chartDays = Math.min(days, 90);
+const series = Array.from({ length: chartDays }, (_, i) => {
+  const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - (chartDays - 1 - i));
+  const day = d.toISOString().slice(0, 10);
+  const list = orders.filter((o) => new Date(o.created_at).toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' }) === day);
+  return { date: day, a: list.reduce((s, o) => s + o.total, 0), b: list.length };
+});
+---
+<Admin title="Vendas por origem" wide>
+  <div class="bar" style="justify-content:space-between">
+    <div><h1>Vendas por origem</h1><p class="sub">De onde vieram as pessoas que compraram, o que compraram, onde vivem e quando compram. No site conta o último link com etiqueta em que a pessoa carregou nos 30 dias antes da compra. As vendas da feira, por mensagem e em mão aparecem à parte.</p></div>
+    <nav class="tabs">{PERIODS.map((d) => <a href={`?dias=${d}`} class:list={{ 'is-on': d === days }}>{d === 365 ? '12 meses' : `${d} dias`}</a>)}</nav>
+  </div>
+  <nav class="jump"><a href="#origem">Por origem</a><a href="#campanhas">Campanhas e anúncios</a><a href="#pecas">Peças</a><a href="#codigos">Códigos</a><a href="#onde">Para onde</a><a href="#quando">Quando</a><a href="#links">Criar links</a></nav>
 
   <div class="grid kpis">
-    <div class="card kpi"><p>Vendas pagas</p><strong>{euro(total)}</strong><small>{orders.length} {orders.length === 1 ? 'encomenda' : 'encomendas'}</small></div>
-    <div class="card kpi"><p>Com origem conhecida</p><strong>{pct(known, orders.length)}</strong><small>as restantes vieram diretas ou voltaram mais tarde sem cookies</small></div>
-    <div class="card kpi"><p>Entradas no site</p><strong>{entries.reduce((n, e) => n + e.n, 0)}</strong><small>toda a gente, com ou sem cookies</small></div>
+    <div class="card kpi"><p>Vendas pagas</p><strong>{euro(total)}</strong><small>{delta(total, prev.v) || `${orders.length} encomendas`}</small></div>
+    <div class="card kpi"><p>Encomendas</p><strong>{orders.length}</strong><small>{siteOrders.length} no site · {orders.length - siteOrders.length} fora do site</small></div>
+    <div class="card kpi"><p>Valor médio</p><strong>{orders.length ? euro(total / orders.length) : '—'}</strong><small>por encomenda</small></div>
+    <div class="card kpi"><p>Clientes novos</p><strong>{firsts.length}</strong><small>{orders.length - firsts.length} já tinham comprado antes</small></div>
+    <div class="card kpi"><p>Origem conhecida (site)</p><strong>{pct(known, siteOrders.length)}</strong><small>as restantes vieram diretas ou sem cookies</small></div>
   </div>
 
-  <section class="card" style="margin-top:14px">
-    <h2 style="margin-top:0">Por origem</h2>
+  {orders.length > 0 && (
+    <section class="card" style="margin-top:14px">
+      <h2 style="margin-top:0">Vendas por dia</h2>
+      <DayBars days={series} a="Vendas (€)" b="Encomendas" fmtA={(v) => euro(v)} />
+    </section>
+  )}
+
+  <h2 id="origem">Por origem</h2>
+  <section class="card">
     {sources.length ? (
       <div class="table"><table>
-        <thead><tr><th>Origem</th><th class="num">Entradas</th><th class="num">Encomendas</th><th class="num">Vendas</th><th class="num">Valor médio</th><th class="num">Conversão</th></tr></thead>
+        <thead><tr><th>Origem</th><th class="num">Entradas</th><th class="num">Encomendas</th><th>Vendas</th><th class="num">Valor médio</th><th class="num">Conversão</th><th class="num">Clientes novos</th></tr></thead>
         <tbody>{sources.map((s) => (
-          <tr><td><strong>{s.name}</strong></td><td class="num">{s.entries || '—'}</td><td class="num">{s.orders}</td><td class="num">{euro(s.revenue)}</td><td class="num">{s.orders ? euro(s.revenue / s.orders) : '—'}</td><td class="num">{s.entries && s.orders ? pct(s.orders, s.entries) : '—'}</td></tr>
+          <tr>
+            <td><strong>{s.name}</strong></td><td class="num">{s.entries || '—'}</td><td class="num">{s.orders || '—'}</td>
+            <td style="min-width:170px"><div class="rbar"><span style={`width:${s.revenue / maxRev * 100}%`}></span></div>{euro(s.revenue)} <span class="muted">{pct(s.revenue, total)}</span></td>
+            <td class="num">{s.orders ? euro(s.revenue / s.orders) : '—'}</td><td class="num">{s.entries && s.orders ? pct(s.orders, s.entries) : '—'}</td><td class="num">{s.first || '—'}</td>
+          </tr>
         ))}</tbody>
       </table></div>
     ) : <p class="empty">Ainda sem visitas nem vendas neste período.</p>}
-    <p class="note" style="margin-bottom:0">A conversão compara encomendas com entradas da mesma origem. A origem fica sempre na compra feita na mesma visita, com ou sem cookies. Só quando a pessoa recusa os cookies, sai do site e volta mais tarde por outro caminho é que a compra cai em "Direto ou sem cookies".</p>
+    <p class="note" style="margin-bottom:0">A conversão compara encomendas com entradas no site da mesma origem. Só quando a pessoa recusa os cookies, sai e volta mais tarde por outro caminho é que a compra cai em "Direto ou sem cookies".</p>
+  </section>
+  <section class="card" style="margin-top:14px">
+    <h2 style="margin-top:0">Por tipo de link</h2>
+    <table><thead><tr><th>Tipo</th><th class="num">Encomendas</th><th class="num">Vendas</th><th class="num">%</th><th class="num">Valor médio</th></tr></thead>
+      <tbody>{mediums.map((m) => <tr><td>{m.name}</td><td class="num">{m.orders}</td><td class="num">{euro(m.revenue)}</td><td class="num muted">{pct(m.revenue, total)}</td><td class="num">{euro(m.revenue / m.orders)}</td></tr>)}</tbody></table>
   </section>
 
-  <section class="card" style="margin-top:14px">
-    <h2 style="margin-top:0">Por campanha e anúncio</h2>
+  <h2 id="campanhas">Por campanha e anúncio</h2>
+  <section class="card">
     {ads.length ? (
       <div class="table"><table>
         <thead><tr><th>Origem</th><th>Tipo</th><th>Campanha</th><th>Anúncio</th><th class="num">Encomendas</th><th class="num">Vendas</th></tr></thead>
-        <tbody>{ads.map((a) => (
-          <tr><td>{a.source}</td><td class="muted">{a.medium || '—'}</td><td>{a.campaign || '—'}</td><td>{a.content || '—'}</td><td class="num">{a.orders}</td><td class="num">{euro(a.revenue)}</td></tr>
-        ))}</tbody>
+        <tbody>{ads.map((a) => <tr><td>{a.source}</td><td class="muted">{a.medium || '—'}</td><td>{a.campaign || '—'}</td><td>{a.content || '—'}</td><td class="num">{a.orders}</td><td class="num">{euro(a.revenue)}</td></tr>)}</tbody>
       </table></div>
-    ) : <p class="empty">Ainda sem vendas vindas de links com campanha (utm_campaign) neste período.</p>}
+    ) : <p class="empty">Ainda sem vendas vindas de links com campanha neste período.</p>}
+    <p class="note" style="margin-bottom:0">O gasto de cada campanha está em <a href="/admin/marketing/anuncios/">Paid media</a>.</p>
   </section>
+
+  <h2 id="pecas">Peças vendidas</h2>
+  <section class="card">
+    {products.length ? (
+      <div class="table"><table>
+        <thead><tr><th>Peça</th><th class="num">Unidades</th><th class="num">Vendas</th><th>De onde vieram</th></tr></thead>
+        <tbody>{products.map((p) => <tr><td>{p.name}</td><td class="num">{p.qty}</td><td class="num">{euro(p.revenue)}</td><td class="muted">{[...p.from.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')}</td></tr>)}</tbody>
+      </table></div>
+    ) : <p class="empty">Sem vendas neste período.</p>}
+  </section>
+
+  <h2 id="codigos">Códigos de desconto usados</h2>
+  <section class="card">
+    {codes.length ? (
+      <table><thead><tr><th>Código</th><th class="num">Encomendas</th><th class="num">Vendas</th><th class="num">Descontado</th><th class="num">Clientes novos</th></tr></thead>
+        <tbody>{codes.map((c) => <tr><td><strong>{c.code}</strong></td><td class="num">{c.orders}</td><td class="num">{euro(c.revenue)}</td><td class="num">{euro(c.given)}</td><td class="num">{c.first}</td></tr>)}</tbody></table>
+    ) : <p class="empty">Nenhuma encomenda com código neste período.</p>}
+    <p class="note" style="margin-bottom:0">{pct(orders.filter((o) => o.discount_code).length, orders.length)} das encomendas usaram código. Os códigos criam-se em <a href="/admin/codigos/">Códigos de desconto</a>.</p>
+  </section>
+
+  <h2 id="onde">Para onde vão as encomendas</h2>
+  <div class="grid two">
+    <section class="card">
+      <h2 style="margin-top:0">País</h2>
+      <table><tbody>{countries.map((c) => <tr><td>{c.name}</td><td class="num">{c.orders}</td><td class="num">{euro(c.revenue)}</td></tr>)}</tbody></table>
+    </section>
+    <section class="card">
+      <h2 style="margin-top:0">Localidade</h2>
+      {towns.length ? <table><tbody>{towns.map((c) => <tr><td>{c.name}</td><td class="num">{c.orders}</td><td class="num">{euro(c.revenue)}</td></tr>)}</tbody></table> : <p class="empty">Sem envios neste período.</p>}
+    </section>
+  </div>
+
+  <h2 id="quando">Quando compram</h2>
+  <div class="grid two">
+    <section class="card">
+      <h2 style="margin-top:0">Hora</h2>
+      <div class="hours">{hours.map((v, h) => <div title={`${h}h: ${v} encomendas`}><span style={`height:${v / maxH * 100}%`}></span><small>{h % 3 === 0 ? `${h}h` : ''}</small></div>)}</div>
+    </section>
+    <section class="card">
+      <h2 style="margin-top:0">Dia da semana</h2>
+      <table><tbody>{wds.map(([w, c, v]) => <tr><td style="width:50px">{w}</td><td><div class="rbar" style="margin:0"><span style={`width:${v / maxWd * 100}%`}></span></div></td><td class="num">{c}</td><td class="num">{euro(v)}</td></tr>)}</tbody></table>
+    </section>
+  </div>
 
   <section class="card" style="margin-top:14px">
     <h2 style="margin-top:0">Últimas vendas</h2>
     {orders.length ? (
       <div class="table"><table>
-        <thead><tr><th>Encomenda</th><th>Data</th><th>Origem</th><th>Campanha · anúncio</th><th class="num">Total</th></tr></thead>
-        <tbody>{orders.slice(0, 25).map((o) => (
-          <tr><td><a href={`/admin/encomendas/${o.number}/`}>{o.number}</a></td><td class="muted">{date(o.created_at, true)}</td><td>{src(o)}{o.utm?.medium && <span class="muted"> · {mediumName(o.utm.medium)}</span>}</td><td class="muted">{[o.utm?.campaign, o.utm?.content].filter(Boolean).join(' · ') || '—'}</td><td class="num">{euro(o.total)}</td></tr>
+        <thead><tr><th>Encomenda</th><th>Data</th><th>Origem</th><th>Campanha · anúncio</th><th>Cliente</th><th class="num">Total</th></tr></thead>
+        <tbody>{orders.slice(0, 30).map((o) => (
+          <tr><td><a href={`/admin/encomendas/${o.number}/`}>{o.number}</a></td><td class="muted">{date(o.created_at, true)}</td><td>{channel(o)}{o.utm?.medium && <span class="muted"> · {mediumName(o.utm.medium)}</span>}</td><td class="muted">{[o.utm?.campaign, o.utm?.content].filter(Boolean).join(' · ') || '—'}</td><td>{o.first ? <span class="badge info">Nova</span> : <span class="badge done">Voltou</span>}</td><td class="num">{euro(o.total)}</td></tr>
         ))}</tbody>
       </table></div>
     ) : <p class="empty">Ainda sem vendas pagas neste período.</p>}
   </section>
 
-  <section class="card" style="margin-top:14px">
-    <h2 style="margin-top:0">Links para os anúncios da Meta</h2>
-    <p style="margin-top:0">No anúncio, em <strong>Parâmetros de URL</strong>, cola isto. A Meta preenche sozinha a rede (Facebook ou Instagram), a campanha, o conjunto e o anúncio:</p>
-    <textarea readonly rows="3" style="width:100%;font-family:monospace;font-size:12.5px;word-break:break-all;resize:none" onclick="this.select()">{'utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_term={{adset.name}}&utm_content={{ad.name}}'}</textarea>
-    <p class="note" style="margin-bottom:0">Para outros links (bio do Instagram, influencers, parcerias) usa o criador de links em <a href="/admin/codigos/">Códigos e links</a>.</p>
-  </section>
+  <h2 id="links">Criar links com etiqueta</h2>
+  <div class="grid two">
+    <section class="card">
+      <h2 style="margin-top:0">Para bio, stories, parcerias e QR codes</h2>
+      <p class="note" style="margin-top:0">As vendas de cada link aparecem nesta página, por origem e campanha.</p>
+      <div class="fields" data-utm>
+        <label>Página<input data-k="url" value={`${site.url}/`} /></label>
+        <label>Onde vai estar<select data-k="source"><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="facebook">Facebook</option><option value="newsletter">Newsletter</option><option value="influencer">Influencer</option><option value="google">Google</option><option value="qr">QR code / papel</option></select></label>
+        <label>Formato<select data-k="medium"><option value="bio">Bio</option><option value="story">Story</option><option value="post">Publicação</option><option value="paid">Anúncio pago</option><option value="email">Email</option><option value="parceria">Parceria</option></select></label>
+        <label>Nome da campanha<input data-k="campaign" placeholder="Ex.: natal, joana" /></label>
+      </div>
+      <div class="bar" style="margin-top:12px">
+        <textarea data-out readonly rows="2" style="flex:1 1 260px;min-width:0;width:100%;font-family:monospace;font-size:12.5px;word-break:break-all;resize:none"></textarea>
+        <button type="button" class="btn small" data-copy>Copiar</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2 style="margin-top:0">Para os anúncios da Meta</h2>
+      <p style="margin-top:0">No anúncio, em <strong>Parâmetros de URL</strong>, colem isto. A Meta preenche sozinha a rede, a campanha, o conjunto e o anúncio:</p>
+      <textarea readonly rows="3" style="width:100%;font-family:monospace;font-size:12.5px;word-break:break-all;resize:none" onclick="this.select()">{'utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_term={{adset.name}}&utm_content={{ad.name}}'}</textarea>
+      <p class="note" style="margin-bottom:0">No Google Ads não é preciso: o Google junta sozinho o gclid aos links.</p>
+    </section>
+  </div>
 </Admin>
+
+<script>
+  const box = document.querySelector<HTMLElement>('[data-utm]')!;
+  const out = document.querySelector<HTMLTextAreaElement>('[data-out]')!;
+  const slug = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const build = () => {
+    const v = (k: string) => box.querySelector<HTMLInputElement>(`[data-k=${k}]`)!.value;
+    try {
+      const u = new URL(v('url'));
+      u.searchParams.set('utm_source', v('source'));
+      u.searchParams.set('utm_medium', v('medium'));
+      if (slug(v('campaign'))) u.searchParams.set('utm_campaign', slug(v('campaign')));
+      out.value = u.toString();
+    } catch { out.value = 'Página inválida'; }
+  };
+  box.addEventListener('input', build);
+  box.addEventListener('change', build);
+  build();
+  document.querySelector('[data-copy]')!.addEventListener('click', async (e) => {
+    await navigator.clipboard.writeText(out.value).catch(() => out.select());
+    (e.target as HTMLElement).textContent = 'Copiado';
+    setTimeout(() => ((e.target as HTMLElement).textContent = 'Copiar'), 1500);
+  });
+</script>
+
+<style>
+  .jump { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 16px; font-size: 13px; }
+  .jump a { color: var(--soft); }
+  h2[id] { scroll-margin-top: 16px; }
+  .rbar { height: 6px; background: #f0f0ee; border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
+  .rbar span { display: block; height: 100%; background: #1f1f1f; }
+  .hours { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; height: 120px; align-items: end; }
+  .hours div { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+  .hours span { display: block; background: #1f1f1f; border-radius: 2px 2px 0 0; min-height: 1px; }
+  .hours small { font-size: 10px; color: var(--soft); height: 14px; white-space: nowrap; }
+</style>

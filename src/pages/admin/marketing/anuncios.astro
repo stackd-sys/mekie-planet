@@ -1,0 +1,125 @@
+---
+export const prerender = false;
+/* Paid media: os anúncios pagos da Meta (Instagram e Facebook) e do Google na mesma página.
+   Em cima, a comparação das duas redes com as vendas reais do CRM; em baixo, o detalhe de cada uma. */
+import Admin from '../../../layouts/Admin.astro';
+import { db } from '../../../lib/server/db';
+import { euro } from '../../../lib/server/format';
+import { hasGa, gaReport, rows, range } from '../../../lib/server/google';
+import { hasMeta, metaAds } from '../../../lib/server/meta';
+import MetaReport from '../../../components/admin/MetaReport.astro';
+import GoogleAdsPlan from '../../../components/admin/GoogleAdsPlan.astro';
+
+const PERIODS = [7, 30, 90];
+const days = PERIODS.includes(Number(Astro.url.searchParams.get('dias'))) ? Number(Astro.url.searchParams.get('dias')) : 30;
+const rede = Astro.url.searchParams.get('rede') === 'google' ? 'google' : 'meta';
+const pct = (a: number, b: number) => (b ? `${(a / b * 100).toFixed(1).replace('.', ',')}%` : '—');
+const n = (v: number) => Math.round(v || 0).toLocaleString('pt-PT');
+const x = (v: number) => (v ? `${v.toFixed(1).replace('.', ',')}×` : '—');
+
+const sql = await db();
+const interval = `${days} days`;
+/* vendas reais no CRM que vieram de cada rede paga */
+const [crmMeta] = await sql<any[]>`select count(*)::int as n, coalesce(sum(total), 0)::float as v from orders
+  where status in ('paga','enviada','entregue') and created_at > now() - ${interval}::interval
+    and lower(coalesce(utm->>'source', utm->>'ref', '')) ~ '(facebook|instagram|^fb|^ig|meta|^an$)'
+    and lower(coalesce(utm->>'medium', '')) in ('paid','cpc','ppc','paid_social','paidsocial','ads','ad')`;
+const [crmGoogle] = await sql<any[]>`select count(*)::int as n, coalesce(sum(total), 0)::float as v from orders
+  where status in ('paga','enviada','entregue') and created_at > now() - ${interval}::interval
+    and (utm ? 'gclid' or (lower(coalesce(utm->>'source', '')) like '%google%' and lower(coalesce(utm->>'medium', '')) in ('cpc','paid','ppc')))`;
+const [sales] = await sql<any[]>`select count(*)::int as orders, coalesce(sum(total), 0)::float as revenue from orders
+  where status in ('paga','enviada','entregue') and created_at > now() - ${interval}::interval`;
+
+/* entradas e passos da compra (contagem própria) para o diagnóstico da Meta */
+const st = await sql<any[]>`select metric, dim, sum(n)::int as n from stats where metric in ('entrada','evento')
+  and day > (now() at time zone 'Europe/Lisbon')::date - ${days}::int group by 1, 2`;
+const crm = {
+  visits: st.filter((r) => r.metric === 'entrada' && /facebook|instagram|^fb$|^ig$|meta/i.test(r.dim)).reduce((a, r) => a + r.n, 0),
+  carts: st.find((r) => r.metric === 'evento' && r.dim === 'add_to_cart')?.n ?? 0,
+  checkouts: st.find((r) => r.metric === 'evento' && r.dim === 'begin_checkout')?.n ?? 0,
+  orders: crmMeta.n,
+};
+
+/* totais de cada rede */
+let meta: { spend: number; clicks: number; impressions: number; purchases: number; value: number } | null = null, metaError = '';
+if (hasMeta()) {
+  try { const t = (await metaAds(days)).total; meta = { spend: t.spend, clicks: t.linkClicks, impressions: t.impressions, purchases: t.purchases, value: t.value }; }
+  catch (e) { metaError = (e as Error).message; }
+}
+let gAds: any[] | null = null, googleError = '';
+if (hasGa()) {
+  try {
+    gAds = rows(await gaReport({ dateRanges: range(days), dimensions: [{ name: 'sessionGoogleAdsCampaignName' }], metrics: [{ name: 'advertiserAdCost' }, { name: 'advertiserAdClicks' }, { name: 'advertiserAdImpressions' }],
+      orderBys: [{ metric: { metricName: 'advertiserAdCost' }, desc: true }] })).filter((r) => r.sessionGoogleAdsCampaignName && r.sessionGoogleAdsCampaignName !== '(not set)');
+  } catch (e) { googleError = (e as Error).message; }
+}
+const google = gAds ? gAds.reduce((a, r) => ({ spend: a.spend + r.advertiserAdCost, clicks: a.clicks + r.advertiserAdClicks, impressions: a.impressions + r.advertiserAdImpressions }), { spend: 0, clicks: 0, impressions: 0 }) : null;
+const spendAll = (meta?.spend ?? 0) + (google?.spend ?? 0);
+const crmAll = crmMeta.v + crmGoogle.v;
+---
+<Admin title="Paid media" wide>
+  <div class="bar" style="justify-content:space-between">
+    <div><h1>Paid media</h1><p class="sub">Anúncios pagos na Meta (Instagram e Facebook) e no Google. O retorno usa as vendas reais do CRM que vieram de cada rede, não só o que as redes dizem.</p></div>
+    <nav class="tabs">{PERIODS.map((d) => <a href={`?rede=${rede}&dias=${d}`} class:list={{ 'is-on': d === days }}>{d} dias</a>)}</nav>
+  </div>
+
+  <div class="grid kpis">
+    <div class="card kpi"><p>Gasto total</p><strong>{euro(spendAll)}</strong><small>{euro(spendAll / days)} por dia</small></div>
+    <div class="card kpi"><p>Vendas dos anúncios (CRM)</p><strong>{euro(crmAll)}</strong><small>{crmMeta.n + crmGoogle.n} encomendas · {pct(crmAll, sales.revenue)} de todas as vendas</small></div>
+    <div class="card kpi"><p>Retorno (CRM)</p><strong>{spendAll ? x(crmAll / spendAll) : '—'}</strong><small>euros vendidos por euro gasto</small></div>
+    <div class="card kpi"><p>Custo por encomenda</p><strong>{crmMeta.n + crmGoogle.n ? euro(spendAll / (crmMeta.n + crmGoogle.n)) : '—'}</strong><small>gasto a dividir pelas encomendas</small></div>
+  </div>
+
+  <div class="table" style="margin-top:14px">
+    <table>
+      <thead><tr><th>Rede</th><th class="num">Gasto</th><th class="num">Impressões</th><th class="num">Cliques</th><th class="num">Custo por clique</th><th class="num">Encomendas (CRM)</th><th class="num">Vendas (CRM)</th><th class="num">Retorno</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><a href={`?rede=meta&dias=${days}`}><strong>Meta</strong></a> <span class="muted">Instagram e Facebook</span></td>
+          {meta ? <><td class="num">{euro(meta.spend)}</td><td class="num">{n(meta.impressions)}</td><td class="num">{n(meta.clicks)}</td><td class="num">{meta.clicks ? euro(meta.spend / meta.clicks) : '—'}</td></>
+            : <td colspan="4" class="muted">{hasMeta() ? metaError || 'Sem dados' : 'Por ligar'}</td>}
+          <td class="num">{crmMeta.n}</td><td class="num">{euro(crmMeta.v)}</td><td class="num">{meta?.spend ? x(crmMeta.v / meta.spend) : '—'}</td>
+        </tr>
+        <tr>
+          <td><a href={`?rede=google&dias=${days}`}><strong>Google</strong></a> <span class="muted">Pesquisa e Shopping</span></td>
+          {google ? <><td class="num">{euro(google.spend)}</td><td class="num">{n(google.impressions)}</td><td class="num">{n(google.clicks)}</td><td class="num">{google.clicks ? euro(google.spend / google.clicks) : '—'}</td></>
+            : <td colspan="4" class="muted">{hasGa() ? googleError || 'Sem dados' : 'Por ligar'}</td>}
+          <td class="num">{crmGoogle.n}</td><td class="num">{euro(crmGoogle.v)}</td><td class="num">{google?.spend ? x(crmGoogle.v / google.spend) : '—'}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">As vendas do CRM contam quem chegou por um anúncio (links com utm_medium=paid na Meta, ou o gclid do Google). Quem recusa os cookies e volta mais tarde por outro caminho não conta, por isso o retorno real é um pouco maior. Com as margens normais de roupa, abaixo de 2× costuma perder-se dinheiro e a partir de 3× vale a pena pôr mais orçamento.</p>
+
+  <nav class="tabs big" style="margin-top:22px">
+    <a href={`?rede=meta&dias=${days}`} class:list={{ 'is-on': rede === 'meta' }}>Meta (Instagram e Facebook)</a>
+    <a href={`?rede=google&dias=${days}`} class:list={{ 'is-on': rede === 'google' }}>Google</a>
+  </nav>
+
+  {rede === 'meta' ? <MetaReport days={days} sales={sales} crm={crm} /> : (
+    <>
+      {!hasGa() ? (
+        <div class="card setup"><p style="margin:0">As campanhas do Google aparecem aqui depois de ligar o Google Analytics e de ligar o Google Ads ao Google Analytics: no Analytics, Administração &gt; Ligações de produtos &gt; Ligações do Google Ads.</p></div>
+      ) : googleError ? <p class="msg err">Google Ads: {googleError}</p> : gAds && gAds.length ? (
+        <>
+          <div class="grid kpis">
+            <div class="card kpi"><p>Gasto</p><strong>{euro(google!.spend)}</strong><small>{euro(google!.spend / days)} por dia</small></div>
+            <div class="card kpi"><p>Cliques</p><strong>{n(google!.clicks)}</strong><small>CTR {pct(google!.clicks, google!.impressions)}</small></div>
+            <div class="card kpi"><p>Encomendas do Google (CRM)</p><strong>{crmGoogle.n}</strong><small>{euro(crmGoogle.v)}</small></div>
+          </div>
+          <div class="table" style="margin-top:14px;overflow-x:auto">
+            <table>
+              <thead><tr><th>Campanha</th><th class="num">Gasto</th><th class="num">Impressões</th><th class="num">Cliques</th><th class="num">CTR</th><th class="num">Custo por clique</th></tr></thead>
+              <tbody>{gAds.map((r: any) => <tr><td>{r.sessionGoogleAdsCampaignName}</td><td class="num">{euro(r.advertiserAdCost)}</td><td class="num">{n(r.advertiserAdImpressions)}</td><td class="num">{n(r.advertiserAdClicks)}</td><td class="num">{pct(r.advertiserAdClicks, r.advertiserAdImpressions)}</td><td class="num">{r.advertiserAdClicks ? euro(r.advertiserAdCost / r.advertiserAdClicks) : '—'}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </>
+      ) : <p class="card empty">Sem campanhas Google neste período. Se já têm campanhas, confirmem que o Google Ads está ligado ao Google Analytics.</p>}
+      <div style="margin-top:14px"><GoogleAdsPlan /></div>
+    </>
+  )}
+</Admin>
+
+<style>
+  .tabs.big a { font-size: 14px; padding: 8px 16px; }
+</style>
