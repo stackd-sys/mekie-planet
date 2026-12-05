@@ -37,6 +37,23 @@ const related = [
   ...products.filter((o) => o.category !== p.category && o.collection !== p.collection),
 ].slice(0, 8);
 const cartData = { ...cartInfo(p), href: h(`/produto/${p.slug}/`), sizeNotes: p.sizeNotes };
+/* "Combina com": até 3 peças de outras categorias que completam esta, do mesmo bordado primeiro.
+   As de tamanho único adicionam-se logo; as outras levam à página da peça. */
+const PAIRS: Record<string, string[]> = {
+  'hoodies-crewnecks': ['caps', 'meias', 't-shirts', 'tote-bag', 'bucket-hat'],
+  't-shirts': ['caps', 'hoodies-crewnecks', 'meias', 'tote-bag', 'bucket-hat'],
+  caps: ['hoodies-crewnecks', 't-shirts', 'meias'],
+  'bucket-hat': ['hoodies-crewnecks', 't-shirts', 'meias'],
+  meias: ['hoodies-crewnecks', 'caps', 't-shirts'],
+  scrunchies: ['malas', 'tote-bag', 'meias'],
+  'tote-bag': ['hoodies-crewnecks', 't-shirts', 'scrunchies'],
+  malas: ['scrunchies', 'tote-bag', 'meias'],
+};
+const pairs = (PAIRS[p.category] ?? [])
+  .map((cat) => products.filter((o) => o.category === cat && !o.customizable && !isSoldOut(o) && o.name !== p.name)
+    .sort((a, b) => Number(Boolean(b.collection && b.collection === p.collection)) - Number(Boolean(a.collection && a.collection === p.collection)))[0])
+  .filter(Boolean)
+  .slice(0, 3);
 const total = totalStock(p);
 /* portes grátis em Portugal: a peça sozinha já passa o valor mínimo */
 const freeShip = !p.customizable && p.price >= site.freeShippingFrom;
@@ -231,6 +248,26 @@ const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test
         </p>
       )}
 
+      {!soldOut && pairs.length > 0 && (
+        <section class="pairs" aria-labelledby="pairs-title">
+          <p class="pairs__title eyebrow" id="pairs-title">{t('p.pairs')}</p>
+          <ul class="pairs__list">
+            {pairs.map((o) => (
+              <li class="pairs__item upsell__item" data-product={JSON.stringify({ ...cartInfo(o), href: h(`/produto/${o.slug}/`) })}>
+                <a href={h(`/produto/${o.slug}/`)} class="pairs__img"><img src={o.images[0].replace('.webp', '-sm.webp')} alt="" width="64" height="80" loading="lazy" /></a>
+                <div>
+                  <a href={h(`/produto/${o.slug}/`)} class="pairs__name">{o.name}</a>
+                  <p class="pairs__meta">{money(o.price, lang)}{o.color ? ` · ${o.color}` : ''}</p>
+                </div>
+                {o.sizes?.length
+                  ? <a href={h(`/produto/${o.slug}/`)} class="pairs__add">{t('p.pairsSee')}</a>
+                  : <button type="button" class="pairs__add" data-quick="" aria-label={t('cart.addItem', { name: o.name })}>+ {t('add.short')}</button>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {canNotify && (
         <div class="notify" data-notify data-name={ptName}>
           <button type="button" class="notify__toggle link-underline" data-notify-toggle aria-expanded={soldOut ? 'true' : 'false'} hidden={soldOut}>
@@ -341,7 +378,8 @@ const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test
           {reviews.map((rv) => (
             <li class="review">
               <Stars rating={rv.rating} size={12} />
-              <p class="review__text">{rv.text}</p>
+              {rv.text && <p class="review__text">{rv.text}</p>}
+              {rv.photo && <a href={rv.photo} target="_blank" class="review__photo"><img src={rv.photo} alt={t('p.reviewPhoto', { name: rv.author })} loading="lazy" width="160" height="200" /></a>}
               <p class="review__author eyebrow">{rv.author}</p>
             </li>
           ))}
@@ -688,6 +726,16 @@ const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test
   .review__text { margin: 0; font-size: 14.5px; line-height: 1.6; }
   .review__author { margin: 0; font-size: 11px; color: var(--ink-soft); }
   .reviews__note { margin: 16px 0 0; font-size: 12px; color: var(--ink-soft); }
+  .review__photo img { display: block; width: 120px; height: 150px; object-fit: cover; border-radius: 4px; margin: 4px 0 8px; }
+  .pairs { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .pairs__title { margin: 0 0 12px; font-size: 10.5px; color: var(--ink-soft); }
+  .pairs__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .pairs__item { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+  .pairs__img img { width: 64px; height: 80px; object-fit: contain; background: var(--surface); display: block; }
+  .pairs__name { font-size: 13.5px; }
+  .pairs__meta { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-soft); }
+  .pairs__add { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+  .pairs__item.is-added .pairs__add { visibility: hidden; }
   .related { margin-top: clamp(40px, 6vw, 80px); }
   .related__title { font-weight: 400; font-size: 20px; letter-spacing: .08em; text-transform: uppercase; }
 

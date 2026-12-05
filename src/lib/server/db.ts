@@ -130,6 +130,29 @@ create table if not exists campaign_sends (
 /* checkout abandonado: endereço da página de pagamento e quando saiu o email de lembrete */
 alter table orders add column if not exists stripe_url text not null default '';
 alter table orders add column if not exists recovery_sent_at timestamptz;
+/* para oferecer: vai embrulhado, com um cartão escrito à mão com esta mensagem */
+alter table orders add column if not exists gift_wrap boolean not null default false;
+alter table orders add column if not exists gift_note text not null default '';
+/* pedido de avaliação: sai uma vez, uns dias depois da entrega, com um link pessoal */
+alter table orders add column if not exists review_token text not null default '';
+alter table orders add column if not exists review_asked_at timestamptz;
+/* avaliações dos clientes (com foto opcional): só aparecem no site depois de aprovadas no CRM */
+create table if not exists reviews (
+  id serial primary key,
+  order_number text not null,
+  product text not null,
+  author text not null default '',
+  rating int not null,
+  text text not null default '',
+  photo bytea,
+  photo_type text not null default '',
+  lang text not null default 'pt',
+  status text not null default 'pendente',
+  created_at timestamptz not null default now(),
+  decided_at timestamptz,
+  decided_by text not null default '',
+  unique (order_number, product)
+);
 create index if not exists orders_created on orders (created_at desc);
 create index if not exists orders_email on orders (email);
 

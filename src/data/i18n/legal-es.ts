@@ -268,6 +268,8 @@ export const legalPagesEs: LegalPage[] = [
                 ['Contacto', 'Nombre, email y mensaje', 'Responder a tu solicitud. Medidas solicitadas por ti.'],
                 ['Aviso de reposición', 'Email, producto y talla', 'Avisarte una vez cuando la pieza vuelva a estar en stock. Medidas solicitadas por ti.'],
                 ['Tarjeta regalo', 'Nombre de quien regala, nombre y email de quien la recibe (opcional) y mensaje', 'Enviar la tarjeta y controlar el saldo. Ejecución del contrato.'],
+                ['Para regalar', 'Mensaje para la tarjeta escrita a mano', 'Envolver el pedido y escribir la tarjeta. Ejecución del contrato.'],
+                ['Opinión', 'Email (para enviarte una petición de opinión, una vez, después de la entrega), nombre a mostrar, nota, texto y foto (opcional)', 'Pedir y publicar tu opinión en la página de la prenda, con tu nombre y la inicial del apellido, después de leerla. Interés legítimo (petición) y consentimiento (publicación). Puedes pedirnos que la retiremos en cualquier momento.'],
                 ['Estadísticas', 'Páginas vistas, piezas vistas y añadidas al carrito, tipo de dispositivo, ciudad aproximada', 'Entender cómo se usa la web y mejorarla. Consentimiento, dado en el aviso de cookies.'],
                 ['Publicidad', 'Identificador del navegador, páginas y piezas vistas, compras iniciadas', 'Medir los anuncios de Mekie y mostrarlos a quien ya ha visitado la web. Consentimiento, dado en el aviso de cookies.'],
               ],

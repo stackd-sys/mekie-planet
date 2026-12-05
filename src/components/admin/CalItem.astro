@@ -4,8 +4,10 @@
 import { CHANNEL, type PlanItem } from '../../data/marketing-plan';
 import { FORMAT_LABEL, type SocialPost } from '../../data/social-posts';
 
-type Props = { r: PlanItem & { done: boolean; auto?: boolean; from?: string }; sp?: SocialPost; today: string; swap?: { id: string; label: string }[] };
-const { r, sp, today, swap = [] } = Astro.props;
+type Camp = { id: string; subject: string; preheader: string; state: 'enviada' | 'agendada' | 'por-agendar' | 'passou'; sent: number; check: string; planned: string };
+type Props = { r: PlanItem & { done: boolean; auto?: boolean; from?: string }; sp?: SocialPost; camp?: Camp; today: string; swap?: { id: string; label: string }[] };
+const { r, sp, camp, today, swap = [] } = Astro.props;
+const CAMP_STATE = { enviada: ['ok', 'Enviada'], agendada: ['info', 'Agendada'], 'por-agendar': ['warn', 'Por agendar'], passou: ['off', 'Não foi enviada'] } as const;
 const fromLabel = r.from ? new Date(`${r.from.slice(0, 10)}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + ` ${r.from.slice(11)}` : '';
 const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(/^./, (c) => c.toUpperCase());
 const src = (file: string) => `/images/social/${file}`;
@@ -20,7 +22,39 @@ const video = sp?.format === 'reel';
   </header>
   <h3>{r.title}</h3>
 
-  {sp ? (
+  {camp ? (
+    <>
+      <dl>
+        <dt>Assunto</dt><dd>«{camp.subject}»</dd>
+        {camp.preheader && <><dt>Pré-visualização</dt><dd>{camp.preheader}</dd></>}
+        <dt>Estado</dt><dd><span class={`badge ${CAMP_STATE[camp.state][0]}`}>{CAMP_STATE[camp.state][1]}</span>{camp.state === 'enviada' && ` a ${camp.sent} ${camp.sent === 1 ? 'pessoa' : 'pessoas'}`}{camp.state === 'agendada' && ` para ${r.date.split('-').reverse().slice(0, 2).join('/')} às ${r.time}`}</dd>
+      </dl>
+      {camp.check && camp.state !== 'enviada' && <p class="ci__check">{camp.check}</p>}
+      <div class="ci__files">
+        <a class="btn ghost small" href={`/admin/campanhas/?ver=${camp.id}#ver`}>Ver o email</a>
+        {camp.state !== 'enviada' && (
+          <form method="post" class="inline">
+            <input type="hidden" name="id" value={r.id} />
+            <button class="btn ghost small" name="action" value="camp-test">Enviar teste para mim</button>
+          </form>
+        )}
+        {camp.state === 'agendada' && (
+          <form method="post" class="inline">
+            <input type="hidden" name="id" value={r.id} />
+            <button class="btn ghost small" name="action" value="camp-unschedule">Cancelar agendamento</button>
+          </form>
+        )}
+      </div>
+      {(camp.state === 'por-agendar' || camp.state === 'agendada' || camp.state === 'passou') && (
+        <form method="post" class="ci__row">
+          <input type="hidden" name="id" value={r.id} />
+          <label>Dia<input type="date" name="date" value={camp.state === 'passou' ? today : r.date} min={today} required /></label>
+          <label>Hora<input type="time" name="time" value={r.time} required /></label>
+          <button class="btn small" name="action" value="camp-schedule">{camp.state === 'agendada' ? 'Mudar o agendamento' : 'Agendar'}</button>
+        </form>
+      )}
+    </>
+  ) : sp ? (
     <>
       <div class:list={['ci__media', { 'is-tall': sp.format === 'stories' || video }]}>
         {video
@@ -59,7 +93,7 @@ const video = sp?.format === 'reel';
         </a>
       ))}
     </div>
-    {r.auto ? <span class={`badge ${r.done ? 'ok' : 'info'}`}>{r.done ? 'Enviada' : 'Agendada'}</span> : (
+    {r.auto ? null : (
       <form method="post">
         <input type="hidden" name="id" value={r.id} />
         {r.done
@@ -178,6 +212,7 @@ const video = sp?.format === 'reel';
   .ci__row label { display: grid; gap: 4px; font-size: 12px; color: var(--soft); }
   .ci__row select { max-width: 100%; }
   .ci__save { justify-self: start; }
+  .ci__check { margin: 0; padding: 8px 12px; background: #fbf0d9; border-radius: 6px; font-size: 13px; }
   .ci__save[hidden] { display: none; }
   @media (max-width: 700px) {
     .ci__media img { height: 190px; }

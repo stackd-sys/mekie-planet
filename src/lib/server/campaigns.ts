@@ -28,6 +28,14 @@ type Campaign = {
   giftCard?: Text;
   /* feira ou evento ao vivo: onde, quando, mapa, agenda e o que vão encontrar */
   event?: { name: string; when: Text; hours?: Text; where: string; maps: string; cal: string; find: [Text, Text][]; slugs: string[]; online: Text };
+  /* hora prevista de envio (Lisboa), para o calendário; sem ela, 11:00 */
+  time?: string;
+  /* carta simples, sem promoção: parágrafos, uma caixa em destaque, algumas peças e o botão para uma página */
+  letter?: { paras: Text[]; box?: Text; picks?: string[]; picksTitle?: Text; url?: string; reply?: Text;
+    /* votação por email: cada botão abre um email já escrito para a caixa da Mekie */
+    vote?: { subject: Text; options: { name: Text; hex: string }[] } };
+  /* nota interna para o calendário (o que rever antes de enviar) */
+  check?: string;
 };
 
 export const campaigns: Campaign[] = [
@@ -241,6 +249,213 @@ export const campaigns: Campaign[] = [
       'P.D. Cuando llegues, pásate por nuestro espacio y saluda. Nos encanta conocer a quien lleva Mekie.',
     ],
   },
+  {
+    id: 'natal-embrulho',
+    date: '2026-12-09',
+    time: '19:00',
+    label: 'Natal: nós embrulhamos (novidade no checkout)',
+    subject: ['Nós embrulhamos por ti', 'We\'ll wrap it for you', 'Nosotros lo envolvemos'],
+    preheader: [
+      'Marca "É para oferecer?" no checkout e a encomenda segue embrulhada, com um cartão escrito à mão. Sem custo.',
+      'Tick "Is it a present?" at checkout and your order arrives gift wrapped, with a handwritten card. Free.',
+      'Marca "¿Es para regalar?" en el checkout y tu pedido llega envuelto, con una tarjeta escrita a mano. Gratis.',
+    ],
+    title: ['Prendas já embrulhadas', 'Presents, already wrapped', 'Regalos ya envueltos'],
+    body: ['', '', ''],
+    button: ['Escolher prendas', 'Choose presents', 'Elegir regalos'],
+    letter: {
+      paras: [
+        [
+          'Há uma novidade no checkout. Se a encomenda for para oferecer, marca "É para oferecer?" e escreve a mensagem que quiseres. Nós embrulhamos e juntamos um cartão escrito à mão com as tuas palavras. Não tem custo.',
+          'There is something new at checkout. If your order is a present, tick "Is it a present?" and write any message you like. We wrap it and add a handwritten card with your words. It is free.',
+          'Hay una novedad en el checkout. Si el pedido es para regalar, marca "¿Es para regalar?" y escribe el mensaje que quieras. Nosotros lo envolvemos y añadimos una tarjeta escrita a mano con tus palabras. No tiene coste.',
+        ],
+        [
+          'Se puseres a morada de quem vai receber, a prenda chega pronta a abrir.',
+          'If you use the address of the person receiving it, the present arrives ready to open.',
+          'Si pones la dirección de quien lo recibe, el regalo llega listo para abrir.',
+        ],
+      ],
+      box: [
+        'Para chegar antes do Natal em Portugal, encomenda até segunda-feira, 14 de dezembro.',
+        'To arrive in Portugal before Christmas, order by Monday 14 December.',
+        'Para que llegue a Portugal antes de Navidad, pide hasta el lunes 14 de diciembre.',
+      ],
+      picksTitle: ['Algumas ideias', 'A few ideas', 'Algunas ideas'],
+      picks: ['meias-esqueleto', 'scrunchie-dourado', 'cap-mekie-black', 'hoodie-cogumelos'],
+      url: '/loja/',
+    },
+    sign: ['Até já,<br><strong>Rita e Rafael, da Mekie</strong>', 'Speak soon,<br><strong>Rita and Rafael, from Mekie</strong>', 'Hasta pronto,<br><strong>Rita y Rafael, de Mekie</strong>'],
+    ps: [
+      'P.S. O código NATAL15 continua válido até dia 14.',
+      'P.S. The NATAL15 code is still valid until the 14th.',
+      'P.D. El código NATAL15 sigue siendo válido hasta el día 14.',
+    ],
+  },
+  {
+    id: 'natal-ultimo-dia',
+    date: '2026-12-13',
+    time: '11:00',
+    label: 'Natal: amanhã é o último dia para chegar a tempo',
+    subject: ['Amanhã é o último dia para chegar no Natal', 'Tomorrow is the last day for Christmas delivery', 'Mañana es el último día para que llegue en Navidad'],
+    preheader: [
+      'As encomendas feitas até segunda, 14 de dezembro, chegam antes do Natal em Portugal. Depois disso, há o cartão presente.',
+      'Orders placed by Monday 14 December arrive in Portugal before Christmas. After that, there is the gift card.',
+      'Los pedidos hechos hasta el lunes 14 de diciembre llegan a Portugal antes de Navidad. Después, está la tarjeta regalo.',
+    ],
+    title: ['Amanhã é o último dia', 'Tomorrow is the last day', 'Mañana es el último día'],
+    body: ['', '', ''],
+    button: ['Ver a loja', 'Go to the shop', 'Ver la tienda'],
+    letter: {
+      paras: [
+        [
+          'As encomendas feitas até amanhã, segunda-feira, 14 de dezembro, chegam antes do Natal em qualquer ponto de Portugal. Seguem pelos CTT e, se o tamanho não servir, tens 14 dias para trocar.',
+          'Orders placed by tomorrow, Monday 14 December, arrive anywhere in Portugal before Christmas. They ship with CTT and, if the size is not right, you have 14 days to exchange it.',
+          'Los pedidos hechos hasta mañana, lunes 14 de diciembre, llegan a cualquier punto de Portugal antes de Navidad. Se envían por CTT y, si la talla no es la tuya, tienes 14 días para cambiarla.',
+        ],
+        [
+          'Se for para oferecer, marca a opção no checkout: embrulhamos sem custo e juntamos um cartão escrito à mão.',
+          'If it is a present, tick the option at checkout: we gift wrap it for free and add a handwritten card.',
+          'Si es para regalar, marca la opción en el checkout: lo envolvemos gratis y añadimos una tarjeta escrita a mano.',
+        ],
+      ],
+      picksTitle: ['As mais escolhidas', 'Most popular', 'Las más elegidas'],
+      picks: ['hoodie-cogumelos', 'hoodie-amarelo-pastel-esqueleto', 'tshirt-khaki-cogumelos', 'cap-mekie-black'],
+      url: '/loja/',
+    },
+    giftCard: [
+      'Depois de dia 14 ainda há o cartão presente: chega por email e quem o recebe escolhe à vontade.',
+      'After the 14th there is still the gift card: it arrives by email and they choose what they like.',
+      'Después del día 14 todavía está la tarjeta regalo: llega por email y quien la recibe elige lo que quiera.',
+    ],
+    sign: ['Até já,<br><strong>Rita e Rafael, da Mekie</strong>', 'Speak soon,<br><strong>Rita and Rafael, from Mekie</strong>', 'Hasta pronto,<br><strong>Rita y Rafael, de Mekie</strong>'],
+    ps: [
+      'P.S. O código NATAL15 também acaba amanhã.',
+      'P.S. The NATAL15 code also ends tomorrow.',
+      'P.D. El código NATAL15 también termina mañana.',
+    ],
+  },
+  {
+    id: 'natal-cartao',
+    date: '2026-12-20',
+    time: '11:00',
+    label: 'Natal: ainda vais a tempo com o cartão presente',
+    subject: ['Ainda vais a tempo', 'You still have time', 'Todavía estás a tiempo'],
+    preheader: [
+      'O cartão presente chega por email. Escolhes o valor e quem o recebe escolhe a peça.',
+      'The gift card arrives by email. You choose the amount and they choose the piece.',
+      'La tarjeta regalo llega por email. Tú eliges el importe y quien la recibe elige la prenda.',
+    ],
+    title: ['Ainda vais a tempo', 'You still have time', 'Todavía estás a tiempo'],
+    body: ['', '', ''],
+    button: ['Oferecer um cartão', 'Give a gift card', 'Regalar una tarjeta'],
+    letter: {
+      paras: [
+        [
+          'A esta distância do Natal já não conseguimos garantir que uma encomenda chega antes do dia 25. Mas ainda dá para acertar na prenda.',
+          'This close to Christmas we can no longer promise an order will arrive before the 25th. But you can still get the present right.',
+          'A estas alturas ya no podemos garantizar que un pedido llegue antes del día 25. Pero todavía puedes acertar con el regalo.',
+        ],
+        [
+          'O cartão presente chega por email. Escolhes o valor (25€, 50€, 75€, 100€ ou outro), escreves uma mensagem e a pessoa escolhe o que quiser na loja. É válido durante 12 meses.',
+          'The gift card arrives by email. You choose the amount (€25, €50, €75, €100 or another), write a message and they choose whatever they like in the shop. It is valid for 12 months.',
+          'La tarjeta regalo llega por email. Eliges el importe (25 €, 50 €, 75 €, 100 € u otro), escribes un mensaje y la persona elige lo que quiera en la tienda. Es válida durante 12 meses.',
+        ],
+      ],
+      box: [
+        'Serve mesmo à última hora: dá para comprar até dia 24.',
+        'It works even at the last minute: you can buy it until the 24th.',
+        'Sirve incluso a última hora: puedes comprarla hasta el día 24.',
+      ],
+      url: '/cartao-presente/',
+    },
+    sign: ['Boas festas,<br><strong>Rita e Rafael, da Mekie</strong>', 'Happy holidays,<br><strong>Rita and Rafael, from Mekie</strong>', 'Felices fiestas,<br><strong>Rita y Rafael, de Mekie</strong>'],
+  },
+  {
+    id: 'carta-do-ano',
+    date: '2026-12-30',
+    time: '19:00',
+    label: 'O nosso ano (carta)',
+    check: 'É uma carta vossa: leiam com calma e mudem o que não soar a vocês. A assinatura pode levar os vossos nomes.',
+    subject: ['Isto não é uma montra', 'This is not a shop window', 'Esto no es un escaparate'],
+    preheader: [
+      'É uma carta para quem chegou primeiro.',
+      'It is a letter for the people who got here first.',
+      'Es una carta para quienes llegaron primero.',
+    ],
+    title: ['Isto não é uma montra. É uma carta.', 'This is not a shop window. It is a letter.', 'Esto no es un escaparate. Es una carta.'],
+    body: ['', '', ''],
+    button: ['Visitar a loja', 'Visit the shop', 'Visitar la tienda'],
+    letter: {
+      paras: [
+        [
+          'Este email não te vai mostrar descontos nem uma lista de produtos. Vai contar-te uma coisa. E pedir-te outra.',
+          'This email will not show you deals or a list of products. It will tell you one thing. And ask you another.',
+          'Este email no te va a enseñar descuentos ni una lista de productos. Te va a contar una cosa. Y a pedirte otra.',
+        ],
+        [
+          'Não há atalhos para fazer bem. Cada bordado é pensado para durar mais do que uma estação. Cada mala de crochet é feita à mão, ponto a ponto, uma de cada vez: primeiro a base, depois o corpo, depois a alça e, no fim, o anel. É por isso que, quando chegam muitas encomendas, o prazo cresce. Preferimos dizer-te a verdade a apressar uma peça que vais usar durante anos.',
+          'There are no shortcuts to doing things well. Every embroidery is designed to last longer than a season. Every crochet bag is made by hand, stitch by stitch, one at a time: first the base, then the body, then the strap and, last, the ring. That is why, when lots of orders come in, the waiting time grows. We would rather tell you the truth than rush a piece you will wear for years.',
+          'No hay atajos para hacer las cosas bien. Cada bordado está pensado para durar más de una temporada. Cada bolso de ganchillo se hace a mano, punto a punto, uno a uno: primero la base, después el cuerpo, luego el asa y, al final, la anilla. Por eso, cuando llegan muchos pedidos, el plazo crece. Preferimos decirte la verdad antes que apresurar una prenda que vas a llevar durante años.',
+        ],
+        [
+          'E agora, o pedido: em janeiro vamos pôr a votos a cor da próxima mala. Fica atento ao email.',
+          'And now, the ask: in January we will put the colour of the next bag to a vote. Keep an eye on your inbox.',
+          'Y ahora, la petición: en enero vamos a votar el color del próximo bolso. Atento a tu correo.',
+        ],
+      ],
+      reply: [
+        'Obrigado por estares aqui desde o início. Se responderes a este email, quem lê somos nós: diz-nos o que gostavas de ver na Mekie em 2027.',
+        'Thank you for being here from the start. If you reply to this email, it is us who read it: tell us what you would like to see from Mekie in 2027.',
+        'Gracias por estar aquí desde el principio. Si respondes a este email, quienes lo leemos somos nosotros: cuéntanos qué te gustaría ver en Mekie en 2027.',
+      ],
+      url: '/',
+    },
+    sign: ['Bom ano,<br><strong>Rita e Rafael, da Mekie</strong>', 'Happy new year,<br><strong>Rita and Rafael, from Mekie</strong>', 'Feliz año,<br><strong>Rita y Rafael, de Mekie</strong>'],
+  },
+  {
+    id: 'proxima-cor',
+    date: '2027-01-10',
+    time: '11:00',
+    label: 'Escolhe a cor da próxima mala (votação)',
+    check: 'Os votos chegam à vossa caixa de email (cada botão abre um email já escrito). Confirmem as 4 cores antes de agendar. A cor que ganhar sai primeiro para a lista (newsletter de 7 de fevereiro no calendário).',
+    subject: ['Escolhe tu a próxima cor', 'You choose the next colour', 'Elige tú el próximo color'],
+    preheader: [
+      'A cor que ganhar, vês primeiro.',
+      'Whichever colour wins, you see it first.',
+      'El color que gane, lo ves antes que nadie.',
+    ],
+    title: ['Escolhe a cor da próxima mala', 'Choose the colour of the next bag', 'Elige el color del próximo bolso'],
+    body: ['', '', ''],
+    button: ['Ver as malas de agora', 'See the current bags', 'Ver los bolsos actuales'],
+    letter: {
+      paras: [
+        [
+          'Prometemos em dezembro e aqui está: a próxima mala de crochet vai ter a cor que tu escolheres.',
+          'We promised in December and here it is: the next crochet bag will be the colour you choose.',
+          'Lo prometimos en diciembre y aquí está: el próximo bolso de ganchillo tendrá el color que tú elijas.',
+        ],
+        [
+          'Carrega numa cor. Abre-se um email já escrito: é só enviar. Contamos os votos à mão e a cor que ganhar, vês antes de toda a gente.',
+          'Tap a colour. A ready-written email opens: just send it. We count the votes by hand, and whichever colour wins, you see before anyone else.',
+          'Pulsa un color. Se abre un email ya escrito: solo tienes que enviarlo. Contamos los votos a mano y el color que gane lo verás antes que nadie.',
+        ],
+      ],
+      vote: {
+        subject: ['Voto na próxima cor: {c}', 'Vote for the next colour: {c}', 'Voto para el próximo color: {c}'],
+        options: [
+          { name: ['Azul royal', 'Royal blue', 'Azul real'], hex: '#2a4fb5' },
+          { name: ['Verde água', 'Aqua green', 'Verde agua'], hex: '#5fc7b4' },
+          { name: ['Bordeaux', 'Burgundy', 'Burdeos'], hex: '#7a1f33' },
+          { name: ['Amarelo', 'Yellow', 'Amarillo'], hex: '#f1c232' },
+        ],
+      },
+      picksTitle: ['As cores que já existem. Falta a tua.', 'The colours we already have. Yours is missing.', 'Los colores que ya existen. Falta el tuyo.'],
+      picks: ['mala-crochet-s-verde', 'mala-crochet-m-rosa'],
+      url: '/loja/malas/',
+    },
+    sign: ['Até já,<br><strong>Rita e Rafael, da Mekie</strong>', 'Speak soon,<br><strong>Rita and Rafael, from Mekie</strong>', 'Hasta pronto,<br><strong>Rita y Rafael, de Mekie</strong>'],
+  },
 ];
 
 const ix = (lang: Lang) => (lang === 'en' ? 1 : lang === 'es' ? 2 : 0);
@@ -321,6 +536,7 @@ export function campaignHtml(c: Campaign, lang: Lang, leave: string) {
   const rows = [list.slice(0, 2), list.slice(2, 4)].map((r) => `<tr>${r.map(cell).join('')}</tr>`).join('');
   const shopBtn = (label: string, url = home, color = '#e10600') =>
     `<p style="text-align:center;margin:22px 0 6px"><a href="${url}" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;padding:15px 32px;border-radius:999px;font-size:13px;letter-spacing:1.5px;font-weight:bold">${escapeHtml(label.toUpperCase())}</a></p>`;
+  if (c.letter) return letterHtml(c, lang, leave, shopBtn);
   if (c.event) return eventHtml(c, lang, leave, home, shopBtn);
   if (c.gifts) return natalHtml(c, lang, leave, home, shopBtn);
   if (c.picks) {
@@ -378,6 +594,49 @@ export function campaignHtml(c: Campaign, lang: Lang, leave: string) {
     <p style="font-size:12px;color:#5c5c5c;margin-top:28px">${useT(lang)('bf.auto')}</p>
     <p style="font-size:12px;color:#5c5c5c">${whyText(lang, leave)}</p>`;
   return layout(c.title[i], body, lang);
+}
+
+/* carta simples (sem promoção): texto, caixa em destaque, pedido de resposta, peças e cartão presente */
+function letterHtml(c: Campaign, lang: Lang, leave: string, shopBtn: (label: string, url?: string, color?: string) => string) {
+  const i = ix(lang);
+  const L = c.letter!;
+  const url = `${site.url}${href(lang, L.url ?? '/')}?${utm(c.id)}`;
+  const ink = '#1f1f1f';
+  const card = (p: Product) => {
+    const u = `${site.url}${href(lang, `/produto/${p.slug}/`)}?${utm(c.id)}`;
+    return `<td width="50%" style="padding:6px;vertical-align:top">
+      <a href="${u}" style="display:block;text-decoration:none;color:${ink};background:#ffffff;border:1px solid #e2e2df;border-radius:6px;overflow:hidden">
+        <img src="${site.url}${jpg(p.images[0])}" width="260" alt="${escapeHtml(`${trName(p.name, lang)} ${trColor(p.color, lang)}`)}" style="display:block;width:100%;height:auto;border:0;background:#f2f1ed">
+        <span style="display:block;padding:12px 12px 14px">
+          <span style="display:block;font-size:14px;font-weight:bold">${escapeHtml(trName(p.name, lang))}</span>
+          <span style="display:block;font-size:12px;color:#5c5c5c;margin-top:2px">${escapeHtml(trColor(p.color, lang))}</span>
+          <span style="display:block;margin-top:8px;font-size:16px;font-weight:bold">${amount(p.price, lang)}</span>
+        </span>
+      </a></td>`;
+  };
+  const items = L.picks ? pickProducts(L.picks) : [];
+  const grid = [items.slice(0, 2), items.slice(2, 4)].filter((r) => r.length).map((r) => `<tr>${r.map(card).join('')}${r.length === 1 ? '<td width="50%"></td>' : ''}</tr>`).join('');
+  const giftBtn = ['Oferecer um cartão', 'Give a gift card', 'Regalar una tarjeta'][i];
+  const body = `
+    ${L.paras.map((p, n) => `<p style="margin:0 0 16px;${n === 0 ? 'font-size:17px;' : ''}line-height:1.6">${escapeHtml(p[i])}</p>`).join('')}
+    ${L.box ? `<p style="margin:22px 0;padding:14px 16px;border-left:3px solid ${ink};background:#fbf0d9;font-size:15px;line-height:1.55;font-weight:bold">${escapeHtml(L.box[i])}</p>` : ''}
+    ${L.reply ? `<p style="margin:22px 0;padding:18px;border:2px dashed ${ink};border-radius:8px;font-size:16px;line-height:1.55;text-align:center">${escapeHtml(L.reply[i])}</p>` : ''}
+    ${L.vote ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr>${L.vote.options.map((o) => {
+      const mail = `mailto:${site.inbox}?subject=${encodeURIComponent(L.vote!.subject[i].replace('{c}', o.name[i]))}`;
+      return `<td width="${Math.floor(100 / L.vote!.options.length)}%" align="center" style="padding:4px"><a href="${mail}" style="display:block;text-decoration:none;color:${ink};border:1px solid #e2e2df;border-radius:8px;padding:14px 4px;background:#ffffff">
+        <span style="display:inline-block;width:44px;height:44px;border-radius:50%;background:${o.hex}"></span>
+        <span style="display:block;margin-top:8px;font-size:12.5px;font-weight:bold">${escapeHtml(o.name[i])}</span></a></td>`;
+    }).join('')}</tr></table>` : ''}
+    ${shopBtn(c.button[i], url, ink)}
+    ${grid ? `${L.picksTitle ? `<p style="margin:28px 0 8px;font-size:16px;font-weight:bold">${escapeHtml(L.picksTitle[i])}</p>` : ''}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${grid}</table>` : ''}
+    ${c.giftCard ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;background:#f2f1ed;border-radius:8px"><tr><td align="center" style="padding:20px 18px 22px">
+      <p style="margin:0 0 14px;font-size:14.5px;line-height:1.55">${escapeHtml(c.giftCard[i])}</p>
+      <a href="${site.url}${href(lang, '/cartao-presente/')}?${utm(c.id)}" style="display:inline-block;background:${ink};color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:999px;font-size:12px;letter-spacing:1.5px;font-weight:bold">${giftBtn.toUpperCase()}</a>
+    </td></tr></table>` : ''}
+    ${c.sign ? `<p style="margin:30px 0 0;font-size:15px;line-height:1.6">${c.sign[i]}</p>` : ''}
+    ${c.ps ? `<p style="margin:18px 0 0;font-size:14.5px;line-height:1.55">${escapeHtml(c.ps[i])}</p>` : ''}
+    <p style="font-size:12px;color:#5c5c5c;margin-top:28px">${whyText(lang, leave)}</p>`;
+  return layout(c.title[i], body, lang, c.preheader?.[i] ?? '');
 }
 
 /* feira: onde e quando em destaque, mapa e agenda, o que vão encontrar e algumas peças */

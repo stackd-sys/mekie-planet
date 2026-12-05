@@ -1,0 +1,128 @@
+---
+export const prerender = false;
+/* Avaliações dos clientes: chegam pelo link do email que sai sozinho uns dias depois da entrega.
+   Aqui aprovam-se (e corrige-se um erro de escrita, se for preciso). Ao aprovar ou retirar, o site é reconstruído
+   para as páginas das peças mostrarem as avaliações novas. */
+import Admin from '../../../layouts/Admin.astro';
+import Flash from '../../../components/admin/Flash.astro';
+import { db } from '../../../lib/server/db';
+import { date } from '../../../lib/server/format';
+import { postForm, done, str } from '../../../lib/server/admin';
+import { askReview } from '../../../lib/server/reviews';
+import { rebuildSite, hasDeployHook } from '../../../lib/server/deploy';
+
+const sql = await db();
+const f = await postForm(Astro);
+if (f) {
+  const action = str(f, 'action');
+  const id = Number(str(f, 'id', 12));
+  const who = Astro.locals.admin || '';
+  if (action === 'pedir') {
+    const number = str(f, 'number', 20).toUpperCase().replace(/^(\d)/, 'MK-$1');
+    const [o] = await sql<any[]>`select * from orders where number = ${number}`;
+    if (!o) return done(Astro, `Não encontrei a encomenda ${number}.`, undefined, true);
+    if (!o.email) return done(Astro, 'Essa encomenda não tem email.', undefined, true);
+    const ok = await askReview(o);
+    if (ok) await sql`update orders set review_asked_at = coalesce(review_asked_at, now()) where id = ${o.id}`;
+    return ok ? done(Astro, `Pedido de avaliação enviado para ${o.email}.`) : done(Astro, 'O email não saiu (sem peças para avaliar ou falta RESEND_API_KEY).', undefined, true);
+  }
+  if (id > 0 && ['aprovar', 'recusar', 'pendente', 'apagar'].includes(action)) {
+    const [before] = await sql<any[]>`select status from reviews where id = ${id}`;
+    if (!before) return done(Astro, 'Avaliação não encontrada.', undefined, true);
+    if (action === 'apagar') await sql`delete from reviews where id = ${id}`;
+    else {
+      const status = action === 'aprovar' ? 'aprovada' : action === 'recusar' ? 'recusada' : 'pendente';
+      const text = f.has('text') ? str(f, 'text', 1200) : null;
+      const author = f.has('author') ? str(f, 'author', 40) : null;
+      await sql`update reviews set status = ${status}, decided_at = now(), decided_by = ${who},
+        text = coalesce(${text}, text), author = coalesce(${author}, author) where id = ${id}`;
+    }
+    /* o site só muda quando entra ou sai uma avaliação aprovada */
+    const changesSite = action === 'aprovar' || before.status === 'aprovada';
+    const rebuilt = changesSite ? await rebuildSite('Avaliações aprovadas no CRM') : false;
+    const msg = { aprovar: 'Aprovada.', recusar: 'Recusada. Não aparece no site.', pendente: 'Voltou para "Por aprovar".', apagar: 'Apagada.' }[action]!;
+    return done(Astro, changesSite ? `${msg} ${rebuilt ? 'O site está a atualizar e mostra a mudança daqui a 2 ou 3 minutos.' : 'Aparece no site na próxima atualização.'}` : msg);
+  }
+}
+
+const TABS = [['pendente', 'Por aprovar'], ['aprovada', 'Aprovadas'], ['recusada', 'Recusadas']] as const;
+const tab = TABS.find(([k]) => k === Astro.url.searchParams.get('aba'))?.[0] ?? 'pendente';
+const counts = Object.fromEntries((await sql<any[]>`select status, count(*)::int as n from reviews group by 1`).map((r) => [r.status, r.n]));
+const list = await sql<any[]>`select id, order_number, product, author, rating, text, photo, photo_type, lang, status, created_at, decided_by
+  from reviews where status = ${tab} order by created_at desc limit 200`;
+const [k] = await sql<any[]>`select
+  (select count(*)::int from orders where review_asked_at is not null) as asked,
+  (select count(distinct order_number)::int from reviews) as answered,
+  (select round(avg(rating)::numeric, 1)::float from reviews where status = 'aprovada') as avg,
+  (select count(*)::int from reviews where photo is not null) as photos`;
+const stars = (n: number) => '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
+const img = (r: any) => (r.photo ? `data:${r.photo_type || 'image/jpeg'};base64,${Buffer.from(r.photo).toString('base64')}` : '');
+---
+<Admin title="Avaliações">
+  <h1>Avaliações</h1>
+  <p class="sub">Quatro dias depois de uma encomenda ser entregue (ou dez depois de enviada, se não for marcada como entregue), o cliente recebe um email a pedir a opinião e uma foto. Sai uma vez por encomenda. As avaliações só aparecem nas páginas das peças depois de aprovadas aqui.</p>
+  <Flash />
+
+  <div class="grid kpis">
+    <div class="card kpi"><p>Pedidos enviados</p><strong>{k.asked}</strong><small>encomendas a quem já se pediu</small></div>
+    <div class="card kpi"><p>Responderam</p><strong>{k.answered}</strong><small>{k.asked ? `${Math.round(k.answered / k.asked * 100)}% dos pedidos` : 'ainda sem pedidos'}</small></div>
+    <div class="card kpi"><p>Nota média</p><strong>{k.avg ? String(k.avg).replace('.', ',') : '—'}</strong><small>das aprovadas</small></div>
+    <div class="card kpi"><p>Com foto</p><strong>{k.photos}</strong><small>boas para o Instagram (peçam autorização)</small></div>
+  </div>
+
+  <nav class="tabs" style="margin-top:18px">
+    {TABS.map(([key, label]) => <a href={`?aba=${key}`} class:list={{ 'is-on': key === tab }}>{label} ({counts[key] ?? 0})</a>)}
+  </nav>
+
+  {list.length === 0 ? <p class="card empty">{tab === 'pendente' ? 'Não há avaliações por aprovar.' : 'Nada por aqui.'}</p> : (
+    <div class="rvs">
+      {list.map((r) => (
+        <article class="card rvc">
+          <header class="rvc__head">
+            <strong>{r.product}</strong>
+            <span class="rvc__stars" title={`${r.rating} em 5`}>{stars(r.rating)}</span>
+            <span class="muted">{date(r.created_at, true)} · <a href={`/admin/encomendas/${r.order_number}/`}>{r.order_number}</a>{r.lang !== 'pt' && ` · ${r.lang.toUpperCase()}`}</span>
+          </header>
+          <div class="rvc__body">
+            {r.photo && <a href={img(r)} target="_blank"><img src={img(r)} alt="Foto do cliente" class="rvc__img" /></a>}
+            <form method="post" class="rvc__form">
+              <input type="hidden" name="id" value={r.id} />
+              <label>Nome a mostrar<input name="author" value={r.author} maxlength="40" /></label>
+              <label>Texto<textarea name="text" rows="3" maxlength="1200">{r.text}</textarea></label>
+              <div class="rvc__actions">
+                {r.status !== 'aprovada' && <button class="btn small" name="action" value="aprovar">Aprovar e publicar</button>}
+                {r.status !== 'recusada' && <button class="btn ghost small" name="action" value="recusar">{r.status === 'aprovada' ? 'Retirar do site' : 'Recusar'}</button>}
+                {r.status !== 'pendente' && <button class="btn ghost small" name="action" value="pendente">Voltar a por aprovar</button>}
+                {r.status === 'recusada' && <button class="btn ghost small" name="action" value="apagar">Apagar</button>}
+              </div>
+            </form>
+          </div>
+        </article>
+      ))}
+    </div>
+  )}
+
+  <section class="card" style="margin-top:18px">
+    <h2 style="margin-top:0">Pedir uma avaliação agora</h2>
+    <p class="note" style="margin-top:0">Para um cliente que não quer esperar pelo email automático, ou para encomendas antigas. O email sai na língua em que a pessoa comprou.</p>
+    <form method="post" class="ci-row">
+      <input type="hidden" name="action" value="pedir" />
+      <input name="number" placeholder="MK-1234" required style="max-width:180px" />
+      <button class="btn small">Enviar pedido</button>
+    </form>
+  </section>
+  {!hasDeployHook() && <p class="note">Falta VERCEL_DEPLOY_HOOK na Vercel: sem ele, as avaliações aprovadas só aparecem no site no próximo deploy.</p>}
+</Admin>
+
+<style>
+  .rvs { display: grid; gap: 12px; margin-top: 14px; }
+  .rvc { display: grid; gap: 10px; }
+  .rvc__head { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; }
+  .rvc__stars { color: #e1a400; letter-spacing: 2px; }
+  .rvc__body { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+  .rvc__img { width: 140px; height: 175px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+  .rvc__form { flex: 1 1 320px; display: grid; gap: 8px; }
+  .rvc__form label { display: grid; gap: 4px; font-size: 12px; color: var(--soft); }
+  .rvc__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ci-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+</style>

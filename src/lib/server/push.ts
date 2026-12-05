@@ -13,6 +13,7 @@ export const KINDS = {
   newsletter: { label: 'Nova subscrição da newsletter', hint: 'Quando alguém subscreve.', on: false },
   aviso: { label: 'Pedido de "Avisa-me quando voltar"', hint: 'Quando alguém pede aviso de uma peça esgotada.', on: false },
   campanha: { label: 'Campanha agendada enviada', hint: 'Quando sai uma campanha da newsletter que estava agendada.', on: true },
+  avaliacao: { label: 'Nova avaliação', hint: 'Quando um cliente deixa uma avaliação para aprovar.', on: true },
 } as const;
 export type Kind = keyof typeof KINDS;
 export const defaultPrefs = () => Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.on])) as Record<Kind, boolean>;

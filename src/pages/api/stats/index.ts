@@ -58,6 +58,9 @@ export const POST: APIRoute = async ({ request, url }) => {
   /* aproveita a visita para lembrar quem deixou o pagamento a meio (no máximo de 10 em 10 minutos) */
   const { maybeRecoverCheckouts } = await import('../../../lib/server/recovery');
   await maybeRecoverCheckouts();
+  /* e para pedir avaliações a quem já recebeu a encomenda (no máximo de 30 em 30 minutos, de dia) */
+  const { maybeAskReviews } = await import('../../../lib/server/reviews');
+  await maybeAskReviews();
   /* e para enviar as campanhas da newsletter agendadas no CRM */
   const { maybeSendScheduled } = await import('../../../lib/server/campaigns');
   await maybeSendScheduled();

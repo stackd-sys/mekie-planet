@@ -268,6 +268,8 @@ export const legalPagesEn: LegalPage[] = [
                 ['Contact', 'Name, email and message', 'Replying to your request. Steps taken at your request.'],
                 ['Back-in-stock alert', 'Email, product and size', 'Letting you know once when the piece is back in stock. Steps taken at your request.'],
                 ['Gift card', 'Name of the giver, name and email of the recipient (optional) and message', 'Sending the card and keeping track of the balance. Performance of the contract.'],
+                ['Present', 'Message for the handwritten card', 'Wrapping the order and writing the card. Performance of the contract.'],
+                ['Review', 'Email (to send you one request for your opinion after delivery), display name, rating, text and photo (optional)', 'Asking for and publishing your review on the product page, with your first name and surname initial, after we have read it. Legitimate interest (request) and consent (publication). You can ask us to remove it at any time.'],
                 ['Statistics', 'Pages viewed, pieces viewed and added to cart, device type, approximate city', 'Understanding how the site is used and improving it. Consent, given in the cookie notice.'],
                 ['Advertising', 'Browser identifier, pages and pieces viewed, checkouts started', 'Measuring Mekie ads and showing them to people who have already visited the site. Consent, given in the cookie notice.'],
               ],

@@ -46,6 +46,10 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
             {destinationsFor(lang).map((d) => <option value={d.name} data-zone={d.zone}>{d.label}</option>)}
           </select>
           <p class="co__hint" set:html={t('co.zones', { href: h('/contactos/') })} />
+          <div class="co__wrap">
+            <label class="co__check"><input type="checkbox" name="oferta" value="1" data-wrap /><span><strong>{t('co.wrap')}</strong> {t('co.wrapHint')}</span></label>
+            <textarea class="field" name="mensagem" maxlength="300" rows="3" placeholder={t('co.wrapMsg')} data-wrap-msg hidden></textarea>
+          </div>
           </div>
           <p class="co__hint" data-digital-note hidden>{t('co.digital')}</p>
           <input class="field" name="nif" placeholder={t('co.nif')} inputmode="numeric" />
@@ -138,6 +142,10 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
     return { sub, pack, disc, ship, giftUsed, total: before - giftUsed };
   };
   country.addEventListener('change', () => render(cart.lines));
+  /* para oferecer: a mensagem do cartão só aparece com a caixa marcada */
+  const wrap = document.querySelector<HTMLInputElement>('[data-wrap]')!;
+  const wrapMsg = document.querySelector<HTMLTextAreaElement>('[data-wrap-msg]')!;
+  wrap.addEventListener('change', () => { wrapMsg.hidden = !wrap.checked; if (wrap.checked) wrapMsg.focus(); });
   const describe = (d: Discount) => (d.kind === 'percent' ? tc('co.percent', { n: lang === 'en' ? String(d.value) : String(d.value).replace('.', ',') }) : tc('co.fixed', { n: money(d.value) }));
   const applyCode = async (value: string, quiet = false) => {
     codeMsg.hidden = quiet;
@@ -280,7 +288,7 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
       /* defesa contra bots: campo escondido e tempo na página */
       hp: String(f.get('website') || ''),
       ms: Math.round(performance.now()),
-      customer: Object.fromEntries(['email', 'telefone', 'nome', 'apelido', 'nif', 'notas', 'morada', 'codigo_postal', 'localidade', 'pais'].map((k) => [k === 'telefone' ? 'phone' : k, String(f.get(k) ?? '')])),
+      customer: Object.fromEntries(['email', 'telefone', 'nome', 'apelido', 'nif', 'notas', 'morada', 'codigo_postal', 'localidade', 'pais', 'oferta', 'mensagem'].map((k) => [k === 'telefone' ? 'phone' : k, String(f.get(k) ?? '')])),
     };
     let res: Response;
     try {
@@ -354,6 +362,7 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
       physical ? `Morada: ${f.get('morada')}, ${f.get('codigo_postal')} ${f.get('localidade')} (${f.get('pais')})` : '',
       f.get('nif') ? `NIF: ${f.get('nif')}` : '',
       f.get('notas') ? `Notas: ${f.get('notas')}` : '',
+      physical && f.get('oferta') ? `Para oferecer, embrulhado${f.get('mensagem') ? `. Mensagem do cartão: ${f.get('mensagem')}` : ''}` : '',
     ].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n');
     if (applied) newsletter.redeem(email, lines.map((l) => `${l.qty}x ${l.name} ${l.color}`).join(', ')).catch(() => {});
     window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent('Nova encomenda no site Mekie')}&body=${encodeURIComponent(body)}`;
@@ -390,6 +399,10 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
   .co__lines :global(.q) { position: absolute; left: 50px; top: -6px; background: var(--ink); color: #fff; border-radius: 999px; font-size: 10px; min-width: 18px; height: 18px; display: grid; place-items: center; }
   .co__lines :global(p) { margin: 0; }
   .co__lines :global(small) { color: var(--ink-soft); }
+  .co__wrap { display: grid; gap: 10px; margin-top: 4px; padding: 14px 16px; border: 1px solid var(--line); background: var(--surface); }
+  .co__check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45; cursor: pointer; }
+  .co__check input { margin-top: 3px; accent-color: var(--ink); width: 16px; height: 16px; flex: none; }
+  .co__wrap textarea[hidden] { display: none; }
   .co__free { margin-top: 16px; padding: 14px 16px; border: 1.5px dashed var(--accent); background: var(--bg); }
   .co__free[hidden] { display: none; }
   .co__free-txt { margin: 0 0 10px; font-size: 13.5px; }

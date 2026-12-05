@@ -8,7 +8,8 @@ import Flash from '../../../components/admin/Flash.astro';
 import { db } from '../../../lib/server/db';
 import { postForm, str } from '../../../lib/server/admin';
 import { plan, rules, CHANNEL, type PlanItem } from '../../../data/marketing-plan';
-import { campaigns } from '../../../lib/server/campaigns';
+import { campaigns, campaignStats, schedules, scheduleCampaign, cancelSchedule, sendCampaignTest, lisbonToDate } from '../../../lib/server/campaigns';
+import { site } from '../../../data/site';
 import { socialPosts } from '../../../data/social-posts';
 import CalItem from '../../../components/admin/CalItem.astro';
 
@@ -20,6 +21,22 @@ if (f) {
   const who = Astro.locals.admin || '';
   const item = plan.find((p) => p.id === id);
   let goTo = '';
+  /* newsletters: agendar, cancelar e enviar um teste a partir do calendário */
+  const camp = campaigns.find((c) => `camp-${c.id}` === id);
+  let msg = '';
+  if (camp) {
+    if (action === 'camp-schedule') {
+      const at = lisbonToDate(`${str(f, 'date', 10)}T${str(f, 'time', 5)}`);
+      if (!at) msg = 'Escolhe o dia e a hora.';
+      else if (at.getTime() < Date.now() - 60000) msg = 'Essa hora já passou. Escolhe uma hora no futuro.';
+      else { await scheduleCampaign(sql, camp.id, at, who); goTo = str(f, 'date', 10); msg = 'Agendada. Sai sozinha a essa hora.'; }
+    } else if (action === 'camp-unschedule') {
+      await cancelSchedule(sql, camp.id); msg = 'Agendamento cancelado.';
+    } else if (action === 'camp-test') {
+      const to = who || site.inbox;
+      msg = (await sendCampaignTest(camp.id, to, 'pt')) ? `Teste enviado para ${to}.` : 'O teste não saiu: falta configurar o envio de emails (RESEND_API_KEY).';
+    }
+  }
   if (item) {
     const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
     const isTime = (t: string) => /^\d{2}:\d{2}$/.test(t);
@@ -54,6 +71,8 @@ if (f) {
   }
   const u = new URL(Astro.url);
   if (goTo) { u.searchParams.set('mes', goTo.slice(0, 7)); u.searchParams.set('dia', goTo); }
+  u.searchParams.delete('ok'); u.searchParams.delete('erro');
+  if (msg) u.searchParams.set(/^(Agendada|Agendamento|Teste enviado)/.test(msg) ? 'ok' : 'erro', msg);
   return Astro.redirect(`${u.pathname}${u.search}#${id}`);
 }
 const doneIds = new Set((await sql<any[]>`select id from marketing_done`).map((r) => r.id));
@@ -63,24 +82,33 @@ const planE: (PlanItem & { from?: string })[] = plan.map((p) => {
   const m = moves.get(p.id);
   return m ? { ...p, date: m.date, time: m.time, from: `${p.date} ${p.time}` } : p;
 });
-/* newsletters agendadas no CRM também aparecem no calendário */
-const sched = await sql<any[]>`select campaign, send_at, done_at from campaign_schedule`;
+/* newsletters (CRM > Campanhas de email): aparecem no dia previsto, ou no dia em que estão agendadas */
+const sched = await schedules(sql);
+const sentStats = await campaignStats(sql);
 
 const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
 const filter = Astro.url.searchParams.get('canal') || '';
-const months = [...new Set(planE.map((p) => p.date.slice(0, 7)))].sort();
+const months = [...new Set([...planE, ...campaigns].map((p) => p.date.slice(0, 7)))].sort();
 const monthParam = Astro.url.searchParams.get('mes');
 const month = months.includes(monthParam ?? '') ? monthParam! : (months.find((m) => m >= today.slice(0, 7)) ?? months[0]);
 
 type Row = PlanItem & { done: boolean; auto?: boolean; from?: string };
-const extra: Row[] = sched.map((s) => {
-  const c = campaigns.find((x) => x.id === s.campaign);
-  const d = new Date(s.send_at);
+type CampInfo = { id: string; subject: string; preheader: string; state: 'enviada' | 'agendada' | 'por-agendar' | 'passou'; sent: number; check: string; planned: string };
+const lisbonDay = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+const lisbonTime = (d: Date) => d.toLocaleTimeString('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' });
+const campInfo = new Map<string, CampInfo>();
+const extra: Row[] = campaigns.map((c) => {
+  const sc = sched[c.id];
+  const st = sentStats[c.id];
+  const at = sc ? new Date(sc.send_at) : null;
+  const sentAt = st ? new Date(st.last) : null;
+  const date = sentAt ? lisbonDay(sentAt) : at ? lisbonDay(at) : c.date;
+  const time = sentAt ? lisbonTime(sentAt) : at ? lisbonTime(at) : (c.time ?? '11:00');
+  const state: CampInfo['state'] = st ? 'enviada' : sc && !sc.done_at ? 'agendada' : c.date < today ? 'passou' : 'por-agendar';
+  campInfo.set(`camp-${c.id}`, { id: c.id, subject: c.subject[0], preheader: c.preheader?.[0] ?? '', state, sent: st?.n ?? 0, check: c.check ?? '', planned: `${c.date}T${c.time ?? '11:00'}` });
   return {
-    id: `sched-${s.campaign}`, date: d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' }),
-    time: d.toLocaleTimeString('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' }),
-    channel: 'newsletter', title: `Agendada no CRM: ${c?.label ?? s.campaign}`, creative: 'Já está pronta em Campanhas.', copy: c ? `Assunto: "${c.subject[0]}"` : '',
-    goal: 'Vendas', kpi: 'Resultados em Campanhas', done: Boolean(s.done_at), auto: true,
+    id: `camp-${c.id}`, date, time, channel: 'newsletter', title: c.label, creative: '', copy: '',
+    goal: '', kpi: '', done: state === 'enviada', auto: true,
   };
 });
 const rows: Row[] = [...planE.map((p) => ({ ...p, done: doneIds.has(p.id) })), ...extra]
@@ -170,7 +198,7 @@ const progress = all.filter((p) => p.date.startsWith(month));
           <div class="dayview" data-dayview={d} hidden={d !== selected}>
             <h2>{fmtLong(d)}</h2>
             <div class="cal-list">
-              {(byDay.get(d) ?? []).map((r) => <CalItem r={r} sp={sps.get(r.id)} today={today} swap={swapOptions} />)}
+              {(byDay.get(d) ?? []).map((r) => <CalItem r={r} sp={sps.get(r.id)} camp={campInfo.get(r.id)} today={today} swap={swapOptions} />)}
               {!(byDay.get(d) ?? []).length && <p class="card empty">Nada planeado para este dia.</p>}
             </div>
           </div>
@@ -182,7 +210,7 @@ const progress = all.filter((p) => p.date.startsWith(month));
       {weeks.map((w) => (
         <section>
           <h2 class="cal-week">Semana de {fmtWeek(w)}</h2>
-          <div class="cal-list">{rows.filter((r) => weekOf(r.date) === w).map((r) => <CalItem r={r} sp={sps.get(r.id)} today={today} swap={swapOptions} />)}</div>
+          <div class="cal-list">{rows.filter((r) => weekOf(r.date) === w).map((r) => <CalItem r={r} sp={sps.get(r.id)} camp={campInfo.get(r.id)} today={today} swap={swapOptions} />)}</div>
         </section>
       ))}
       {!rows.length && <p class="card empty">Nada planeado para este filtro.</p>}

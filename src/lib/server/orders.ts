@@ -248,6 +248,8 @@ export async function createOrder(body: any, opts: { source?: string; emails?: b
     localidade: clean(body?.customer?.localidade, 80),
     pais: clean(body?.customer?.pais, 60),
   };
+  const wrapNote = clean(body?.customer?.mensagem, 300);
+  const wantsWrap = body?.customer?.oferta === '1' || body?.customer?.oferta === true;
   /* venda registada à mão no CRM (feira, em mão, mensagem): o cliente pode ficar sem email, telemóvel, nome e morada */
   const manual = source !== 'site';
   if ((c.email || !manual) && !isEmail(c.email)) return { error: t('err.email') };
@@ -285,10 +287,11 @@ export async function createOrder(body: any, opts: { source?: string; emails?: b
     const address = physical && hasAddress ? { morada: c.morada, codigo_postal: c.codigo_postal, localidade: c.localidade, pais: priced.dest.name, zone: priced.dest.zone } : null;
     const [o] = await tx`
       insert into orders (number, customer_id, email, name, phone, nif, address, lines, subtotal, discount, discount_code,
-        shipping, gift_code, gift_amount, total, customer_notes, source, utm, lang, pack_discount, pack_label)
+        shipping, gift_code, gift_amount, total, customer_notes, source, utm, lang, pack_discount, pack_label, gift_wrap, gift_note)
       values (${number}, ${cust.id}, ${c.email}, ${name}, ${c.phone}, ${c.nif}, ${address ? tx.json(address) : null}, ${tx.json(priced.lines)},
         ${priced.subtotal}, ${priced.discount}, ${priced.discountCode}, ${priced.shipping}, ${priced.giftCode}, ${priced.giftAmount},
-        ${priced.total}, ${c.notas}, ${source}, ${body?.utm && typeof body.utm === 'object' ? tx.json(cleanUtm(body.utm)) : null}, ${lang}, ${priced.packDiscount}, ${priced.packLabel})
+        ${priced.total}, ${c.notas}, ${source}, ${body?.utm && typeof body.utm === 'object' ? tx.json(cleanUtm(body.utm)) : null}, ${lang}, ${priced.packDiscount}, ${priced.packLabel},
+        ${physical && wantsWrap}, ${physical && wantsWrap ? wrapNote : ''})
       returning *`;
     await tx`insert into order_events (order_id, text) values (${o.id}, ${source === 'site' ? 'Encomenda recebida no site' : 'Encomenda registada no CRM'})`;
     if (priced.discountCode) await tx`insert into code_uses (code, email, order_number) values (${priced.discountCode}, ${c.email}, ${number})`;
@@ -324,6 +327,13 @@ const shipToHtml = (o: any, lang: Lang) => {
   return `<p style="color:#5c5c5c">${serverT(lang)('m.shipTo', { address: `${escapeHtml(a.morada)}, ${escapeHtml(a.codigo_postal)} ${escapeHtml(a.localidade)} (${escapeHtml(country)})` })}</p>`;
 };
 
+/** Para oferecer: confirma ao cliente que vai embrulhado e a mensagem do cartão */
+const wrapHtml = (o: any, lang: Lang) => {
+  if (!o.gift_wrap) return '';
+  const t = serverT(lang);
+  return `<p style="color:#5c5c5c">${t('m.wrap')}${o.gift_note ? ` ${t('m.wrapNote', { note: escapeHtml(o.gift_note) })}` : ''}</p>`;
+};
+
 async function sendOrderReceived(o: any) {
   const lang = asLang(o.lang);
   const t = serverT(lang);
@@ -332,6 +342,7 @@ async function sendOrderReceived(o: any) {
     `<p>${t('m.received', { n: o.number })} ${Number(o.total) > 0 ? t('m.payDetails') : t('m.onIt')}</p>
      ${linesHtml(o, lang)}
      ${shipToHtml(o, lang)}
+     ${wrapHtml(o, lang)}
      <p>${t('m.questions')}</p>`, lang));
 }
 
@@ -346,6 +357,7 @@ export async function sendOrderPaid(o: any) {
       `<p>${t('m.paid', { n: o.number })} ${o.address ? t('m.prepare') : ''}${gifts ? ` ${t('m.giftByEmail')}` : ''}</p>
        ${linesHtml(o, lang)}
        ${shipToHtml(o, lang)}
+       ${wrapHtml(o, lang)}
        <p>${t('m.questions')}</p>`, lang)),
     notifyShop(o, 'paga'),
     pushNotify('paga', `Encomenda paga · ${euro(o.total)}`, `${o.number} · ${o.name} · ${(o.lines as OrderLine[]).map((l) => `${l.qty}× ${l.name}${l.color && !isGiftLine(l) ? ` ${l.color}` : ''}${l.size ? ` ${l.size}` : ''}`).join(', ')}`, `/admin/encomendas/${o.number}/`),
@@ -359,6 +371,7 @@ async function notifyShop(o: any, kind: 'nova' | 'paga' = 'nova') {
   const lang = asLang(o.lang);
   await sendMail(to, `${title}: ${euro(o.total)}`, layout(title,
     `<p><strong>${escapeHtml(o.name)}</strong> · ${escapeHtml(o.email)} · ${escapeHtml(o.phone)}${lang !== 'pt' ? ` · comprou em ${lang === 'en' ? 'inglês' : 'espanhol'}` : ''}</p>${linesHtml(o)}
+     ${o.gift_wrap ? `<p style="padding:10px 14px;background:#fbf0d9"><strong>Para oferecer: embrulhar e juntar cartão escrito à mão.</strong>${o.gift_note ? `<br>Mensagem do cartão: «${escapeHtml(o.gift_note)}»` : '<br>Sem mensagem para o cartão.'}</p>` : ''}
      ${o.customer_notes ? `<p>Notas: ${escapeHtml(o.customer_notes)}</p>` : ''}
      <p><a href="${process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}` : site.url}/admin/encomendas/${o.number}/">Abrir no CRM</a></p>`), o.email);
 }

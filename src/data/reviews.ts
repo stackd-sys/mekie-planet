@@ -1,7 +1,8 @@
 /* Opiniões de quem já usa as peças. Ficam ligadas ao nome do produto, por isso valem para todas as cores. */
 import { products, type Product } from './products';
+import { hasDb, sql } from '../lib/server/sql';
 
-export type Review = { author: string; rating: number; text: string };
+export type Review = { author: string; rating: number; text: string; photo?: string };
 
 /** Mostra só o primeiro nome e a inicial do apelido (Isabel M.) */
 const short = (name: string) => {
@@ -44,6 +45,23 @@ export const reviewsByName: Record<string, Review[]> = {
     r('Célia Eufrázio', 'Feito à mão e nota-se o cuidado. Segura bem o cabelo sem o estragar.'),
   ],
 };
+
+/* avaliações deixadas pelos clientes e aprovadas no CRM (lidas na construção do site): aparecem primeiro, as mais recentes à frente */
+if (hasDb()) {
+  try {
+    const rows = await sql()<{ id: number; product: string; author: string; rating: number; text: string; has_photo: boolean }[]>`
+      select id, product, author, rating, text, photo is not null as has_photo from reviews where status = 'aprovada' order by created_at desc`;
+    const byName = new Map<string, Review[]>();
+    for (const x of rows) {
+      const list = byName.get(x.product) ?? [];
+      list.push({ author: short(x.author || 'Cliente'), rating: x.rating, text: x.text, ...(x.has_photo ? { photo: `/api/avaliacao/foto/?id=${x.id}` } : {}) });
+      byName.set(x.product, list);
+    }
+    for (const [name, list] of byName) reviewsByName[name] = [...list, ...(reviewsByName[name] ?? [])];
+  } catch (e) {
+    console.warn('[Mekie] Sem avaliações do CRM:', (e as Error).message);
+  }
+}
 
 /* procura pelo id: noutras línguas o nome do produto vem traduzido */
 export const reviewsOf = (p: Product) => reviewsByName[products.find((o) => o.id === p.id)?.name ?? p.name] ?? [];

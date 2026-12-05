@@ -42,12 +42,16 @@ const a = o.address ?? {};
         ))}
       </tbody>
     </table>
+    {o.gift_wrap && <p class="wrapnote"><strong>Para oferecer: embrulhar e juntar cartão escrito à mão.</strong>{o.gift_note ? <><br />Mensagem do cartão: «{o.gift_note}»</> : <><br />Sem mensagem para o cartão.</>}</p>}
     {o.customer_notes && <p><strong>Notas do cliente:</strong> {o.customer_notes}</p>}
     <p class="thanks">Obrigado por escolheres a Mekie! Trocas e devoluções em 14 dias: {site.email}</p>
   </section>
 </body>
 </html>
 <style>
+  .wrapnote { padding: 10px 14px; background: #fbf0d9; border-radius: 6px; }
+  /* a folha vai dentro da caixa: o aviso de embrulho fica só no ecrã */
+  @media print { .wrapnote { display: none; } }
   body { font-family: Helvetica, Arial, sans-serif; color: #111; margin: 24px; }
   .tools { margin: 0 0 16px; }
   .label { border: 2px dashed #111; padding: 22px; max-width: 520px; margin-bottom: 32px; }
