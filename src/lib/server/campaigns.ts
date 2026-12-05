@@ -26,6 +26,8 @@ type Campaign = {
   gifts?: { title: Text; slugs: string[] }[];
   deadlines?: { title: Text; items: [Text, Text][] };
   giftCard?: Text;
+  /* feira ou evento ao vivo: onde, quando, mapa, agenda e o que vão encontrar */
+  event?: { name: string; when: Text; where: string; maps: string; cal: string; find: [Text, Text][]; slugs: string[]; online: Text };
 };
 
 export const campaigns: Campaign[] = [
@@ -189,6 +191,51 @@ export const campaigns: Campaign[] = [
       'P.D. El código NATAL15 termina el 14 de diciembre, el último día para que los pedidos lleguen a Portugal antes de Navidad.',
     ],
   },
+  {
+    id: 'feira-beato',
+    date: '2026-12-05',
+    label: 'Feira: ALLWays Xmas Factory no Beato (5 a 8 de dezembro)',
+    subject: ['Vem ver-nos ao vivo: 5 a 8 de dezembro, no Beato', 'Come and see us in person: 5 to 8 December, in Beato', 'Ven a vernos en persona: del 5 al 8 de diciembre, en Beato'],
+    preheader: [
+      'Estamos na ALLWays Xmas Factory, na Unicorn Factory Lisboa. Vem experimentar as peças e levar peças feitas à mão que não estão na loja online.',
+      'We are at ALLWays Xmas Factory, at Unicorn Factory Lisboa. Come try the pieces on and find handmade pieces that are not in the online shop.',
+      'Estamos en ALLWays Xmas Factory, en Unicorn Factory Lisboa. Ven a probarte las prendas y descubre piezas hechas a mano que no están en la tienda online.',
+    ],
+    title: ['Vamos estar no Beato', 'We will be in Beato', 'Estaremos en Beato'],
+    hero: '/images/email/feira-beato-{lang}.jpg',
+    intro: [
+      'De 5 a 8 de dezembro vais poder ver, tocar e experimentar as peças da Mekie ao vivo. Estamos na ALLWays Xmas Factory, o mercado de Natal da Unicorn Factory Lisboa, no Beato, e gostávamos muito de te ver por lá.',
+      'From 5 to 8 December you can see, touch and try on Mekie pieces in person. We are at ALLWays Xmas Factory, the Christmas market at Unicorn Factory Lisboa, in Beato, and we would love to see you there.',
+      'Del 5 al 8 de diciembre podrás ver, tocar y probarte las prendas de Mekie en persona. Estamos en ALLWays Xmas Factory, el mercado de Navidad de Unicorn Factory Lisboa, en Beato, y nos encantaría verte allí.',
+    ],
+    event: {
+      name: 'ALLWays Xmas Factory',
+      when: ['De sábado, 5, a terça, 8 de dezembro', 'From Saturday 5 to Tuesday 8 December', 'Del sábado 5 al martes 8 de diciembre'],
+      where: 'Unicorn Factory Lisboa, Beato Innovation District, Lisboa',
+      maps: 'https://www.google.com/maps/search/?api=1&query=Unicorn+Factory+Lisboa+Beato',
+      cal: 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Mekie+na+ALLWays+Xmas+Factory&dates=20261205/20261209&location=Unicorn+Factory+Lisboa,+Beato&details=mekie-planet.com',
+      find: [
+        [['Peças para experimentar', 'Pieces to try on', 'Prendas para probarte'], ['hoodies, crewnecks e t-shirts bordadas, em vários tamanhos, para levares a certa', 'embroidered hoodies, crewnecks and t-shirts in several sizes, so you take the right one', 'hoodies, sudaderas y camisetas bordadas, en varias tallas, para acertar seguro']],
+        [['Feito à mão, só na feira', 'Handmade, only at the market', 'Hecho a mano, solo en la feria'], ['mini saias, calças, um conjunto de saia e top e totes, peças únicas que não estão na loja online', 'mini skirts, trousers, a skirt and top set and tote bags, one-off pieces that are not in the online shop', 'minifaldas, pantalones, un conjunto de falda y top y bolsas tote, piezas únicas que no están en la tienda online']],
+        [['Malas de crochet e scrunchies', 'Crochet bags and scrunchies', 'Bolsos de ganchillo y scrunchies'], ['para veres as cores ao vivo', 'so you can see the colours in person', 'para ver los colores en persona']],
+        [['Prendas de Natal', 'Christmas gifts', 'Regalos de Navidad'], ['caps, meias, totes e scrunchies para todos os orçamentos', 'caps, socks, totes and scrunchies for every budget', 'gorras, calcetines, totes y scrunchies para todos los presupuestos']],
+      ],
+      slugs: ['hoodie-cogumelos', 'hoodie-amarelo-pastel-esqueleto', 'mala-crochet-m-rosa', 'tshirt-khaki-cogumelos'],
+      online: [
+        'Não consegues ir? A loja online continua aberta e enviamos para todo o país.',
+        'Can\'t make it? The online shop is still open and we ship everywhere.',
+        '¿No puedes ir? La tienda online sigue abierta y enviamos a todo el país.',
+      ],
+    },
+    body: ['', '', ''],
+    button: ['Ver no mapa', 'See on the map', 'Ver en el mapa'],
+    sign: ['Até já,<br><strong>Rita e Rafael, da Mekie</strong>', 'See you soon,<br><strong>Rita and Rafael, from Mekie</strong>', 'Hasta pronto,<br><strong>Rita y Rafael, de Mekie</strong>'],
+    ps: [
+      'P.S. Quando chegares, passa pelo nosso espaço e diz olá. Gostamos muito de conhecer quem usa Mekie.',
+      'P.S. When you get there, come by our stand and say hi. We love meeting the people who wear Mekie.',
+      'P.D. Cuando llegues, pásate por nuestro espacio y saluda. Nos encanta conocer a quien lleva Mekie.',
+    ],
+  },
 ];
 
 const ix = (lang: Lang) => (lang === 'en' ? 1 : lang === 'es' ? 2 : 0);
@@ -269,6 +316,7 @@ export function campaignHtml(c: Campaign, lang: Lang, leave: string) {
   const rows = [list.slice(0, 2), list.slice(2, 4)].map((r) => `<tr>${r.map(cell).join('')}</tr>`).join('');
   const shopBtn = (label: string, url = home, color = '#e10600') =>
     `<p style="text-align:center;margin:22px 0 6px"><a href="${url}" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;padding:15px 32px;border-radius:999px;font-size:13px;letter-spacing:1.5px;font-weight:bold">${escapeHtml(label.toUpperCase())}</a></p>`;
+  if (c.event) return eventHtml(c, lang, leave, home, shopBtn);
   if (c.gifts) return natalHtml(c, lang, leave, home, shopBtn);
   if (c.picks) {
     const picks = pickProducts(c.picks);
@@ -325,6 +373,51 @@ export function campaignHtml(c: Campaign, lang: Lang, leave: string) {
     <p style="font-size:12px;color:#5c5c5c;margin-top:28px">${useT(lang)('bf.auto')}</p>
     <p style="font-size:12px;color:#5c5c5c">${whyText(lang, leave)}</p>`;
   return layout(c.title[i], body, lang);
+}
+
+/* feira: onde e quando em destaque, mapa e agenda, o que vão encontrar e algumas peças */
+function eventHtml(c: Campaign, lang: Lang, leave: string, home: string, shopBtn: (label: string, url?: string, color?: string) => string) {
+  const i = ix(lang);
+  const e = c.event!;
+  const red = '#c8102e', ink = '#1f1f1f';
+  const L = {
+    when: ['Quando', 'When', 'Cuándo'][i], where: ['Onde', 'Where', 'Dónde'][i],
+    cal: ['Guardar na agenda', 'Save to calendar', 'Guardar en la agenda'][i],
+    find: ['O que vais encontrar', 'What you will find', 'Qué vas a encontrar'][i],
+    shop: ['Ir à loja online', 'Go to the online shop', 'Ir a la tienda online'][i],
+  };
+  const pill = (label: string, url: string, bg: string, fg: string, border = bg) =>
+    `<a href="${url}" style="display:inline-block;background:${bg};color:${fg};border:2px solid ${border};text-decoration:none;padding:12px 22px;border-radius:999px;font-size:12px;letter-spacing:1.5px;font-weight:bold;margin:4px">${escapeHtml(label.toUpperCase())}</a>`;
+  const card = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;background:#fff6e8;border:2px solid ${ink};border-radius:8px"><tr><td style="padding:20px 20px 18px">
+      <p style="margin:0 0 14px;font-size:20px;font-weight:bold;color:${red}">${escapeHtml(e.name)}</p>
+      <p style="margin:0 0 10px;font-size:14.5px;line-height:1.5"><strong>${L.when}:</strong> ${escapeHtml(e.when[i])}</p>
+      <p style="margin:0 0 16px;font-size:14.5px;line-height:1.5"><strong>${L.where}:</strong> ${escapeHtml(e.where)}</p>
+      <p style="margin:0;text-align:center">${pill(c.button[i], e.maps, red, '#ffffff')}${pill(L.cal, e.cal, '#ffffff', ink, ink)}</p>
+    </td></tr></table>`;
+  const find = `
+    <p style="margin:30px 0 10px;font-size:17px;font-weight:bold">${L.find}</p>
+    ${e.find.map(([a, b]) => `<p style="margin:0 0 10px;font-size:14.5px;line-height:1.5;padding-left:14px;border-left:3px solid ${red}"><strong>${escapeHtml(a[i])}</strong>: ${escapeHtml(b[i])}</p>`).join('')}`;
+  const items = pickProducts(e.slugs);
+  const tile = (p: Product) => `<td width="50%" style="padding:6px;vertical-align:top">
+      <img src="${site.url}${jpg(p.images[0])}" width="260" alt="${escapeHtml(`${trName(p.name, lang)} ${trColor(p.color, lang)}`)}" style="display:block;width:100%;height:auto;border:0;border-radius:6px;background:#f2f1ed">
+      <span style="display:block;padding:8px 2px 0;font-size:13.5px;font-weight:bold">${escapeHtml(trName(p.name, lang))}</span>
+      <span style="display:block;padding:0 2px;font-size:12px;color:#5c5c5c">${escapeHtml(trColor(p.color, lang))}</span></td>`;
+  const grid = [items.slice(0, 2), items.slice(2, 4)].filter((r) => r.length).map((r) => `<tr>${r.map(tile).join('')}${r.length === 1 ? '<td width="50%"></td>' : ''}</tr>`).join('');
+  const body = `
+    ${c.hero ? `<a href="${e.maps}"><img src="${site.url}${c.hero.replace('{lang}', lang)}" width="520" alt="" style="display:block;width:100%;height:auto;border:0;border-radius:6px;margin:0 0 18px"></a>` : ''}
+    ${c.intro ? `<p style="font-size:17px;line-height:1.55;margin:0">${escapeHtml(c.intro[i])}</p>` : ''}
+    ${card}
+    ${find}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 0">${grid}</table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;background:#f2f1ed;border-radius:8px"><tr><td align="center" style="padding:20px 18px 18px">
+      <p style="margin:0 0 12px;font-size:14.5px;line-height:1.55">${escapeHtml(e.online[i])}</p>
+      ${pill(L.shop, home, ink, '#ffffff')}
+    </td></tr></table>
+    ${c.sign ? `<p style="margin:30px 0 0;font-size:15px;line-height:1.6">${c.sign[i]}</p>` : ''}
+    ${c.ps ? `<p style="margin:18px 0 0;font-size:14.5px;line-height:1.55">${escapeHtml(c.ps[i])}</p>` : ''}
+    <p style="font-size:12px;color:#5c5c5c;margin-top:28px">${whyText(lang, leave)}</p>`;
+  return layout(c.title[i], body, lang, c.preheader?.[i] ?? '');
 }
 
 /* email de Natal: código em destaque, prendas por orçamento com o preço já com o código, prazos e cartão presente */
