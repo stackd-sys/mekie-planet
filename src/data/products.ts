@@ -767,7 +767,7 @@ export const allProducts: Product[] = [
     madeToOrderDays: 10,
     customSlug: 'mala-crochet-personalizada',
     /* azul com o anel em rosa velho */
-    images: [img('mala-s-azul-v3-1'), img('mala-s-medidas-1')],
+    images: [img('mala-s-azul-v3-1'), img('mala-s-azul-medidas-1')],
     details: bagS,
     description: '',
   },
@@ -784,7 +784,7 @@ export const allProducts: Product[] = [
     madeToOrderDays: 10,
     customSlug: 'mala-crochet-personalizada',
     /* castanha com o anel em rosa */
-    images: [img('mala-s-castanha-v3-1'), img('mala-s-medidas-1')],
+    images: [img('mala-s-castanha-v3-1'), img('mala-s-castanha-medidas-1')],
     details: bagS,
     description: '',
   },
