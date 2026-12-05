@@ -9,6 +9,9 @@ export const lang: Lang = (() => {
 const dict = {
   'ship.missing': ['Faltam <strong>{n}</strong> para teres envio gratuito em Portugal.', 'Add <strong>{n}</strong> more for free shipping in Portugal.', 'Te faltan <strong>{n}</strong> para el envío gratis en Portugal.'],
   'ship.free': ['Tens <strong>envio gratuito</strong> em Portugal.', 'You get <strong>free shipping</strong> in Portugal.', 'Tienes <strong>envío gratis</strong> en Portugal.'],
+  'ig.post': ['Publicação no Instagram', 'Instagram post', 'Publicación en Instagram'],
+  'upsell.free': ['Junta uma destas e tens portes grátis em Portugal', 'Add one of these for free shipping in Portugal', 'Añade una de estas y tienes envío gratis en Portugal'],
+  'upsell.more': ['Completa o teu pedido', 'Complete your order', 'Completa tu pedido'],
   'line.size': ['Tamanho {s}', 'Size {s}', 'Talla {s}'],
   'line.made': ['{n} por encomenda, entrega em {d} dias úteis', '{n} made to order, delivered in {d} working days', '{n} por encargo, entrega en {d} días laborables'],
   'qty.less': ['Diminuir quantidade', 'Decrease quantity', 'Reducir cantidad'],

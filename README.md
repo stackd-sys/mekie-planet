@@ -22,6 +22,10 @@ npm run build    # gera o site estático em dist/
 | Textos legais | `src/data/legal.ts` (inglês e espanhol em `src/data/i18n/`) |
 | Cores e tipografia | `src/styles/global.css` |
 | Imagens | `public/images/products` e `public/images/site` |
+| Datas do Natal na barra do topo (até quando encomendar, depois o cartão presente) | `src/data/season.ts` (`natal`) |
+| Peças pequenas sugeridas no carrinho e no checkout | `src/components/AddOns.astro` |
+
+As últimas publicações do Instagram aparecem no fim da página inicial (`src/components/InstagramStrip.astro`). Vêm da mesma ligação à Meta do CRM (`/api/instagram/`) e as imagens são servidas pelo nosso domínio. Sem ligação, ou com menos de 3 publicações, a faixa não aparece.
 
 Para adicionar um produto: coloca as imagens em `public/images/products/` (de preferência `.webp`, 1200px) e acrescenta uma entrada a `products` em `src/data/products.ts`. A página do produto é criada automaticamente, nas três línguas. Se o nome, a cor ou um detalhe forem novos, junta a tradução em `src/i18n/catalog.ts`: o que lá não estiver aparece em português no site em inglês e em espanhol.
 

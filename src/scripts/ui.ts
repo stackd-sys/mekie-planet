@@ -105,11 +105,22 @@ cart.subscribe((lines) => {
   if (foot) foot.hidden = count === 0;
   if (ship) ship.hidden = !lines.some((l) => !l.digital);
 
-  document.querySelectorAll<HTMLElement>('[data-upsell-item]').forEach((el) => {
-    el.hidden = lines.some((l) => String(l.id) === el.dataset.upsellItem);
+  /* peças pequenas sugeridas: as 3 que melhor fecham o que falta para os portes grátis
+     (primeiro as que chegam lá, da mais barata para a mais cara), sem as que já estão no carrinho */
+  const physical = lines.some((l) => !l.digital);
+  document.querySelectorAll<HTMLElement>('[data-upsell]').forEach((box) => {
+    const list = box.querySelector<HTMLElement>('[data-upsell-list]');
+    const all = [...box.querySelectorAll<HTMLElement>('[data-upsell-item]')];
+    const free = all.filter((el) => !lines.some((l) => String(l.id) === el.dataset.upsellItem));
+    const price = (el: HTMLElement) => Number(el.dataset.price || 0);
+    const score = (el: HTMLElement) => (missing > 0 ? (price(el) >= missing ? price(el) : 1000 - price(el)) : price(el));
+    free.sort((a, b) => score(a) - score(b));
+    all.forEach((el) => (el.hidden = true));
+    free.slice(0, 3).forEach((el) => { el.hidden = false; list?.appendChild(el); });
+    const title = box.querySelector<HTMLElement>('[data-upsell-title]');
+    if (title) title.textContent = physical && missing > 0 && free[0] && price(free[0]) >= missing ? tc('upsell.free') : tc('upsell.more');
+    box.hidden = count === 0 || free.length === 0;
   });
-  const upsell = document.querySelector<HTMLElement>('[data-upsell]');
-  if (upsell) upsell.hidden = count === 0 || !upsell.querySelector('[data-upsell-item]:not([hidden])');
 
   if (list) {
     list.innerHTML = lines
@@ -308,5 +319,5 @@ document.addEventListener('click', (e) => {
   const box = btn.closest<HTMLElement>('.quick, .upsell__item');
   box?.classList.add('is-added');
   setTimeout(() => box?.classList.remove('is-added'), 1400);
-  if (!btn.closest('[data-cart]')) openCart();
+  if (!btn.closest('[data-cart], [data-no-drawer]')) openCart();
 });

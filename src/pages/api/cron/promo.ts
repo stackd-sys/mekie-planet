@@ -1,16 +1,16 @@
 /* Chamado pela Vercel (vercel.json, "crons") todos os dias às 00:05.
    Só volta a construir o site nos dias em que alguma coisa muda sozinha:
-   início ou fim da promoção, Halloween, artigos do blog agendados e notas nos artigos. */
+   início ou fim da promoção, Halloween, Natal, artigos do blog agendados e notas nos artigos. */
 export const prerender = false;
 import type { APIRoute } from 'astro';
 import { rebuildSite } from '../../../lib/server/deploy';
 import { promo } from '../../../data/promo';
-import { halloween } from '../../../data/season';
+import { halloween, natal } from '../../../data/season';
 import { blogChangeDays } from '../../../data/blog';
 
 const day = (iso: string) => iso.slice(0, 10);
 const changeDays = () => new Set([day(promo.start), day(promo.end), ...seasonDays(), ...blogChangeDays]);
-const seasonDays = () => [day(halloween.start), day(halloween.end)];
+const seasonDays = () => [day(halloween.start), day(halloween.end), day(natal.lastOrder), day(natal.end)];
 
 export const GET: APIRoute = async ({ request }) => {
   /* com CRON_SECRET na Vercel, a Vercel envia-o no cabeçalho; sem ele, só aceita o agendador da Vercel */

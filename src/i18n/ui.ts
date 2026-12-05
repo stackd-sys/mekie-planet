@@ -47,6 +47,14 @@ const dict = {
   'announce.last': ['Últimas unidades', 'Last units', 'Últimas unidades'],
   'announce.free': ['Envio gratuito em Portugal acima de {n}', 'Free shipping in Portugal over {n}', 'Envío gratis en Portugal a partir de {n}'],
   'announce.days': ['Entrega em {n} dias úteis via CTT', 'Delivered in {n} working days in Portugal', 'Entrega en {n} días laborables en Portugal'],
+  'announce.new': ['Novidade: malas de crochet feitas à mão', 'New: handmade crochet bags', 'Novedad: bolsos de ganchillo hechos a mano'],
+  'announce.newShort': ['Novidade: malas de crochet', 'New: crochet bags', 'Novedad: bolsos de ganchillo'],
+  'xmas.order': ['Natal: encomenda até 14 de dezembro para chegar a tempo', 'Christmas: order by 14 December for delivery in time in Portugal', 'Navidad: pide hasta el 14 de diciembre para recibirlo a tiempo en Portugal'],
+  'xmas.orderShort': ['Natal: encomenda até 14 de dezembro', 'Christmas: order by 14 December', 'Navidad: pide hasta el 14 de diciembre'],
+  'xmas.gift': ['Prenda à última hora: o cartão presente chega por email', 'Last-minute present: the gift card arrives by email', 'Regalo de última hora: la tarjeta regalo llega por email'],
+  'xmas.giftShort': ['Cartão presente: chega por email', 'Gift card: arrives by email', 'Tarjeta regalo: llega por email'],
+  'ig.kicker': ['No Instagram', 'On Instagram', 'En Instagram'],
+  'ig.follow': ['Seguir no Instagram', 'Follow on Instagram', 'Seguir en Instagram'],
   'announce.label': ['Avisos', 'Notices', 'Avisos'],
 
   /* Cabeçalho */

@@ -1,0 +1,77 @@
+---
+/* As últimas publicações do Instagram, na página inicial. A página é estática: a lista vem de /api/instagram/
+   quando a faixa está quase a aparecer no ecrã. Se não houver ligação à Meta ou publicações, a faixa não aparece. */
+import { site } from '../data/site';
+import { langOf } from '../i18n';
+import { useT } from '../i18n/ui';
+const t = useT(langOf(Astro.url.pathname));
+const handle = site.instagram.replace(/\/+$/, '').split('/').pop();
+---
+<section class="ig section" data-ig hidden>
+  <div class="container">
+    <div class="ig__head">
+      <div>
+        <p class="eyebrow ig__kicker">{t('ig.kicker')}</p>
+        <h2 class="display ig__title">@{handle}</h2>
+      </div>
+      <a href={site.instagram} class="pill" target="_blank" rel="noopener">{t('ig.follow')}</a>
+    </div>
+    <ul class="ig__grid" data-ig-grid></ul>
+  </div>
+</section>
+
+<script>
+  import { tc } from '../i18n/client';
+  const box = document.querySelector<HTMLElement>('[data-ig]');
+  const grid = box?.querySelector<HTMLElement>('[data-ig-grid]');
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  let done = false;
+  const load = async () => {
+    if (done || !box || !grid) return;
+    done = true;
+    try {
+      const res = await fetch('/api/instagram/');
+      const { posts = [] } = await res.json();
+      if (posts.length < 3) return;
+      grid.innerHTML = posts.slice(0, 6).map((p: { id: string; link: string; video: boolean; alt: string }) => `
+        <li><a href="${esc(p.link)}" target="_blank" rel="noopener" aria-label="${esc(p.alt || tc('ig.post'))}">
+          <img src="/api/instagram/foto/?id=${encodeURIComponent(p.id)}" alt="${esc(p.alt)}" width="400" height="500" loading="lazy" decoding="async" />
+          ${p.video ? `<span class="ig__play" aria-hidden="true"></span>` : ''}
+        </a></li>`).join('');
+      /* uma imagem que não carregue sai da faixa; se ficarem menos de 3, a faixa esconde-se */
+      grid.querySelectorAll('img').forEach((img) => img.addEventListener('error', () => {
+        img.closest('li')?.remove();
+        if (grid.children.length < 3) box.hidden = true;
+      }));
+      box.hidden = false;
+    } catch {}
+  };
+  if (box) {
+    /* carrega quando a parte de baixo da página se aproxima, ou de qualquer forma uns segundos depois de a página abrir
+       (a faixa está escondida até ter publicações: observa-se o elemento anterior, que já está na página) */
+    const anchor = box.previousElementSibling;
+    if (anchor && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((list) => { if (list.some((e) => e.isIntersecting || e.boundingClientRect.top < 0)) { io.disconnect(); load(); } }, { rootMargin: '600px' });
+      io.observe(anchor);
+    }
+    const later = () => setTimeout(load, 3000);
+    if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true });
+  }
+</script>
+
+<style>
+  .ig[hidden] { display: none; }
+  .ig__head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+  .ig__kicker { margin: 0 0 6px; font-size: 11px; color: var(--ink-soft); }
+  .ig__title { margin: 0; font-size: clamp(26px, 3.4vw, 42px); line-height: 1; }
+  .ig__grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .ig__grid :global(a) { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; background: var(--surface); }
+  .ig__grid :global(img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .8s var(--ease), opacity .3s; }
+  .ig__grid :global(a:hover img) { transform: scale(1.04); opacity: .92; }
+  :global(.ig__play) { position: absolute; top: 10px; right: 10px; width: 0; height: 0; border-style: solid; border-width: 7px 0 7px 12px; border-color: transparent transparent transparent #fff; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
+  @media (max-width: 900px) {
+    .ig__grid { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 42%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+    .ig__grid::-webkit-scrollbar { display: none; }
+    .ig__grid :global(li) { scroll-snap-align: start; }
+  }
+</style>

@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import AddOns from '../components/AddOns.astro';
 import { site } from '../data/site';
 import { allProducts as products } from '../data/products';
 import { langOf, href } from '../i18n';
@@ -89,6 +90,10 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
         <div class="co__row" data-co-ship-row><span>{t('co.shipping')}</span><span data-co-ship></span></div>
         <div class="co__row" data-co-gift-row hidden><span>{t('gift')}</span><span data-co-gift></span></div>
         <div class="co__row co__total"><span>Total</span><strong data-co-total></strong></div>
+        <div class="co__free" data-co-free data-no-drawer hidden>
+          <p class="co__free-txt" data-co-free-text></p>
+          <AddOns />
+        </div>
       </aside>
     </div>
   </div>
@@ -97,7 +102,7 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
 <script>
   import { cart, money, href } from '../scripts/cart';
   import * as newsletter from '../scripts/newsletter';
-  import { shippingCost, type Zone } from '../data/shipping';
+  import { shipping, shippingCost, type Zone } from '../data/shipping';
   import { track, consentSettled, visitSource, countEvent } from '../scripts/consent';
   import { tc, lang, localPath, shortDate } from '../i18n/client';
   const CODE = newsletter.CODE;
@@ -228,6 +233,12 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
     document.querySelector<HTMLElement>('[data-co-empty]')!.hidden = lines.length > 0;
     document.querySelector<HTMLElement>('[data-co-grid]')!.hidden = lines.length === 0;
     document.querySelector<HTMLElement>('[data-co-ship]')!.textContent = ship === 0 ? tc('co.free') : money(ship);
+    /* portes grátis em Portugal: diz quanto falta e sugere peças pequenas que fecham a diferença */
+    const freeFrom = shipping[zone()].freeFrom;
+    const missing = freeFrom ? Math.round((freeFrom - (cart.goodsSubtotal - pack)) * 100) / 100 : 0;
+    const freeBox = document.querySelector<HTMLElement>('[data-co-free]')!;
+    freeBox.hidden = !physical || ship === 0 || missing <= 0;
+    if (!freeBox.hidden) freeBox.querySelector('[data-co-free-text]')!.innerHTML = tc('ship.missing', { n: money(missing) });
     document.querySelector<HTMLElement>('[data-co-total]')!.textContent = money(total);
     document.querySelector<HTMLElement>('[data-co-lines]')!.innerHTML = lines
       .map((l) => `<li><img src="${href(esc(l.image))}" alt="" width="64" height="80" /><span class="q">${l.qty}</span>
@@ -379,6 +390,10 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
   .co__lines :global(.q) { position: absolute; left: 50px; top: -6px; background: var(--ink); color: #fff; border-radius: 999px; font-size: 10px; min-width: 18px; height: 18px; display: grid; place-items: center; }
   .co__lines :global(p) { margin: 0; }
   .co__lines :global(small) { color: var(--ink-soft); }
+  .co__free { margin-top: 16px; padding: 14px 16px; border: 1.5px dashed var(--accent); background: var(--bg); }
+  .co__free[hidden] { display: none; }
+  .co__free-txt { margin: 0 0 10px; font-size: 13.5px; }
+  .co__free :global(.upsell) { padding: 0; border: 0; }
   .co__row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; border-top: 1px solid var(--line); }
   .co__total { font-size: 16px; padding-top: 14px; }
   @media (max-width: 900px) {

@@ -1,0 +1,46 @@
+---
+/* Peças pequenas sugeridas no carrinho e no checkout: meias, scrunchies e um cap.
+   O script (scripts/ui.ts) mostra as 3 que melhor fecham o que falta para os portes grátis,
+   e esconde as que já estão no carrinho. */
+import { cartInfo, isSoldOut } from '../data/products';
+import { langOf, href, money } from '../i18n';
+import { useT } from '../i18n/ui';
+import { shop } from '../i18n/data';
+const lang = langOf(Astro.url.pathname);
+const t = useT(lang);
+const all = shop(lang).products.filter((p) => !p.customizable && !isSoldOut(p));
+const picks = [
+  ...all.filter((p) => p.category === 'meias'),
+  ...all.filter((p) => p.category === 'scrunchies'),
+  ...all.filter((p) => p.category === 'caps').slice(0, 1),
+];
+---
+<section class="upsell" data-upsell hidden>
+  <p class="upsell__title eyebrow" data-upsell-title>{t('cart.upsell')}</p>
+  <ul class="upsell__list" data-upsell-list>
+    {picks.map((p) => (
+      <li class="upsell__item" data-upsell-item={p.id} data-price={p.price} data-product={JSON.stringify({ ...cartInfo(p), href: href(lang, `/produto/${p.slug}/`) })}>
+        <img src={p.images[0].replace('.webp', '-sm.webp')} alt="" width="56" height="70" loading="lazy" />
+        <div>
+          <p class="upsell__name">{p.name}</p>
+          <p class="upsell__price">{money(p.price, lang)}{p.color ? ` · ${p.color}` : ''}</p>
+        </div>
+        <button type="button" class="upsell__add" data-quick="" aria-label={t('cart.addItem', { name: p.name })}>+ {t('add.short')}</button>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<style>
+  .upsell { padding: 16px 24px; border-top: 1px solid var(--line); }
+  .upsell[hidden] { display: none; }
+  .upsell__title { margin: 0 0 12px; font-size: 10.5px; color: var(--ink-soft); }
+  .upsell__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .upsell__item { position: relative; display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; }
+  .upsell__item[hidden] { display: none; }
+  .upsell__item img { width: 56px; height: 70px; object-fit: contain; background: var(--surface); }
+  .upsell__name { margin: 0; font-size: 13px; }
+  .upsell__price { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-soft); }
+  .upsell__add { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; }
+  .upsell__item.is-added .upsell__add { visibility: hidden; }
+</style>

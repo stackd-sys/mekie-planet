@@ -283,3 +283,29 @@ export async function metaSpendByMonth(year: number) {
     return out;
   });
 }
+
+/* ---------- Publicações para a página inicial da loja ---------- */
+
+/** As últimas publicações do Instagram, só o necessário para mostrar na loja (sem estatísticas). */
+export async function metaFeed(limit = 8) {
+  return cached(`feed:${limit}`, async () => {
+    const pages = await graph('me/accounts', { fields: 'id,access_token,instagram_business_account{id,username}', limit: '10' });
+    const page = (pages.data ?? []).find((p: any) => p.instagram_business_account) ?? pages.data?.[0];
+    const ig = page?.instagram_business_account;
+    if (!ig) throw new Error('Sem conta de Instagram ligada à Página.');
+    const media = await graph(`${ig.id}/media`, { fields: 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp', limit: String(limit + 4) }, page.access_token);
+    return {
+      username: String(ig.username || ''),
+      posts: ((media.data ?? []) as any[])
+        .map((x) => ({
+          id: String(x.id),
+          link: String(x.permalink || ''),
+          image: String(x.media_type === 'VIDEO' ? x.thumbnail_url || '' : x.media_url || x.thumbnail_url || ''),
+          video: x.media_type === 'VIDEO' || x.media_product_type === 'REELS',
+          caption: String(x.caption || ''),
+        }))
+        .filter((x) => x.image && x.link)
+        .slice(0, limit),
+    };
+  });
+}

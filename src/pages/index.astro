@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import Carousel from '../components/Carousel.astro';
 import Img from '../components/Img.astro';
 import PromoBanner from '../components/PromoBanner.astro';
+import InstagramStrip from '../components/InstagramStrip.astro';
 import { promoActive, promo, kindOf } from '../data/promo';
 import { isSoldOut } from '../data/products';
 import HalloweenFx from '../components/HalloweenFx.astro';
@@ -130,6 +131,7 @@ const bagCustom = bags.find((p) => p.customizable);
     </>
   ))}
 
+  <InstagramStrip />
 </Base>
 
 <style>

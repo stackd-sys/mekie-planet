@@ -6,7 +6,7 @@ import { useT } from '../i18n/ui';
 import { shop } from '../i18n/data';
 import { promoActive } from '../data/promo';
 import Countdown from './Countdown.astro';
-import { halloweenActive } from '../data/season';
+import { halloweenActive, natalPhase } from '../data/season';
 const hw = halloweenActive();
 interface Props { overlay?: boolean }
 const { overlay = false } = Astro.props;
@@ -33,13 +33,30 @@ const switcher = langs.map((l) => {
 });
 /* Black November: a barra fica vermelha e fixa na promoção, com a contagem até ao fim */
 const bf = promoActive() && !hw;
-const announcement = [...(hw ? [t('hw.announce')] : []), t('announce.last'), t('announce.free', { n: amount(site.freeShippingFrom, lang) }), t('announce.days', { n: site.deliveryDays })];
+/* avisos que rodam na barra do topo; os que têm versão curta mostram-na no telemóvel */
+type Note = { text: string; short?: string; href?: string };
+const xmas = natalPhase();
+const hasNewBags = productsIn('malas').some((p) => p.badge);
+const announcement: Note[] = [
+  ...(hw ? [{ text: t('hw.announce') }] : []),
+  ...(xmas === 'encomendar' ? [{ text: t('xmas.order'), short: t('xmas.orderShort'), href: h(lang === 'pt' ? '/blog/prendas-de-natal-guia-mekie/' : '/loja/') }] : []),
+  ...(xmas === 'cartao' ? [{ text: t('xmas.gift'), short: t('xmas.giftShort'), href: h('/cartao-presente/') }] : []),
+  ...(hasNewBags ? [{ text: t('announce.new'), short: t('announce.newShort'), href: h('/loja/malas/') }] : []),
+  { text: t('announce.last'), href: h('/loja/ultimas-unidades/') },
+  { text: t('announce.free', { n: amount(site.freeShippingFrom, lang) }) },
+  { text: t('announce.days', { n: site.deliveryDays }) },
+];
 ---
 <div class:list={['announce', { 'announce--hw': hw, 'announce--bf': bf }]} role="region" aria-label={t('announce.label')}>
   <div class="announce__track">
     {bf ? (
       <a href={href(lang, '/loja/')} class="announce__bf eyebrow"><span class="announce__long">{t('bf.announce')}</span><span class="announce__short">{t('bf.name')}</span><span>·</span><span>{t('bf.ends')} <Countdown /></span></a>
-    ) : announcement.map((text, i) => <p class:list={['announce__item eyebrow', { 'is-active': i === 0 }]}>{text}</p>)}
+    ) : announcement.map((n, i) => {
+      const body = n.short ? <><span class="announce__long">{n.text}</span><span class="announce__short">{n.short}</span></> : n.text;
+      return n.href
+        ? <a href={n.href} class:list={['announce__item eyebrow', { 'is-active': i === 0 }]}>{body}</a>
+        : <p class:list={['announce__item eyebrow', { 'is-active': i === 0 }]}>{body}</p>;
+    })}
   </div>
 </div>
 
@@ -159,7 +176,9 @@ const announcement = [...(hw ? [t('hw.announce')] : []), t('announce.last'), t('
     transition: opacity .5s var(--ease), transform .5s var(--ease);
     text-align: center; padding: 0 16px;
   }
-  .announce__item.is-active { opacity: 1; transform: none; }
+  .announce__item { pointer-events: none; color: inherit; }
+  .announce__item.is-active { opacity: 1; transform: none; pointer-events: auto; }
+  a.announce__item.is-active:hover { text-decoration: underline; text-underline-offset: 3px; }
 
   .header {
     position: sticky; top: 0; z-index: 50;
