@@ -1,0 +1,94 @@
+---
+/* Uma publicação do calendário. Se for um post pronto (data/social-posts.ts), mostra as imagens ou o vídeo,
+   a legenda para copiar e os ficheiros para descarregar. */
+import { CHANNEL, type PlanItem } from '../../data/marketing-plan';
+import { FORMAT_LABEL, type SocialPost } from '../../data/social-posts';
+
+type Props = { r: PlanItem & { done: boolean; auto?: boolean }; sp?: SocialPost; today: string };
+const { r, sp, today } = Astro.props;
+const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(/^./, (c) => c.toUpperCase());
+const src = (file: string) => `/images/social/${file}`;
+const video = sp?.format === 'reel';
+---
+<article class:list={['card ci', { 'is-done': r.done, 'is-today': r.date === today, 'is-late': !r.done && r.date < today }]} id={r.id}>
+  <header class="ci__head">
+    <span class="ci__chip" style={`background:${CHANNEL[r.channel].color}`}>{sp ? FORMAT_LABEL[sp.format] : CHANNEL[r.channel].label}{sp && sp.files.length > 1 && !video ? ` · ${sp.files.length}` : ''}</span>
+    <strong>{fmtDay(r.date)}, {r.time}</strong>
+    {sp && <span class="ci__ready">Pronto a publicar</span>}
+  </header>
+  <h3>{r.title}</h3>
+
+  {sp ? (
+    <>
+      <div class:list={['ci__media', { 'is-tall': sp.format === 'stories' || video }]}>
+        {video
+          ? <video src={src(sp.files[0])} poster={src(sp.files[1])} controls playsinline preload="none"></video>
+          : sp.files.map((file, i) => <a href={src(file)} target="_blank"><img src={src(file)} alt={`${sp.title}, ${i + 1}`} loading="lazy" /></a>)}
+      </div>
+      <p class="ci__why">{sp.why}</p>
+      <div class="ci__cap">
+        <div class="ci__cap-top">
+          <b>{sp.format === 'stories' ? 'O que juntar na story' : 'Legenda'}</b>
+          <button type="button" class="btn ghost small" data-copy={sp.id}>Copiar</button>
+        </div>
+        <pre id={`cap-${sp.id}`}>{sp.caption}</pre>
+      </div>
+      <dl>{sp.notes.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
+    </>
+  ) : (
+    <dl>
+      <dt>Criativo</dt><dd>{r.creative}</dd>
+      {r.copy && <><dt>Texto</dt><dd>{r.copy}</dd></>}
+      <dt>Objetivo</dt><dd>{r.goal}</dd>
+      <dt>Medir</dt><dd>{r.kpi}</dd>
+    </dl>
+  )}
+
+  <div class="ci__actions">
+    <div class="ci__files">
+      {sp?.files.map((file, i) => (
+        <a class="btn ghost small" href={src(file)} download={`mekie-${sp.date}-${file}`}>
+          {video ? (i === 0 ? 'Descarregar vídeo' : 'Descarregar capa') : sp.files.length > 1 ? `Imagem ${i + 1}` : 'Descarregar imagem'}
+        </a>
+      ))}
+    </div>
+    {r.auto ? <span class={`badge ${r.done ? 'ok' : 'info'}`}>{r.done ? 'Enviada' : 'Agendada'}</span> : (
+      <form method="post">
+        <input type="hidden" name="id" value={r.id} />
+        {r.done
+          ? <><span class="badge ok">Feito</span> <button class="btn ghost small" name="action" value="undo">Desfazer</button></>
+          : <button class="btn small" name="action" value="done">{sp ? 'Marcar como publicado' : 'Marcar como feito'}</button>}
+      </form>
+    )}
+  </div>
+</article>
+
+<style>
+  .ci { display: grid; gap: 10px; scroll-margin-top: 20px; }
+  .ci.is-today { border-color: #1f1f1f; box-shadow: 0 0 0 1px #1f1f1f; }
+  .ci.is-late { border-color: #e8c37a; }
+  .ci.is-done { opacity: .6; }
+  .ci__head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 14px; }
+  .ci__chip { color: #fff; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px; }
+  .ci__ready { font-size: 11.5px; color: #1f7a4d; background: #e7f4ec; padding: 2px 8px; border-radius: 999px; }
+  .ci h3 { margin: 0; font-size: 16px; }
+  .ci__media { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }
+  .ci__media a { flex: 0 0 auto; scroll-snap-align: start; }
+  .ci__media img { display: block; height: 240px; width: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+  .ci__media.is-tall img, .ci__media video { height: 360px; width: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: #000; }
+  .ci__why { margin: 0; color: var(--soft); font-size: 13.5px; }
+  .ci__cap { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #fafafa; }
+  .ci__cap-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 13px; }
+  .ci__cap pre { margin: 0; white-space: pre-wrap; font: inherit; font-size: 13.5px; line-height: 1.5; }
+  .ci dl { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 5px 12px; margin: 0; font-size: 13px; }
+  .ci dt { color: var(--soft); }
+  .ci dd { margin: 0; }
+  .ci__actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
+  .ci__files { display: flex; flex-wrap: wrap; gap: 6px; }
+  @media (max-width: 700px) {
+    .ci__media img { height: 190px; }
+    .ci__media.is-tall img, .ci__media video { height: 300px; }
+    .ci dl { grid-template-columns: 1fr; }
+    .ci dt { margin-top: 4px; }
+  }
+</style>

@@ -1,5 +1,5 @@
 /* Posts prontos para o Instagram: ficheiros em /public/images/social/, legenda, hora e o que medir.
-   Aparecem em CRM > Marketing > Redes sociais e também no Calendário de publicações (marcam-se como feitos nos dois).
+   Aparecem em CRM > Marketing > Calendário de publicações, com as imagens e a legenda para copiar.
    Regra da casa: no Instagram não se falam de descontos nem de códigos. */
 
 export type SocialFormat = 'imagem' | 'carrossel' | 'reel' | 'stories';

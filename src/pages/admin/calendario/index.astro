@@ -1,12 +1,16 @@
 ---
 export const prerender = false;
-/* Calendário de publicações: o que publicar, quando, com que criativo e como medir. Marca-se o que já foi feito. */
+/* Calendário de publicações: o que publicar, quando, com que criativo e como medir. Marca-se o que já foi feito.
+   Duas vistas: o mês em grelha (clica-se no dia) e a lista por semanas. Os posts prontos do Instagram
+   (data/social-posts.ts) aparecem com as imagens, a legenda e os ficheiros. */
 import Admin from '../../../layouts/Admin.astro';
 import Flash from '../../../components/admin/Flash.astro';
 import { db } from '../../../lib/server/db';
 import { postForm, str } from '../../../lib/server/admin';
 import { plan, rules, CHANNEL, type PlanItem } from '../../../data/marketing-plan';
 import { campaigns } from '../../../lib/server/campaigns';
+import { socialPosts } from '../../../data/social-posts';
+import CalItem from '../../../components/admin/CalItem.astro';
 
 const sql = await db();
 const f = await postForm(Astro);
@@ -43,12 +47,30 @@ const rows: Row[] = [...plan.map((p) => ({ ...p, done: doneIds.has(p.id) })), ..
   .filter((p) => p.date.startsWith(month) && (!filter || p.channel === filter))
   .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 
+const view = Astro.url.searchParams.get('vista') === 'lista' ? 'lista' : 'mes';
+const sps = new Map(socialPosts.map((s) => [s.id, s]));
+const qs = (o: Record<string, string>) => { const u = new URLSearchParams({ vista: view, mes: month, ...(filter ? { canal: filter } : {}), ...o }); for (const [k, v] of [...u]) if (!v) u.delete(k); return `?${u}`; };
+
 /* semanas de segunda a domingo */
 const weekOf = (d: string) => { const x = new Date(`${d}T12:00:00Z`); const wd = (x.getUTCDay() + 6) % 7; x.setUTCDate(x.getUTCDate() - wd); return x.toISOString().slice(0, 10); };
+const addDays = (d: string, n: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const weeks = [...new Set(rows.map((r) => weekOf(r.date)))];
 const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-const fmtWeek = (d: string) => { const e = new Date(`${d}T12:00:00Z`); e.setUTCDate(e.getUTCDate() + 6); return `${fmtDay(d)} a ${fmtDay(e.toISOString().slice(0, 10))}`; };
-const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('pt-PT', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const fmtLong = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(/^./, (c) => c.toUpperCase());
+const fmtWeek = (d: string) => `${fmtDay(d)} a ${fmtDay(addDays(d, 6))}`;
+const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('pt-PT', { month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/^./, (c) => c.toUpperCase());
+
+/* grelha do mês: de segunda antes do dia 1 a domingo depois do último dia */
+const first = `${month}-01`;
+const lastDay = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).toISOString().slice(0, 10);
+const cells: string[] = [];
+for (let d = weekOf(first); d <= addDays(weekOf(lastDay), 6); d = addDays(d, 1)) cells.push(d);
+const byDay = new Map<string, Row[]>();
+for (const r of rows) byDay.set(r.date, [...(byDay.get(r.date) ?? []), r]);
+const diaParam = Astro.url.searchParams.get('dia') || '';
+const selected = diaParam.startsWith(month) ? diaParam : today.startsWith(month) ? today : (rows[0]?.date ?? first);
+const daysWithItems = [...byDay.keys()];
+if (!daysWithItems.includes(selected)) daysWithItems.push(selected);
 
 /* resumo: o que é para hoje e quanto já foi feito */
 const all = plan.map((p) => ({ ...p, done: doneIds.has(p.id) }));
@@ -58,57 +80,71 @@ const progress = all.filter((p) => p.date.startsWith(month));
 ---
 <Admin title="Calendário de publicações" wide>
   <h1>Calendário de publicações</h1>
-  <p class="sub">O que publicar, quando, com que criativo e como medir. Vocês fazem os criativos; aqui está o que fazer em cada um. Marquem cada publicação quando estiver feita.</p>
+  <p class="sub">O que publicar, quando e como. Os posts marcados "Pronto a publicar" já têm as imagens, a legenda e os ficheiros: descarreguem para o telemóvel, copiem a legenda e marquem como publicado. Nos outros está o que fazer em cada criativo.</p>
   <Flash />
 
   <div class="grid kpis" style="margin-bottom:14px">
-    <div class="card kpi"><p>Hoje</p><strong>{todayItems.length}</strong><small>{todayItems.length ? todayItems.map((x) => CHANNEL[x.channel].label).join(', ') : 'nada planeado'}</small></div>
+    <div class="card kpi"><p>Hoje</p><strong>{todayItems.length}</strong><small>{todayItems.length ? todayItems.map((x) => x.title).join(', ') : 'nada planeado'}</small></div>
     <div class="card kpi" style={late.length ? 'border-color:#e8c37a' : ''}><p>Em atraso</p><strong>{late.length}</strong><small>{late.length ? 'publicações por fazer de dias anteriores' : 'tudo em dia'}</small></div>
-    <div class="card kpi"><p>{monthName(month).replace(/^./, (c) => c.toUpperCase())}</p><strong>{progress.filter((p) => p.done).length} de {progress.length}</strong><small>publicações feitas</small></div>
+    <div class="card kpi"><p>{monthName(month)}</p><strong>{progress.filter((p) => p.done).length} de {progress.length}</strong><small>publicações feitas</small></div>
   </div>
 
-  <nav class="tabs">{months.map((m) => <a href={`?mes=${m}${filter ? `&canal=${filter}` : ''}`} class:list={{ 'is-on': m === month }}>{monthName(m).replace(/^./, (c) => c.toUpperCase())}</a>)}</nav>
+  <div class="cal-bar">
+    <nav class="tabs" aria-label="Vista">
+      <a href={qs({ vista: 'mes' })} class:list={{ 'is-on': view === 'mes' }}>Calendário</a>
+      <a href={qs({ vista: 'lista' })} class:list={{ 'is-on': view === 'lista' }}>Lista</a>
+    </nav>
+    <nav class="tabs" aria-label="Mês">{months.map((m) => <a href={qs({ mes: m })} class:list={{ 'is-on': m === month }}>{monthName(m)}</a>)}</nav>
+  </div>
   <nav class="tabs" aria-label="Canal">
-    <a href={`?mes=${month}`} class:list={{ 'is-on': !filter }}>Tudo</a>
-    {Object.entries(CHANNEL).map(([k, v]) => <a href={`?mes=${month}&canal=${k}`} class:list={{ 'is-on': filter === k }}><span class="dot" style={`background:${v.color}`}></span>{v.label}</a>)}
+    <a href={qs({ canal: '' })} class:list={{ 'is-on': !filter }}>Tudo</a>
+    {Object.entries(CHANNEL).map(([k, v]) => <a href={qs({ canal: k })} class:list={{ 'is-on': filter === k }}><span class="dot" style={`background:${v.color}`}></span>{v.label}</a>)}
   </nav>
 
-  {weeks.map((w) => (
-    <section class="cal-week">
-      <h2>Semana de {fmtWeek(w)}</h2>
-      <div class="cal-list">
-        {rows.filter((r) => weekOf(r.date) === w).map((r) => (
-          <article class:list={['card cal-item', { 'is-done': r.done, 'is-today': r.date === today, 'is-late': !r.done && r.date < today }]} id={r.id}>
-            <div class="cal-item__when">
-              <strong>{fmtDay(r.date)}</strong>
-              <span class="muted">{r.time}</span>
-              <span class="cal-chip" style={`background:${CHANNEL[r.channel].color}`}>{CHANNEL[r.channel].label}</span>
-            </div>
-            <div class="cal-item__body">
-              <h3>{r.title}</h3>
-              <dl>
-                <dt>Criativo</dt><dd>{r.id.startsWith('sp') ? <a href={`/admin/redes-sociais/?ver=todos#${r.id}`}>{r.creative}</a> : r.creative}</dd>
-                {r.copy && <><dt>Texto</dt><dd>{r.copy}</dd></>}
-                <dt>Objetivo</dt><dd>{r.goal}</dd>
-                <dt>Medir</dt><dd>{r.kpi}</dd>
-              </dl>
-            </div>
-            <div class="cal-item__done">
-              {r.auto ? <span class={`badge ${r.done ? 'ok' : 'info'}`}>{r.done ? 'Enviada' : 'Agendada'}</span> : (
-                <form method="post">
-                  <input type="hidden" name="id" value={r.id} />
-                  {r.done
-                    ? <><span class="badge ok">Feito</span><button class="btn ghost small" name="action" value="undo" style="margin-top:6px">Desfazer</button></>
-                    : <button class="btn small" name="action" value="done">Marcar como feito</button>}
-                </form>
-              )}
-            </div>
-          </article>
-        ))}
+  {view === 'mes' ? (
+    <div class="month">
+      <div class="month__grid" role="grid">
+        {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => <div class="month__wd">{d}</div>)}
+        {cells.map((d) => {
+          const items = byDay.get(d) ?? [];
+          const out = !d.startsWith(month);
+          return (
+            <a href={qs({ dia: d }) + '#dia'} data-day={d}
+              class:list={['day', { 'is-out': out, 'is-today': d === today, 'is-sel': d === selected, 'has-items': items.length, 'is-alldone': items.length && items.every((i) => i.done) }]}>
+              <span class="day__n">{+d.slice(8)}</span>
+              {!out && items.slice(0, 3).map((i) => (
+                <span class:list={['day__it', { 'is-done': i.done }]} style={`--c:${CHANNEL[i.channel].color}`}><b>{i.time}</b> {i.title}</span>
+              ))}
+              {!out && items.length > 3 && <span class="day__more">+{items.length - 3}</span>}
+              {!out && items.length > 0 && <span class="day__dots">{items.map((i) => <i style={`background:${CHANNEL[i.channel].color}`}></i>)}</span>}
+            </a>
+          );
+        })}
       </div>
-    </section>
-  ))}
-  {!rows.length && <p class="card empty">Nada planeado para este filtro.</p>}
+
+      <section class="month__day" id="dia">
+        {daysWithItems.map((d) => (
+          <div class="dayview" data-dayview={d} hidden={d !== selected}>
+            <h2>{fmtLong(d)}</h2>
+            <div class="cal-list">
+              {(byDay.get(d) ?? []).map((r) => <CalItem r={r} sp={sps.get(r.id)} today={today}/>)}
+              {!(byDay.get(d) ?? []).length && <p class="card empty">Nada planeado para este dia.</p>}
+            </div>
+          </div>
+        ))}
+      </section>
+    </div>
+  ) : (
+    <>
+      {weeks.map((w) => (
+        <section>
+          <h2 class="cal-week">Semana de {fmtWeek(w)}</h2>
+          <div class="cal-list">{rows.filter((r) => weekOf(r.date) === w).map((r) => <CalItem r={r} sp={sps.get(r.id)} today={today}/>)}</div>
+        </section>
+      ))}
+      {!rows.length && <p class="card empty">Nada planeado para este filtro.</p>}
+    </>
+  )}
 
   <h2 style="margin-top:30px">Regras da casa</h2>
   <div class="grid two">
@@ -122,28 +158,62 @@ const progress = all.filter((p) => p.date.startsWith(month));
   <p class="note">As horas e as proporções são um bom ponto de partida para marcas de moda em Portugal. Ao fim de um mês, os números da Mekie (Instagram, CRM e anúncios) dizem o que ajustar.</p>
 </Admin>
 
+<script>
+  /* copiar legendas */
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const el = document.getElementById(`cap-${b.dataset.copy}`);
+      try { await navigator.clipboard.writeText(el?.textContent || ''); b.textContent = 'Copiado'; }
+      catch { const r = document.createRange(); if (el) r.selectNodeContents(el); getSelection()?.removeAllRanges(); getSelection()?.addRange(r); b.textContent = 'Selecionado'; }
+      setTimeout(() => (b.textContent = 'Copiar'), 1800);
+    });
+  });
+  /* clicar num dia mostra-o sem recarregar a página */
+  const panel = document.getElementById('dia');
+  document.querySelectorAll<HTMLAnchorElement>('.day[data-day]').forEach((a) => {
+    a.addEventListener('click', (e) => {
+      const d = a.dataset.day!;
+      const view = document.querySelector<HTMLElement>(`[data-dayview="${d}"]`);
+      if (!view || a.classList.contains('is-out')) return;
+      e.preventDefault();
+      document.querySelectorAll<HTMLElement>('[data-dayview]').forEach((v) => (v.hidden = v !== view));
+      document.querySelectorAll('.day.is-sel').forEach((x) => x.classList.remove('is-sel'));
+      a.classList.add('is-sel');
+      const u = new URL(location.href); u.searchParams.set('dia', d); u.hash = ''; history.replaceState(null, '', u);
+      if (panel && window.matchMedia('(max-width: 1199px)').matches) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+</script>
+
 <style>
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
-  .cal-week h2 { margin: 22px 0 10px; }
-  .cal-list { display: grid; gap: 10px; }
-  .cal-item { display: grid; grid-template-columns: 130px minmax(0, 1fr) 150px; gap: 16px; align-items: start; scroll-margin-top: 20px; }
-  .cal-item.is-today { border-color: #1f1f1f; box-shadow: 0 0 0 1px #1f1f1f; }
-  .cal-item.is-late { border-color: #e8c37a; }
-  .cal-item.is-done { opacity: .6; }
-  .cal-item__when { display: grid; gap: 4px; justify-items: start; text-transform: capitalize; }
-  .cal-chip { color: #fff; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px; text-transform: none; }
-  .cal-item h3 { margin: 0 0 8px; font-size: 15px; }
-  .cal-item dl { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 5px 12px; margin: 0; font-size: 13px; }
-  .cal-item dt { color: var(--soft); }
-  .cal-item dd { margin: 0; }
-  .cal-item__done { display: grid; justify-items: end; }
-  .cal-item__done form { display: grid; justify-items: end; }
+  .cal-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+  .cal-week { margin: 22px 0 10px; }
+  .cal-list { display: grid; gap: 12px; }
   .cal-rules { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
-  @media (max-width: 860px) {
-    .cal-item { grid-template-columns: 1fr; gap: 10px; }
-    .cal-item__when { grid-auto-flow: column; justify-content: start; align-items: center; gap: 10px; }
-    .cal-item__done, .cal-item__done form { justify-items: start; }
-    .cal-item dl { grid-template-columns: 1fr; }
-    .cal-item dt { margin-top: 4px; }
+
+  .month { display: grid; gap: 20px; align-items: start; margin-top: 6px; }
+  @media (min-width: 1200px) { .month { grid-template-columns: minmax(0, 1fr) 470px; } .month__day { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; } }
+  .month__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .month__wd { font-size: 11.5px; color: var(--soft); text-transform: uppercase; letter-spacing: .06em; padding: 0 4px 4px; }
+  .day { min-height: 104px; display: flex; flex-direction: column; gap: 3px; padding: 6px; background: #fff; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; color: inherit; overflow: hidden; }
+  .day:hover { border-color: #999; }
+  .day.is-out { background: transparent; border-color: transparent; color: #bbb; pointer-events: none; }
+  .day.is-today .day__n { background: var(--ink); color: #fff; }
+  .day.is-sel { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .day.is-alldone { background: #f3f8f4; }
+  .day__n { font-size: 12.5px; font-weight: 600; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; }
+  .day__it { font-size: 11px; line-height: 1.3; padding: 2px 5px; border-left: 3px solid var(--c); background: #f6f6f4; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .day__it.is-done { text-decoration: line-through; opacity: .55; }
+  .day__it b { font-weight: 600; }
+  .day__more { font-size: 11px; color: var(--soft); padding-left: 5px; }
+  .day__dots { display: none; gap: 3px; flex-wrap: wrap; }
+  .day__dots i { width: 7px; height: 7px; border-radius: 50%; }
+  .month__day h2 { margin: 0 0 10px; }
+  @media (max-width: 760px) {
+    .month__grid { gap: 3px; }
+    .day { min-height: 58px; padding: 4px; align-items: center; }
+    .day__it, .day__more { display: none; }
+    .day__dots { display: flex; justify-content: center; }
   }
 </style>

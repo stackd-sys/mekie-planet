@@ -143,13 +143,13 @@ const base: PlanItem[] = [
     creative: 'Foto com t-shirt e bucket hat ao sol.', copy: 'Já se começa a tirar o hoodie. Quase.', goal: 'Preparar a coleção de primavera', kpi: 'Guardados' },
 ];
 
-/* os posts prontos de Marketing > Redes sociais entram no calendário com o mesmo id */
+/* os posts prontos (social-posts.ts) entram no calendário com o mesmo id */
 const FMT: Record<SocialFormat, Channel> = { imagem: 'post', carrossel: 'carrossel', reel: 'reel', stories: 'stories' };
 export const plan: PlanItem[] = [
   ...base,
   ...socialPosts.map((s) => ({
     id: s.id, date: s.date, time: s.time, channel: FMT[s.format], title: s.title,
-    creative: `Pronto em Marketing > Redes sociais (${s.files.length} ${s.files.length === 1 ? 'ficheiro' : 'ficheiros'}).`,
+    creative: `Post pronto (${s.files.length} ${s.files.length === 1 ? 'ficheiro' : 'ficheiros'}).`,
     copy: s.caption.split('\n')[0], goal: s.pillar, kpi: s.notes.find((n) => n[0] === 'Medir')?.[1] ?? '',
   })),
 ].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
