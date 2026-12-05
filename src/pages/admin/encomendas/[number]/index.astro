@@ -7,8 +7,9 @@ import { db } from '../../../../lib/server/db';
 import { allProducts as products } from '../../../../data/products';
 import { euro, date, STATUS, trackingUrl } from '../../../../lib/server/format';
 import { postForm, done, str, num } from '../../../../lib/server/admin';
-import { setStatus, sendShipped, sendGiftCard, moveStock, sendRefunded, afterRefund } from '../../../../lib/server/orders';
-import { hasStripe, paymentIntentOf, createRefund } from '../../../../lib/server/stripe';
+import { setStatus, sendShipped, sendGiftCard, moveStock, sendRefunded, afterRefund, editOrder, settleDifference, chargedOf } from '../../../../lib/server/orders';
+import { hasStripe, paymentIntentOf, createRefund, createCheckout, expireCheckout } from '../../../../lib/server/stripe';
+import { asLang } from '../../../../i18n/server';
 import { hasMail } from '../../../../lib/server/mail';
 import { rebuildSite } from '../../../../lib/server/deploy';
 import { destinations } from '../../../../data/shipping';
@@ -21,6 +22,7 @@ const madeToMeasure = new Set(products.filter((p) => p.customizable).map((p) => 
 const liveKey = /^(sk|rk)_live_/.test((process.env.STRIPE_SECRET_KEY || '').trim());
 const testPayment = (o: any) => liveKey && String(o.stripe_session).startsWith('cs_test_');
 const by = Astro.locals.admin ?? '';
+const ADD_ROWS = 3;
 
 const f = await postForm(Astro);
 if (f) {
@@ -75,6 +77,45 @@ if (f) {
       });
       return done(Astro, dropShipping ? `Dados guardados. Os portes (${euro(cur.shipping)}) foram retirados do total.` : 'Dados do cliente guardados.');
     }
+    /* alterar peças, preços, portes e embrulho */
+    if (action === 'edit') {
+      const lines = cur.lines as any[];
+      const keep = lines.map((_, i) => ({ i, qty: num(f, `eq${i}`) ?? 0, price: num(f, `ep${i}`) ?? NaN, size: str(f, `es${i}`, 10) }))
+        .filter((k) => f.has(`eq${k.i}`));
+      const add = Array.from({ length: ADD_ROWS }, (_, i) => ({ id: num(f, `ap${i}`) ?? 0, size: str(f, `as${i}`, 10), qty: num(f, `aq${i}`) ?? 1, custom: str(f, `ac${i}`, 300) }))
+        .filter((a) => a.id);
+      const res = await editOrder(number, by, {
+        keep, add,
+        shippingMode: str(f, 'shipmode') === 'manual' ? 'manual' : 'auto', shipping: num(f, 'shipping') ?? 0,
+        packDiscount: num(f, 'pack') ?? 0, discount: num(f, 'discount') ?? 0,
+        wrap: f.get('oferta') === 'on', wrapNote: str(f, 'mensagem', 300),
+      });
+      if ('error' in res) return done(Astro, res.error!, undefined, true);
+      let msg = res.total === res.before ? 'Encomenda alterada.' : `Encomenda alterada. Total: ${euro(res.before)} → ${euro(res.total)}.`;
+      /* por pagar na Stripe: a página antiga tinha o valor antigo, fica fechada e é criada outra */
+      if (res.status === 'pendente' && cur.stripe_session && hasStripe() && res.total !== res.before && res.total > 0) {
+        try {
+          await expireCheckout(cur.stripe_session).catch(() => null);
+          const [o2] = await sql<any[]>`select * from orders where id = ${cur.id}`;
+          const session = await createCheckout({ number: o2.number, email: o2.email, total: Number(o2.total), lines: o2.lines, lang: asLang(o2.lang) }, Astro.url.origin);
+          await sql`update orders set stripe_session = ${session.id}, stripe_url = ${session.url} where id = ${cur.id}`;
+          await sql`insert into order_events (order_id, text, by) values (${cur.id}, 'Novo link de pagamento com o novo total (o antigo foi fechado)', ${by})`;
+          msg += ' O link de pagamento antigo foi fechado: copia o novo em Estado e envio e manda-o ao cliente.';
+        } catch (e) {
+          msg += ` Não foi possível criar o novo link de pagamento (${(e as Error).message}).`;
+        }
+      }
+      if (res.charged !== null) {
+        const [o2] = await sql<any[]>`select total, charged, refunded from orders where id = ${cur.id}`;
+        const diff = Math.round((Number(o2.total) - (chargedOf(o2) - Number(o2.refunded))) * 100) / 100;
+        if (diff > 0) msg += ` O cliente já pagou ${euro(chargedOf(o2) - Number(o2.refunded))}: falta cobrar ${euro(diff)}.`;
+        if (diff < 0) msg += ` O cliente já pagou ${euro(chargedOf(o2) - Number(o2.refunded))}: há ${euro(-diff)} a devolver.`;
+      }
+      return done(Astro, msg);
+    }
+    if (action === 'settle') {
+      return (await settleDifference(number, by)) ? done(Astro, 'Diferença acertada.') : done(Astro, 'Não havia diferença por acertar.', undefined, true);
+    }
     if (action === 'note') {
       await sql`update orders set notes = ${str(f, 'notes', 2000)} where id = ${cur.id}`;
       return done(Astro, 'Notas guardadas.');
@@ -95,7 +136,7 @@ if (f) {
     }
     if (action === 'refund') {
       const amount = Math.round((num(f, 'amount') ?? 0) * 100) / 100;
-      const left = Math.round((Number(cur.total) - Number(cur.refunded)) * 100) / 100;
+      const left = Math.round((chargedOf(cur) - Number(cur.refunded)) * 100) / 100;
       if (!hasStripe() || !cur.stripe_session) return done(Astro, 'Esta encomenda não foi paga pela Stripe. Devolve o dinheiro pelo meio usado.', undefined, true);
       if (testPayment(cur)) return done(Astro, 'Este pagamento foi feito em modo de teste: não houve dinheiro real, por isso não há nada a reembolsar.', undefined, true);
       if (!(amount > 0) || amount > left) return done(Astro, `O valor tem de estar entre 0,01€ e ${euro(left)}.`, undefined, true);
@@ -136,7 +177,12 @@ const mail = hasMail();
 const METHODS: Record<string, string> = { card: 'Cartão', mb_way: 'MB WAY', multibanco: 'Multibanco', cartao_presente: 'Cartão presente', link: 'Link' };
 const paidWith = (o.payment_method as string).split(',').filter(Boolean).map((m) => METHODS[m] ?? m).join(', ');
 const stripeTest = String(o.stripe_session).startsWith('cs_test_');
-const refundLeft = Math.round((Number(o.total) - Number(o.refunded)) * 100) / 100;
+const refundLeft = Math.round((chargedOf(o) - Number(o.refunded)) * 100) / 100;
+/* depois de uma alteração: diferença entre o novo total e o que o cliente pagou (já sem reembolsos) */
+const owed = o.charged !== null ? Math.round((Number(o.total) - refundLeft) * 100) / 100 : 0;
+const editable = !['cancelada', 'devolvida'].includes(o.status);
+const productOf = (id: number) => products.find((p) => p.id === id);
+const addOptions = [...products].sort((a, b) => a.name.localeCompare(b.name, 'pt') || a.color.localeCompare(b.color, 'pt'));
 const canRefund = hasStripe() && o.stripe_session && !testPayment(o) && ['paga', 'enviada', 'entregue', 'devolvida'].includes(o.status) && refundLeft > 0;
 const stripeLink = o.stripe_session ? `https://dashboard.stripe.com/${stripeTest ? 'test/' : ''}search?query=${encodeURIComponent(o.number)}` : '';
 import { sourceName, mediumName } from '../../../../lib/server/sources';
@@ -176,6 +222,73 @@ import { sourceName, mediumName } from '../../../../lib/server/sources';
       </table>
       {o.gift_wrap && <p style="padding:10px 14px;background:#fbf0d9;border-radius:6px"><strong>Para oferecer: embrulhar e juntar cartão escrito à mão.</strong>{o.gift_note ? <><br />Mensagem do cartão: «{o.gift_note}»</> : <><br />Sem mensagem para o cartão.</>}</p>}
       {o.customer_notes && <p><strong>Notas do cliente:</strong> {o.customer_notes}</p>}
+      {o.charged !== null && Math.abs(owed) >= 0.01 && (
+        <div class="owed">
+          <p style="margin:0"><strong>{owed > 0 ? `Falta cobrar ${euro(owed)}` : `Há ${euro(-owed)} a devolver ao cliente`}</strong><br /><span class="muted">O cliente pagou {euro(refundLeft)} e o total agora é {euro(o.total)}.{owed < 0 && canRefund ? ' Podes devolver pela Stripe em Reembolso (o valor já está preenchido).' : owed > 0 ? ' Pede a diferença por MB WAY ou transferência.' : ''}</span></p>
+          <form method="post" style="margin-top:8px"><input type="hidden" name="action" value="settle" /><button class="btn ghost small">{owed > 0 ? 'O cliente já pagou a diferença' : 'Já devolvi a diferença por fora da Stripe'}</button></form>
+        </div>
+      )}
+      {editable && (
+        <details class="edit-lines">
+          <summary>Alterar a encomenda</summary>
+          <form method="post" class="stack" style="margin-top:12px">
+            <input type="hidden" name="action" value="edit" />
+            <p class="note" style="margin:0">
+              Quantidade 0 tira a peça. As peças novas entram com o preço do site neste momento; o preço de cada peça pode ser mudado à mão.
+              {o.stock_applied ? ' O stock é acertado sozinho.' : ''}
+              {o.status === 'pendente' && o.stripe_session ? ' Se o total mudar, o link de pagamento antigo deixa de funcionar e é criado outro com o novo total.' : ''}
+              {o.paid_at && o.status !== 'pendente' ? ' Já está paga: se o total mudar, aparece a diferença a cobrar ou a devolver.' : ''}
+            </p>
+            <div class="el-list">
+              {(o.lines as any[]).map((l, i) => {
+                const p = productOf(l.id);
+                return l.digital ? (
+                  <div class="el-row el-fixed"><span><strong>{l.qty}× {l.name}</strong>{l.color && `, ${l.color}`}</span><span class="muted">Cartão presente: não se altera aqui</span></div>
+                ) : (
+                  <div class="el-row">
+                    <span class="el-name"><strong>{l.name}</strong>{l.color && `, ${l.color}`}{l.custom && <><br /><span class="muted">{l.custom}</span></>}</span>
+                    {p?.sizes ? <label>Tamanho<select name={`es${i}`}>{p.sizes.map((z) => <option selected={z === l.size}>{z}</option>)}</select></label> : <input type="hidden" name={`es${i}`} value={l.size} />}
+                    <label>Qtd.<input type="number" name={`eq${i}`} min="0" max="50" value={l.qty} /></label>
+                    <label>Preço un. (€)<input name={`ep${i}`} value={Number(l.price).toFixed(2)} inputmode="decimal" /></label>
+                  </div>
+                );
+              })}
+            </div>
+            <p class="el-sub">Juntar peças</p>
+            {Array.from({ length: ADD_ROWS }, (_, i) => (
+              <div class="el-row el-add">
+                <label class="el-name">Peça
+                  <select name={`ap${i}`}>
+                    <option value="">—</option>
+                    {addOptions.map((p) => <option value={p.id}>{p.name}{p.customizable ? '' : ` · ${p.color}`} ({p.price}€)</option>)}
+                  </select>
+                </label>
+                <label>Tamanho<select name={`as${i}`}><option value="">Único</option>{['XS', 'S', 'M', 'L', 'XL'].map((z) => <option>{z}</option>)}</select></label>
+                <label>Qtd.<input type="number" name={`aq${i}`} min="1" max="50" value="1" /></label>
+                <label>Notas<input name={`ac${i}`} placeholder="Só no personalizado" /></label>
+              </div>
+            ))}
+            {o.address && (
+              <fieldset class="el-ship">
+                <legend>Portes</legend>
+                <label class="el-check"><input type="radio" name="shipmode" value="auto" checked={o.source === 'site'} /> Calcular como no site</label>
+                <label class="el-check"><input type="radio" name="shipmode" value="manual" checked={o.source !== 'site'} /> Valor fixo: <input name="shipping" value={Number(o.shipping).toFixed(2)} inputmode="decimal" style="width:90px" /> €</label>
+              </fieldset>
+            )}
+            <div class="fields">
+              {(Number(o.pack_discount) > 0) && <label>{o.pack_label || 'Desconto de pack'} (€)<input name="pack" value={Number(o.pack_discount).toFixed(2)} inputmode="decimal" /></label>}
+              <label>Desconto{o.discount_code ? ` ${o.discount_code}` : ''} (€)<input name="discount" value={Number(o.discount).toFixed(2)} inputmode="decimal" /></label>
+            </div>
+            {o.address && (
+              <div class="stack" style="gap:8px">
+                <label class="el-check"><input type="checkbox" name="oferta" checked={o.gift_wrap} data-el-wrap /> Para oferecer (embrulhar e juntar cartão escrito à mão)</label>
+                <textarea name="mensagem" maxlength="300" rows="2" placeholder="Mensagem para o cartão (opcional)" data-el-msg hidden={!o.gift_wrap}>{o.gift_note}</textarea>
+              </div>
+            )}
+            <div><button class="btn">Guardar alterações</button></div>
+          </form>
+        </details>
+      )}
     </section>
 
     <section class="card">
@@ -226,6 +339,9 @@ import { sourceName, mediumName } from '../../../../lib/server/sources';
   <div class="grid two" style="margin-top:14px">
     <section class="card">
       <h2 style="margin-top:0">Estado e envio</h2>
+      {o.status === 'pendente' && o.stripe_url && (
+        <p style="margin-top:0">Link de pagamento: <a href={o.stripe_url} target="_blank" rel="noopener">abrir</a> · <button type="button" class="linkish" data-copy={o.stripe_url}>copiar</button><br /><span class="muted">Fica aberto 24 horas depois de criado. Se não for pago, a encomenda é cancelada sozinha.</span></p>
+      )}
       {(paidWith || stripeLink) && <p style="margin-top:0">Pagamento: <strong>{paidWith || 'por concluir'}</strong>{stripeLink && <> · <a href={stripeLink} target="_blank" rel="noopener">Ver na Stripe</a></>}</p>}
       <form method="post" class="stack">
         <input type="hidden" name="action" value="status" />
@@ -252,11 +368,11 @@ import { sourceName, mediumName } from '../../../../lib/server/sources';
       {(canRefund || Number(o.refunded) > 0) && (
         <>
           <h2 style="margin-top:0">Reembolso</h2>
-          {Number(o.refunded) > 0 && <p style="margin-top:0">Já reembolsado: <strong>{euro(o.refunded)}</strong> de {euro(o.total)}</p>}
+          {Number(o.refunded) > 0 && <p style="margin-top:0">Já reembolsado: <strong>{euro(o.refunded)}</strong> de {euro(chargedOf(o))}</p>}
           {canRefund && (
             <form method="post" class="stack" style="margin-bottom:22px" onsubmit={`return confirm('Devolver ' + this.amount.value + '€ ao cliente pela Stripe? Não dá para desfazer.')`}>
               <input type="hidden" name="action" value="refund" />
-              <label>Valor a devolver (€)<input name="amount" value={refundLeft.toFixed(2)} inputmode="decimal" /></label>
+              <label>Valor a devolver (€)<input name="amount" value={(owed < 0 ? -owed : refundLeft).toFixed(2)} inputmode="decimal" /></label>
               <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="notify" checked /> Avisar o cliente por email</label>
               <div><button class="btn danger">Reembolsar pela Stripe</button></div>
               <p class="note" style="margin:0">O dinheiro volta pelo mesmo meio (cartão, MB WAY, Multibanco). Para parte do valor, por exemplo sem os portes, muda o valor. Se devolveres tudo, a encomenda muda sozinha: por enviar fica cancelada e as peças voltam ao stock; já enviada fica devolvida. Num reembolso parcial o estado não muda.</p>
@@ -337,3 +453,38 @@ import { sourceName, mediumName } from '../../../../lib/server/sources';
     </form>
   )}
 </Admin>
+
+<script>
+  /* embrulho: a mensagem só aparece com a caixa marcada */
+  const wrap = document.querySelector<HTMLInputElement>('[data-el-wrap]');
+  const msg = document.querySelector<HTMLTextAreaElement>('[data-el-msg]');
+  wrap?.addEventListener('change', () => { if (msg) msg.hidden = !wrap.checked; });
+  /* portes: escrever um valor escolhe "Valor fixo" */
+  document.querySelector<HTMLInputElement>('input[name=shipping]')?.addEventListener('input', () => {
+    const r = document.querySelector<HTMLInputElement>('input[name=shipmode][value=manual]'); if (r) r.checked = true;
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy || ''); b.textContent = 'copiado'; } catch { prompt('Copia o link:', b.dataset.copy || ''); }
+  }));
+</script>
+
+<style>
+  .owed { margin-top: 14px; padding: 12px 14px; border-radius: 6px; background: #fdecea; }
+  .edit-lines { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .edit-lines summary { cursor: pointer; font-weight: 600; }
+  .el-list { display: grid; gap: 10px; }
+  .el-row { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .el-row:has(select[name^=es]) { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
+  .el-add { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
+  .el-fixed { grid-template-columns: 1fr; gap: 2px; }
+  .el-name { align-self: center; min-width: 0; }
+  .el-sub { margin: 6px 0 0; font-weight: 600; }
+  .el-ship { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px 10px; margin: 0; display: grid; gap: 6px; }
+  .el-ship legend { padding: 0 4px; font-weight: 600; }
+  .el-check { display: flex; gap: 8px; align-items: center; color: var(--ink); flex-wrap: wrap; }
+  .linkish { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+  @media (max-width: 640px) {
+    .el-row, .el-row:has(select[name^=es]), .el-add { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .el-name { grid-column: 1 / -1; }
+  }
+</style>

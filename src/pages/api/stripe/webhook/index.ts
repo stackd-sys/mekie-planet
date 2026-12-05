@@ -62,6 +62,9 @@ export const POST: APIRoute = async ({ request }) => {
         /* o meio usado chega pelo charge.succeeded; aqui só se a página só oferecia um */
         const only = s.payment_method_types?.length === 1 ? s.payment_method_types[0] : '';
         await sql`update orders set payment_method = coalesce(nullif(${only}, ''), payment_method), stripe_payment_intent = coalesce(nullif(${typeof s.payment_intent === 'string' ? s.payment_intent : ''}, ''), stripe_payment_intent) where id = ${o.id}`;
+        /* a encomenda foi alterada depois de a página de pagamento ser criada: fica registado quanto pagou de facto */
+        const got = Math.round(Number(s.amount_total || 0)) / 100;
+        if (s.amount_total != null && Math.abs(got - Number(o.total)) >= 0.01) await sql`update orders set charged = ${got} where id = ${o.id}`;
         const paid = await setStatus(number, 'paga', 'stripe');
         await note(`Pagamento confirmado pela Stripe (${euro(s.amount_total)})`);
         await sendOrderPaid(paid);
@@ -70,7 +73,8 @@ export const POST: APIRoute = async ({ request }) => {
       await sql`update orders set payment_method = ${method} where id = ${o.id}`;
       await note('A aguardar pagamento por referência Multibanco');
     } else if (event.type === 'checkout.session.async_payment_failed' || event.type === 'checkout.session.expired') {
-      if (o.status === 'pendente') {
+      /* página antiga, fechada porque a encomenda foi alterada e já tem outra: não cancela */
+      if (o.status === 'pendente' && (!s.id || !o.stripe_session || s.id === o.stripe_session)) {
         await setStatus(number, 'cancelada', 'stripe');
         await note(event.type === 'checkout.session.expired' ? 'Pagamento não concluído (a página de pagamento expirou)' : 'Pagamento Multibanco não foi feito a tempo');
       }

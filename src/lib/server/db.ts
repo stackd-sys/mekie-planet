@@ -136,6 +136,8 @@ alter table orders add column if not exists gift_note text not null default '';
 /* pedido de avaliação: sai uma vez, uns dias depois da entrega, com um link pessoal */
 alter table orders add column if not exists review_token text not null default '';
 alter table orders add column if not exists review_asked_at timestamptz;
+/* encomenda alterada depois de paga: quanto o cliente pagou de facto (vazio = o total) */
+alter table orders add column if not exists charged numeric(10,2);
 /* avaliações dos clientes (com foto opcional): só aparecem no site depois de aprovadas no CRM */
 create table if not exists reviews (
   id serial primary key,

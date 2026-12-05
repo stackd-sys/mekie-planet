@@ -94,7 +94,7 @@ const periodName = month ? `${MONTHS[month - 1]} de ${year}` : `${year}`;
 /* vendas: encomendas pagas (pela data do pagamento), já sem o que foi reembolsado */
 const SALE = "status in ('paga','enviada','entregue','devolvida') and coalesce(paid_at, created_at) is not null";
 const orders = await sql<any[]>`
-  select number, source, coalesce(paid_at, created_at) as day, name, total, shipping, refunded, status
+  select number, source, coalesce(paid_at, created_at) as day, name, coalesce(charged, total) as total, shipping, refunded, status
   from orders
   where ${sql.unsafe(SALE)} and (coalesce(paid_at, created_at) at time zone 'Europe/Lisbon')::date >= ${from}::date
     and (coalesce(paid_at, created_at) at time zone 'Europe/Lisbon')::date < ${to}::date
@@ -145,9 +145,9 @@ const result = totalIncome - totalExpenses;
 /* resumo do ano, mês a mês */
 const yearSales = await sql<any[]>`
   select extract(month from (coalesce(paid_at, created_at) at time zone 'Europe/Lisbon'))::int as m,
-    sum(total - refunded) filter (where source = 'site') as online,
-    sum(total - refunded) filter (where source <> 'site') as offline,
-    sum(case when source = 'site' and total > refunded then total * 0.015 + 0.25 else 0 end) as fees
+    sum(coalesce(charged, total) - refunded) filter (where source = 'site') as online,
+    sum(coalesce(charged, total) - refunded) filter (where source <> 'site') as offline,
+    sum(case when source = 'site' and total > refunded then coalesce(charged, total) * 0.015 + 0.25 else 0 end) as fees
   from orders
   where ${sql.unsafe(SALE)} and extract(year from (coalesce(paid_at, created_at) at time zone 'Europe/Lisbon')) = ${year}
   group by 1`;

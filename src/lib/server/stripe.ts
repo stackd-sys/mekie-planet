@@ -65,6 +65,9 @@ export async function createCheckout(o: { number: string; email: string; total: 
 
 export const getSession = (id: string) => call('GET', `checkout/sessions/${encodeURIComponent(id)}`);
 
+/** Fecha uma página de pagamento que ainda não foi paga (ex.: a encomenda mudou de valor) */
+export const expireCheckout = (id: string) => call('POST', `checkout/sessions/${encodeURIComponent(id)}/expire`);
+
 /** Pagamento (payment intent) de uma encomenda: o guardado pelo webhook ou, nas antigas, o da página de pagamento. */
 export async function paymentIntentOf(o: { stripe_payment_intent?: string; stripe_session?: string }) {
   if (o.stripe_payment_intent) return o.stripe_payment_intent;

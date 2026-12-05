@@ -49,7 +49,7 @@ const [{ active }] = await sql<any[]>`select count(*)::int as active from subscr
 const today = new Date().toISOString().slice(0, 10);
 /* resultados de cada campanha: visitas ao site (contagem própria, com ou sem cookies) e encomendas pagas que vieram do email */
 const visitRows = await sql<any[]>`select dim, sum(n)::int as n from stats where metric = 'campanha' group by dim`;
-const orderRows = await sql<any[]>`select lower(utm->>'campaign') as c, count(*)::int as n, coalesce(sum(total - refunded), 0) as v from orders
+const orderRows = await sql<any[]>`select lower(utm->>'campaign') as c, count(*)::int as n, coalesce(sum(coalesce(charged, total) - refunded), 0) as v from orders
   where status in ('paga','enviada','entregue') and utm->>'campaign' is not null group by 1`;
 const results = campaigns.map((c) => {
   const sent = stats[c.id]?.n ?? 0;
