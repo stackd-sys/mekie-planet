@@ -27,7 +27,7 @@ type Campaign = {
   deadlines?: { title: Text; items: [Text, Text][] };
   giftCard?: Text;
   /* feira ou evento ao vivo: onde, quando, mapa, agenda e o que vão encontrar */
-  event?: { name: string; when: Text; where: string; maps: string; cal: string; find: [Text, Text][]; slugs: string[]; online: Text };
+  event?: { name: string; when: Text; hours?: Text; where: string; maps: string; cal: string; find: [Text, Text][]; slugs: string[]; online: Text };
 };
 
 export const campaigns: Campaign[] = [
@@ -211,6 +211,11 @@ export const campaigns: Campaign[] = [
     event: {
       name: 'ALLWays Xmas Factory',
       when: ['Agora, até terça, 8 de dezembro', 'Now, until Tuesday 8 December', 'Ahora, hasta el martes 8 de diciembre'],
+      hours: [
+        'sábado, domingo e terça (feriado), das 12h às 23h; segunda, das 17h às 23h',
+        'Saturday, Sunday and Tuesday (public holiday), 12:00 to 23:00; Monday, 17:00 to 23:00',
+        'sábado, domingo y martes (festivo), de 12:00 a 23:00; lunes, de 17:00 a 23:00',
+      ],
       where: 'Unicorn Factory Lisboa, Beato Innovation District, Lisboa',
       maps: 'https://www.google.com/maps/search/?api=1&query=Unicorn+Factory+Lisboa+Beato',
       cal: 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Mekie+na+ALLWays+Xmas+Factory&dates=20261205/20261209&location=Unicorn+Factory+Lisboa,+Beato&details=mekie-planet.com',
@@ -381,7 +386,7 @@ function eventHtml(c: Campaign, lang: Lang, leave: string, home: string, shopBtn
   const e = c.event!;
   const red = '#c8102e', ink = '#1f1f1f';
   const L = {
-    when: ['Quando', 'When', 'Cuándo'][i], where: ['Onde', 'Where', 'Dónde'][i],
+    when: ['Quando', 'When', 'Cuándo'][i], hours: ['Horário', 'Opening hours', 'Horario'][i], where: ['Onde', 'Where', 'Dónde'][i],
     cal: ['Guardar na agenda', 'Save to calendar', 'Guardar en la agenda'][i],
     find: ['O que vais encontrar', 'What you will find', 'Qué vas a encontrar'][i],
     shop: ['Ir à loja online', 'Go to the online shop', 'Ir a la tienda online'][i],
@@ -392,6 +397,7 @@ function eventHtml(c: Campaign, lang: Lang, leave: string, home: string, shopBtn
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;background:#fff6e8;border:2px solid ${ink};border-radius:8px"><tr><td style="padding:20px 20px 18px">
       <p style="margin:0 0 14px;font-size:20px;font-weight:bold;color:${red}">${escapeHtml(e.name)}</p>
       <p style="margin:0 0 10px;font-size:14.5px;line-height:1.5"><strong>${L.when}:</strong> ${escapeHtml(e.when[i])}</p>
+      ${e.hours ? `<p style="margin:0 0 10px;font-size:14.5px;line-height:1.5"><strong>${L.hours}:</strong> ${escapeHtml(e.hours[i])}</p>` : ''}
       <p style="margin:0 0 16px;font-size:14.5px;line-height:1.5"><strong>${L.where}:</strong> ${escapeHtml(e.where)}</p>
       <p style="margin:0;text-align:center">${pill(c.button[i], e.maps, red, '#ffffff')}${pill(L.cal, e.cal, '#ffffff', ink, ink)}</p>
     </td></tr></table>`;
