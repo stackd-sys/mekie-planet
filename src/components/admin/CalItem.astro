@@ -4,8 +4,9 @@
 import { CHANNEL, type PlanItem } from '../../data/marketing-plan';
 import { FORMAT_LABEL, type SocialPost } from '../../data/social-posts';
 
-type Props = { r: PlanItem & { done: boolean; auto?: boolean }; sp?: SocialPost; today: string };
-const { r, sp, today } = Astro.props;
+type Props = { r: PlanItem & { done: boolean; auto?: boolean; from?: string }; sp?: SocialPost; today: string; swap?: { id: string; label: string }[] };
+const { r, sp, today, swap = [] } = Astro.props;
+const fromLabel = r.from ? new Date(`${r.from.slice(0, 10)}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + ` ${r.from.slice(11)}` : '';
 const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(/^./, (c) => c.toUpperCase());
 const src = (file: string) => `/images/social/${file}`;
 const video = sp?.format === 'reel';
@@ -15,6 +16,7 @@ const video = sp?.format === 'reel';
     <span class="ci__chip" style={`background:${CHANNEL[r.channel].color}`}>{sp ? FORMAT_LABEL[sp.format] : CHANNEL[r.channel].label}{sp && sp.files.length > 1 && !video ? ` · ${sp.files.length}` : ''}</span>
     <strong>{fmtDay(r.date)}, {r.time}</strong>
     {sp && <span class="ci__ready">Pronto a publicar</span>}
+    {r.from && <span class="ci__moved">Mudado (era {fromLabel})</span>}
   </header>
   <h3>{r.title}</h3>
 
@@ -66,6 +68,45 @@ const video = sp?.format === 'reel';
       </form>
     )}
   </div>
+
+  {!r.auto && !r.done && (
+    <details class="ci__plan">
+      <summary>Mudar de dia ou trocar</summary>
+      <div class="ci__plan-body">
+        {r.date > today && (
+          <form method="post" class="inline">
+            <input type="hidden" name="id" value={r.id} />
+            <button class="btn small" name="action" value="today">Passar para hoje</button>
+          </form>
+        )}
+        <form method="post" class="ci__row">
+          <input type="hidden" name="id" value={r.id} />
+          <label>Dia<input type="date" name="date" value={r.date} required /></label>
+          <label>Hora<input type="time" name="time" value={r.time} required /></label>
+          <button class="btn ghost small" name="action" value="move">Guardar</button>
+        </form>
+        {swap.filter((o) => o.id !== r.id).length > 0 && (
+          <form method="post" class="ci__row">
+            <input type="hidden" name="id" value={r.id} />
+            <label style="flex:1 1 240px">Trocar de lugar com
+              <select name="other" required>
+                <option value="">Escolhe a publicação</option>
+                {swap.filter((o) => o.id !== r.id).map((o) => <option value={o.id}>{o.label}</option>)}
+              </select>
+            </label>
+            <button class="btn ghost small" name="action" value="swap">Trocar</button>
+          </form>
+        )}
+        {r.from && (
+          <form method="post" class="inline">
+            <input type="hidden" name="id" value={r.id} />
+            <button class="btn ghost small" name="action" value="reset">Voltar ao dia original ({fromLabel})</button>
+          </form>
+        )}
+        <p class="note" style="margin:0">Trocar dá a esta publicação o dia e a hora da outra, e à outra os desta.</p>
+      </div>
+    </details>
+  )}
 </article>
 
 <script>
@@ -129,6 +170,13 @@ const video = sp?.format === 'reel';
   .ci dd { margin: 0; }
   .ci__actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
   .ci__files { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ci__moved { font-size: 11.5px; color: #8a5a00; background: #fbf0d9; padding: 2px 8px; border-radius: 999px; }
+  .ci__plan { border-top: 1px solid var(--line); padding-top: 8px; font-size: 13px; }
+  .ci__plan summary { cursor: pointer; color: var(--soft); }
+  .ci__plan-body { display: grid; gap: 10px; margin-top: 10px; }
+  .ci__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+  .ci__row label { display: grid; gap: 4px; font-size: 12px; color: var(--soft); }
+  .ci__row select { max-width: 100%; }
   .ci__save { justify-self: start; }
   .ci__save[hidden] { display: none; }
   @media (max-width: 700px) {

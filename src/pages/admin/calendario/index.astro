@@ -16,23 +16,63 @@ const sql = await db();
 const f = await postForm(Astro);
 if (f) {
   const id = str(f, 'id', 40);
-  if (plan.some((p) => p.id === id)) {
-    if (str(f, 'action') === 'undo') await sql`delete from marketing_done where id = ${id}`;
-    else await sql`insert into marketing_done (id, by) values (${id}, ${Astro.locals.admin || ''}) on conflict (id) do nothing`;
+  const action = str(f, 'action');
+  const who = Astro.locals.admin || '';
+  const item = plan.find((p) => p.id === id);
+  let goTo = '';
+  if (item) {
+    const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+    const isTime = (t: string) => /^\d{2}:\d{2}$/.test(t);
+    const current = async (pid: string) => {
+      const [m] = await sql<any[]>`select date::text as date, time from marketing_moves where id = ${pid}`;
+      const p = plan.find((x) => x.id === pid)!;
+      return m ? { date: m.date, time: m.time } : { date: p.date, time: p.time };
+    };
+    const move = async (pid: string, date: string, time: string) => {
+      const p = plan.find((x) => x.id === pid)!;
+      if (p.date === date && p.time === time) await sql`delete from marketing_moves where id = ${pid}`;
+      else await sql`insert into marketing_moves (id, date, time, by) values (${pid}, ${date}, ${time}, ${who})
+        on conflict (id) do update set date = excluded.date, time = excluded.time, by = excluded.by, moved_at = now()`;
+    };
+    if (action === 'undo') await sql`delete from marketing_done where id = ${id}`;
+    else if (action === 'done') await sql`insert into marketing_done (id, by) values (${id}, ${who}) on conflict (id) do nothing`;
+    else if (action === 'move') {
+      const date = str(f, 'date', 10), time = str(f, 'time', 5) || item.time;
+      if (isDate(date) && isTime(time)) { await move(id, date, time); goTo = date; }
+    } else if (action === 'today') {
+      const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+      await move(id, today, (await current(id)).time); goTo = today;
+    } else if (action === 'swap') {
+      const other = str(f, 'other', 40);
+      if (other !== id && plan.some((p) => p.id === other)) {
+        const [a, b] = [await current(id), await current(other)];
+        await move(id, b.date, b.time); await move(other, a.date, a.time); goTo = b.date;
+      }
+    } else if (action === 'reset') {
+      await sql`delete from marketing_moves where id = ${id}`; goTo = item.date;
+    }
   }
-  return Astro.redirect(`${Astro.url.pathname}${Astro.url.search}#${id}`);
+  const u = new URL(Astro.url);
+  if (goTo) { u.searchParams.set('mes', goTo.slice(0, 7)); u.searchParams.set('dia', goTo); }
+  return Astro.redirect(`${u.pathname}${u.search}#${id}`);
 }
 const doneIds = new Set((await sql<any[]>`select id from marketing_done`).map((r) => r.id));
+/* mudanças de dia feitas no CRM ficam por cima do plano */
+const moves = new Map((await sql<any[]>`select id, date::text as date, time from marketing_moves`).map((m) => [m.id, m]));
+const planE: (PlanItem & { from?: string })[] = plan.map((p) => {
+  const m = moves.get(p.id);
+  return m ? { ...p, date: m.date, time: m.time, from: `${p.date} ${p.time}` } : p;
+});
 /* newsletters agendadas no CRM também aparecem no calendário */
 const sched = await sql<any[]>`select campaign, send_at, done_at from campaign_schedule`;
 
 const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
 const filter = Astro.url.searchParams.get('canal') || '';
-const months = [...new Set(plan.map((p) => p.date.slice(0, 7)))];
+const months = [...new Set(planE.map((p) => p.date.slice(0, 7)))].sort();
 const monthParam = Astro.url.searchParams.get('mes');
 const month = months.includes(monthParam ?? '') ? monthParam! : (months.find((m) => m >= today.slice(0, 7)) ?? months[0]);
 
-type Row = PlanItem & { done: boolean; auto?: boolean };
+type Row = PlanItem & { done: boolean; auto?: boolean; from?: string };
 const extra: Row[] = sched.map((s) => {
   const c = campaigns.find((x) => x.id === s.campaign);
   const d = new Date(s.send_at);
@@ -43,10 +83,13 @@ const extra: Row[] = sched.map((s) => {
     goal: 'Vendas', kpi: 'Resultados em Campanhas', done: Boolean(s.done_at), auto: true,
   };
 });
-const rows: Row[] = [...plan.map((p) => ({ ...p, done: doneIds.has(p.id) })), ...extra]
+const rows: Row[] = [...planE.map((p) => ({ ...p, done: doneIds.has(p.id) })), ...extra]
   .filter((p) => p.date.startsWith(month) && (!filter || p.channel === filter))
   .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 
+/* para "Trocar com": as publicações que ainda faltam fazer */
+const swapOptions = planE.filter((p) => !doneIds.has(p.id) && p.date >= today).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+  .map((p) => ({ id: p.id, label: `${new Date(`${p.date}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })} ${p.time} · ${p.title}` }));
 const view = Astro.url.searchParams.get('vista') === 'lista' ? 'lista' : 'mes';
 const sps = new Map(socialPosts.map((s) => [s.id, s]));
 const qs = (o: Record<string, string>) => { const u = new URLSearchParams({ vista: view, mes: month, ...(filter ? { canal: filter } : {}), ...o }); for (const [k, v] of [...u]) if (!v) u.delete(k); return `?${u}`; };
@@ -73,7 +116,7 @@ const daysWithItems = [...byDay.keys()];
 if (!daysWithItems.includes(selected)) daysWithItems.push(selected);
 
 /* resumo: o que é para hoje e quanto já foi feito */
-const all = plan.map((p) => ({ ...p, done: doneIds.has(p.id) }));
+const all = planE.map((p) => ({ ...p, done: doneIds.has(p.id) }));
 const todayItems = all.filter((p) => p.date === today);
 const late = all.filter((p) => p.date < today && !p.done);
 const progress = all.filter((p) => p.date.startsWith(month));
@@ -127,7 +170,7 @@ const progress = all.filter((p) => p.date.startsWith(month));
           <div class="dayview" data-dayview={d} hidden={d !== selected}>
             <h2>{fmtLong(d)}</h2>
             <div class="cal-list">
-              {(byDay.get(d) ?? []).map((r) => <CalItem r={r} sp={sps.get(r.id)} today={today}/>)}
+              {(byDay.get(d) ?? []).map((r) => <CalItem r={r} sp={sps.get(r.id)} today={today} swap={swapOptions} />)}
               {!(byDay.get(d) ?? []).length && <p class="card empty">Nada planeado para este dia.</p>}
             </div>
           </div>
@@ -139,7 +182,7 @@ const progress = all.filter((p) => p.date.startsWith(month));
       {weeks.map((w) => (
         <section>
           <h2 class="cal-week">Semana de {fmtWeek(w)}</h2>
-          <div class="cal-list">{rows.filter((r) => weekOf(r.date) === w).map((r) => <CalItem r={r} sp={sps.get(r.id)} today={today}/>)}</div>
+          <div class="cal-list">{rows.filter((r) => weekOf(r.date) === w).map((r) => <CalItem r={r} sp={sps.get(r.id)} today={today} swap={swapOptions} />)}</div>
         </section>
       ))}
       {!rows.length && <p class="card empty">Nada planeado para este filtro.</p>}

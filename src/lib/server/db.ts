@@ -93,6 +93,14 @@ create table if not exists marketing_done (
   done_at timestamptz not null default now(),
   by text not null default ''
 );
+/* calendário de marketing: publicações mudadas de dia ou de hora no CRM (por cima do que está no código) */
+create table if not exists marketing_moves (
+  id text primary key,
+  date date not null,
+  time text not null,
+  by text not null default '',
+  moved_at timestamptz not null default now()
+);
 /* dívidas e empréstimos da marca (não contam nas despesas): o valor em dívida e os pagamentos que o vão abatendo */
 create table if not exists finance_debts (
   id serial primary key,
