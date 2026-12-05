@@ -44,6 +44,11 @@ const video = sp?.format === 'reel';
     </dl>
   )}
 
+  {sp && (
+    <button type="button" class="btn ci__save" hidden data-save={JSON.stringify(sp.files.map((f) => ({ url: src(f), name: `mekie-${sp.date}-${f}` })))}>
+      {video ? 'Guardar vídeo e capa nas Fotos' : sp.files.length > 1 ? `Guardar as ${sp.files.length} imagens nas Fotos` : 'Guardar nas Fotos'}
+    </button>
+  )}
   <div class="ci__actions">
     <div class="ci__files">
       {sp?.files.map((file, i) => (
@@ -62,6 +67,45 @@ const video = sp?.format === 'reel';
     )}
   </div>
 </article>
+
+<script>
+  /* Guardar nas Fotos: no iPhone, um link de download vai para a app Ficheiros. O menu de partilha do sistema
+     (com os ficheiros já carregados) tem "Guardar imagem" e "Guardar vídeo", que vão direto para a galeria.
+     Os ficheiros são carregados quando o post aparece no ecrã, para a partilha abrir logo ao tocar. */
+  type Item = { url: string; name: string };
+  const cache = new Map<HTMLButtonElement, Promise<File[]>>();
+  const load = (b: HTMLButtonElement) => {
+    if (!cache.has(b)) {
+      const items: Item[] = JSON.parse(b.dataset.save || '[]');
+      cache.set(b, Promise.all(items.map(async (it) => {
+        const blob = await (await fetch(it.url)).blob();
+        return new File([blob], it.name, { type: blob.type || (it.name.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg') });
+      })));
+    }
+    return cache.get(b)!;
+  };
+  const probe = new File([new Blob(['x'], { type: 'image/jpeg' })], 'x.jpg', { type: 'image/jpeg' });
+  if (navigator.canShare?.({ files: [probe] })) {
+    const io = 'IntersectionObserver' in window ? new IntersectionObserver((list) => list.forEach((e) => { if (e.isIntersecting) { load(e.target as HTMLButtonElement).catch(() => {}); io!.unobserve(e.target); } }), { rootMargin: '300px' }) : null;
+    document.querySelectorAll<HTMLButtonElement>('[data-save]').forEach((b) => {
+      b.hidden = false;
+      io?.observe(b);
+      const label = b.textContent || '';
+      b.addEventListener('click', async () => {
+        try {
+          b.textContent = 'A preparar…';
+          const files = await load(b);
+          b.textContent = label;
+          await navigator.share({ files });
+        } catch (e) {
+          /* se o iPhone recusar por ter demorado a carregar, os ficheiros já ficaram prontos: basta tocar outra vez */
+          b.textContent = (e as Error).name === 'NotAllowedError' ? 'Pronto. Toca outra vez' : label;
+          if ((e as Error).name !== 'NotAllowedError' && (e as Error).name !== 'AbortError') b.textContent = 'Não deu. Usa os links abaixo';
+        }
+      });
+    });
+  }
+</script>
 
 <style>
   .ci { display: grid; gap: 10px; scroll-margin-top: 20px; }
@@ -85,6 +129,8 @@ const video = sp?.format === 'reel';
   .ci dd { margin: 0; }
   .ci__actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
   .ci__files { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ci__save { justify-self: start; }
+  .ci__save[hidden] { display: none; }
   @media (max-width: 700px) {
     .ci__media img { height: 190px; }
     .ci__media.is-tall img, .ci__media video { height: 300px; }
