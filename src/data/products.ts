@@ -262,6 +262,12 @@ const scrunchieRosa: ProductDetails = {
   composition: ['59% nylon, 41% poliéster'],
 };
 
+/* feito com o mesmo fio do scrunchie personalizado: corpo Lima e rebordo Branco */
+const scrunchieLima: ProductDetails = {
+  features: ['Feito à mão em crochet', 'Corpo lima com rebordo branco'],
+  composition: scrunchieCustom.composition,
+};
+
 const scrunchieDourado: ProductDetails = {
   features: ['Feito à mão em crochet'],
   composition: ['98% algodão, 2% fibra metalizada'],
@@ -653,6 +659,21 @@ export const allProducts: Product[] = [
     madeToOrderDays: 10,
     images: [img('scrunchie-dourado-1'), look('scrunchie-dourado-tote'), look('sweat-planetas-black-scrunchie')],
     details: scrunchieDourado,
+    description: '',
+  },
+  {
+    id: 9022,
+    slug: 'scrunchie-lima',
+    badge: 'Novidade',
+    name: 'Scrunchie Mekie',
+    category: 'scrunchies',
+    color: 'Lima',
+    regularPrice: 15,
+    price: 15,
+    stock: 1,
+    madeToOrderDays: 10,
+    images: [img('scrunchie-lima-1')],
+    details: scrunchieLima,
     description: '',
   },
   {
