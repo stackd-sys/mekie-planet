@@ -8,6 +8,7 @@ const t = useT(lang);
 ---
 <Base title={t('ok.title')} noindex popup={false}>
   <section class="container ok">
+    <img class="ok__mascot" src="/images/site/mascote-cogumelos.png" alt="" width="122" height="168" />
     <p class="eyebrow ok__kicker">{t('ok.thanks')}</p>
     <h1 class="display ok__title" data-title>{t('ok.heading')}</h1>
     <p class="ok__num" data-ok-num hidden set:html={t('ok.number')} />
@@ -56,6 +57,7 @@ const t = useT(lang);
 <style>
   .ok { max-width: 640px; padding-top: clamp(48px, 8vw, 110px); padding-bottom: clamp(56px, 8vw, 110px); }
   .ok__kicker { font-size: 11px; color: var(--ink-soft); margin: 0; }
+  .ok__mascot { width: 76px; height: auto; margin-bottom: 14px; transform: rotate(-6deg); }
   .ok__title { font-size: clamp(30px, 4vw, 48px); margin: 12px 0 22px; }
   .ok p { font-size: 15.5px; line-height: 1.7; margin: 0 0 14px; }
   .ok .pill { margin-top: 14px; }

@@ -70,6 +70,7 @@ const bagCustom = bags.find((p) => p.customizable);
 <Base overlayHeader popup perks={false}>
   <section class:list={['hero', { 'hero--hw': hw }]}>
     <Img class="hero__img" src="/images/site/hero.webp" largeW={1536} sizes="100vw" alt={t('hero.alt')} width="1536" height="1024" fetchpriority="high" />
+    {!hw && <video class="hero__video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" data-hero-video data-desktop="/videos/hero-desktop.mp4" data-mobile="/videos/hero-mobile.mp4"></video>}
     <div class="hero__shade"></div>
     {hw && <HalloweenFx />}
     <div class="hero__content">
@@ -81,7 +82,7 @@ const bagCustom = bags.find((p) => p.customizable);
     </div>
   </section>
 
-  <section class="perks-top" aria-label={t('perks')}>
+  <section class="perks-top arcs" aria-label={t('perks')}>
     <ul class="perks-top__in container">
       <li><Icon name="truck" size={18} /><span><strong>{t('perk.free')}</strong> {t('perk.freeSub', { n: amount(site.freeShippingFrom, lang) }).replace(/^./, (c) => c.toLowerCase())}</span></li>
       <li><Icon name="send" size={18} /><span><strong>{t('perk.days', { n: site.deliveryDays })}</strong></span></li>
@@ -92,7 +93,7 @@ const bagCustom = bags.find((p) => p.customizable);
   {promoActive() && <PromoBanner />}
 
   {xmas && (
-    <section class="xm section" id="prendas" aria-labelledby="xm-title">
+    <section class="xm section arcs" id="prendas" aria-labelledby="xm-title">
       <div class="container">
         <div class="xm__head">
           <p class="eyebrow">{t('xmas.kicker')}</p>
@@ -101,7 +102,7 @@ const bagCustom = bags.find((p) => p.customizable);
         </div>
         <div class:list={['xm__grid', { 'xm__grid--late': xmas === 'cartao' }]}>
           {xmas === 'encomendar' && gifts.map((g) => (
-            <div class="xm__col">
+            <div class="xm__col stitched">
               <h3 class="xm__colTitle">{g.title}</h3>
               <ul class="xm__list">
                 {g.items.map((p) => (
@@ -113,7 +114,7 @@ const bagCustom = bags.find((p) => p.customizable);
               </ul>
             </div>
           ))}
-          <a href={h('/cartao-presente/')} class="xm__card">
+          <a href={h('/cartao-presente/')} class="xm__card stitched">
             <Img src={giftImage(giftCard.values[1], lang)} sizes="(max-width: 800px) 60vw, 240px" alt="" width="600" height="600" loading="lazy" />
             <span class="xm__cardTitle">{t('xmas.card')}</span>
             <span class="xm__cardText">{t('xmas.cardText', { from: amount(giftCard.values[0], lang), to: amount(giftCard.values.at(-1)!, lang) })}</span>
@@ -126,7 +127,7 @@ const bagCustom = bags.find((p) => p.customizable);
   )}
 
   {bags.length > 0 && (
-    <section class="novo">
+    <section class="novo arcs">
       <div class="novo__in">
       <a href={h('/loja/malas/')} class="novo__media" tabindex="-1" aria-hidden="true">
         <Img src="/images/products/mala-personalizada-1.webp" sizes="(max-width: 800px) 90vw, 45vw" alt="" width="1200" height="1200" loading="lazy" />
@@ -211,6 +212,9 @@ const bagCustom = bags.find((p) => p.customizable);
     background: #1d2318;
   }
   .hero :global(.hero__img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+  /* vídeo por cima da foto: só entra quando já está a tocar, e nunca com movimento reduzido ou poupança de dados */
+  .hero__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; opacity: 0; transition: opacity .8s ease; }
+  .hero__video.is-on { opacity: 1; }
   .hero__shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,.1) 30%, rgba(0,0,0,.15) 55%, rgba(0,0,0,.55) 100%); }
   .hero__content {
     position: absolute; left: 0; right: 0; bottom: clamp(44px, 8vh, 80px);
@@ -232,7 +236,7 @@ const bagCustom = bags.find((p) => p.customizable);
   .hero__cta--ghost:hover { background: #fff; color: var(--ink); }
 
   /* garantias logo a seguir à foto */
-  .perks-top { background: var(--ink); color: #fff; }
+  .perks-top { background: var(--ink); color: #fff; --arc: rgba(255,255,255,.07); }
   .perks-top__in { list-style: none; margin: 0 auto; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 40px; padding-top: 14px; padding-bottom: 14px; font-size: 13px; }
   .perks-top li { display: flex; align-items: center; gap: 10px; }
   .perks-top strong { font-weight: 600; }
@@ -243,13 +247,13 @@ const bagCustom = bags.find((p) => p.customizable);
   }
 
   /* Natal */
-  .xm { background: #f6efe3; }
+  .xm { background: #f6efe3; --arc: rgba(120, 80, 30, .07); }
   .xm__head { max-width: 640px; margin-bottom: clamp(24px, 3vw, 40px); }
   .xm__title { margin: 6px 0 10px; font-size: clamp(30px, 4.6vw, 56px); line-height: 1.02; }
   .xm__lead { margin: 0; color: var(--ink-soft); font-size: 15px; line-height: 1.55; }
   .xm__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, .9fr); gap: 16px; align-items: stretch; }
   .xm__grid--late { grid-template-columns: minmax(0, 420px); }
-  .xm__col { background: #fff; border-radius: 16px; padding: 18px; }
+  .xm__col { background: #fff; border-radius: 16px; padding: 22px; }
   .xm__colTitle { margin: 0 0 12px; font-family: var(--font-display); font-size: 20px; }
   .xm__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .xm__item { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; padding: 6px; margin: 0 -6px; border-radius: 10px; color: inherit; text-decoration: none; transition: background .2s; }
@@ -258,7 +262,7 @@ const bagCustom = bags.find((p) => p.customizable);
   .xm__item > span { display: grid; font-size: 13.5px; line-height: 1.3; }
   .xm__color { color: var(--ink-soft); font-size: 12.5px; }
   .xm__price { font-weight: 600; margin-top: 2px; }
-  .xm__card { display: grid; align-content: start; justify-items: start; gap: 8px; background: var(--ink); color: #fff; border-radius: 16px; padding: 18px; text-decoration: none; }
+  .xm__card { --stitch-color: rgba(255,255,255,.35); display: grid; align-content: start; justify-items: start; gap: 8px; background: var(--ink); color: #fff; border-radius: 16px; padding: 22px; text-decoration: none; }
   .xm__card :global(img) { width: 100%; height: auto; border-radius: 10px; }
   .xm__cardTitle { font-family: var(--font-display); font-size: 20px; margin-top: 6px; }
   .xm__cardText { font-size: 13.5px; line-height: 1.5; color: rgba(255,255,255,.75); }
@@ -280,7 +284,7 @@ const bagCustom = bags.find((p) => p.customizable);
   .center { display: flex; justify-content: center; margin-top: 44px; }
 
   /* Novidade */
-  .novo { background: #f3ecdf; }
+  .novo { background: #f3ecdf; --arc: rgba(120, 80, 30, .07); }
   .novo__in {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center;
     gap: clamp(20px, 4vw, 64px); max-width: 1200px; margin: 0 auto;
@@ -357,3 +361,16 @@ const bagCustom = bags.find((p) => p.customizable);
   }
   @media (prefers-reduced-motion: reduce) { .hero__content { animation: none; } }
 </style>
+
+<script>
+  const v = document.querySelector<HTMLVideoElement>('[data-hero-video]');
+  const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+  if (v && !matchMedia('(prefers-reduced-motion: reduce)').matches && !nav.connection?.saveData) {
+    v.src = matchMedia('(max-width: 700px)').matches ? v.dataset.mobile! : v.dataset.desktop!;
+    v.addEventListener('playing', () => v.classList.add('is-on'), { once: true });
+    const go = () => v.play().catch(() => {});
+    /* só toca enquanto se vê; depois de a página carregar, para não atrasar a foto */
+    new IntersectionObserver(([e]) => (e.isIntersecting ? go() : v.pause())).observe(v);
+    if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
+  }
+</script>

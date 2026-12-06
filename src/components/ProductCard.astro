@@ -7,6 +7,7 @@ import { shop } from '../i18n/data';
 import { ratingOf } from '../data/reviews';
 import Stars from './Stars.astro';
 import { promo, promoActive, kindOf } from '../data/promo';
+import { bordados } from '../data/bordados';
 interface Props { product: Product; eager?: boolean }
 const lang = langOf(Astro.url.pathname);
 const t = useT(lang);
@@ -32,6 +33,18 @@ const cutout = /\/products\/.+-1\.webp$/.test(p.images[0]);
 /* segunda foto: aparece ao passar o rato; no telemóvel desliza-se para o lado */
 const alt = p.images[1];
 const altCutout = alt ? /\/products\/.+\.webp$/.test(alt) && !/lookbook/.test(alt) : false;
+/* bordado de perto (só no computador): a mesma foto, original, aproximada ao sítio do bordado.
+   Cartão 4:5 com 6% de margem; a foto fica centrada e com a largura toda (quadrada ou 4:5). */
+const zoomKey = p.images[0].split('/').pop()!.replace(/\.webp$/, '');
+const bz = cutout ? bordados[zoomKey] : undefined;
+const zoom = (() => {
+  if (!bz) return null;
+  const [fx, fy, z] = bz;
+  const ratio = /tshirt-/.test(zoomKey) ? 1.25 : 1;
+  const w = Math.min(0.88, 1.13 / ratio), hgt = w * ratio;
+  const x = 0.06 + (0.88 - w) / 2 + fx * w, y = 0.06 + (1.13 - hgt) / 2 + fy * hgt;
+  return `--zx:${(x * 100).toFixed(1)}%;--zy:${(y / 1.25 * 100).toFixed(1)}%;--z:${z}`;
+})();
 ---
 <article class="card" data-card data-product={cartData}>
   <div class="card__media">
@@ -41,6 +54,7 @@ const altCutout = alt ? /\/products\/.+\.webp$/.test(alt) && !/lookbook/.test(al
         <Img src={p.images[0]} sizes={sizes} alt={`${p.name} ${p.color}`} width="600" height="750" loading={eager ? 'eager' : 'lazy'} class:list={['card__img', { 'card__img--photo': !cutout }]} />
         {alt && <Img src={alt} sizes={sizes} alt="" width="600" height="750" loading="lazy" class:list={['card__img', 'card__img--alt', { 'card__img--photo': !altCutout }]} />}
       </span>
+      {zoom && <img src={p.images[0]} alt="" width="600" height="750" loading="lazy" decoding="async" class="card__img card__zoom" style={zoom} aria-hidden="true" />}
     </a>
     {alt && <span class="card__dots" aria-hidden="true"><i class="is-on"></i><i></i></span>}
     <div class="quick" aria-label={t('card.addTo', { name: p.name })}>
@@ -99,7 +113,13 @@ const altCutout = alt ? /\/products\/.+\.webp$/.test(alt) && !/lookbook/.test(al
     .card__media:hover .card__img { transform: scale(1.03); }
     .card__media:hover .card__track--two .card__img:not(.card__img--alt) { opacity: 0; }
     .card__media:hover .card__img--alt { opacity: 1; }
+    /* com bordado: aproxima-se do bordado em vez de mostrar a segunda foto */
+    .card__zoom { opacity: 0; z-index: 1; transform-origin: var(--zx) var(--zy); transform: none; transition: opacity .35s var(--ease), transform .9s var(--ease); }
+    .card__media:hover .card__zoom { opacity: 1; transform: translate(calc(50% - var(--zx)), calc(40% - var(--zy))) scale(var(--z)); }
+    .card__media:has(.card__zoom):hover .card__img--alt { opacity: 0; }
+    .card__media:has(.card__zoom):hover .card__track .card__img { opacity: 0; transform: none; }
   }
+  @media (hover: none) { .card__zoom { display: none; } }
   /* telemóvel: desliza para o lado, com dois pontos a indicar a foto */
   @media (hover: none) {
     .card__track--two { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -145,6 +165,14 @@ const altCutout = alt ? /\/products\/.+\.webp$/.test(alt) && !/lookbook/.test(al
   }
 
   .card__body { padding-top: 16px; display: grid; gap: 4px; justify-items: center; }
+  /* preço numa etiqueta de papel pardo, como as do varão da página inicial */
+  .card__body .price {
+    position: relative; margin: 4px 0 2px; padding: 4px 10px 3px 17px;
+    background: #e9dcc4; color: #3d3223; font-weight: 600; font-size: 12.5px; letter-spacing: .01em;
+    border-radius: 2px 6px 6px 2px; box-shadow: 0 1px 2px rgba(0, 0, 0, .14); transform: rotate(-2deg);
+  }
+  .card__body .price::before { content: ''; position: absolute; left: 7px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+  .card__body .price del { color: #8a7a62; font-weight: 400; }
   .card__title { margin: 0; font-size: 13.5px; font-weight: 500; }
   .card__meta { margin: 8px 0 0; font-size: 10px; color: var(--ink-soft); }
   .card__vol { margin: 4px 0 0; font-size: 10px; font-weight: 700; color: #e10600; }

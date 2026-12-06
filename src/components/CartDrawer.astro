@@ -27,6 +27,7 @@ import { promoActive } from '../data/promo';
     <AddOns />
 
     <div class="drawer__empty" data-cart-empty>
+      <img class="drawer__mascot" src="/images/site/mascote-cogumelos.png" alt="" width="122" height="168" loading="lazy" />
       <p>{t('cart.empty')}</p>
       <a href={href(lang, '/loja/')} class="pill">{t('cart.toShop')}</a>
     </div>
@@ -75,6 +76,9 @@ import { promoActive } from '../data/promo';
   .drawer__pay li { font-size: 9.5px; font-weight: 600; border: 1px solid var(--line); background: var(--surface); border-radius: 3px; padding: 3px 6px; }
   .drawer__empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; }
   .drawer__empty p { margin: 0; }
+  .drawer__mascot { width: 84px; height: auto; transform: rotate(-6deg); animation: mascot-bob 3.2s ease-in-out infinite; }
+  @keyframes mascot-bob { 50% { transform: rotate(-2deg) translateY(-4px); } }
+  @media (prefers-reduced-motion: reduce) { .drawer__mascot { animation: none; } }
   .drawer__foot { padding: 20px 24px 24px; border-top: 1px solid var(--line); display: grid; gap: 12px; }
   .drawer__row { display: flex; justify-content: space-between; align-items: center; }
   .drawer__note { margin: 0; font-size: 12px; color: var(--ink-soft); }

@@ -116,3 +116,23 @@ textarea.field { height: auto; padding: 12px 14px; min-height: 110px; resize: ve
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1; transform: none; transition: none; }
 }
+
+/* Padrão de arcos da Mekie (o mesmo das stories do Instagram). Usa-se com class="arcs" e a cor em --arc. */
+.arcs { position: relative; isolation: isolate; }
+.arcs::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--arc, rgba(0, 0, 0, .06));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20' viewBox='0 0 40 20'%3E%3Cpath d='M0 0a20 20 0 0 1 40 0M8 0a12 12 0 0 1 24 0M14 0a6 6 0 0 1 12 0M-20 10a20 20 0 0 1 40 0M-12 10a12 12 0 0 1 24 0M-6 10a6 6 0 0 1 12 0M20 10a20 20 0 0 1 40 0M28 10a12 12 0 0 1 24 0M34 10a6 6 0 0 1 12 0M0 20a20 20 0 0 1 40 0M8 20a12 12 0 0 1 24 0M14 20a6 6 0 0 1 12 0M-20 30a20 20 0 0 1 40 0M-12 30a12 12 0 0 1 24 0M-6 30a6 6 0 0 1 12 0M20 30a20 20 0 0 1 40 0M28 30a12 12 0 0 1 24 0M34 30a6 6 0 0 1 12 0M0 40a20 20 0 0 1 40 0M8 40a12 12 0 0 1 24 0M14 40a6 6 0 0 1 12 0M-20 50a20 20 0 0 1 40 0M-12 50a12 12 0 0 1 24 0M-6 50a6 6 0 0 1 12 0M20 50a20 20 0 0 1 40 0M28 50a12 12 0 0 1 24 0M34 50a6 6 0 0 1 12 0' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E") 0 0 / 80px 40px repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20' viewBox='0 0 40 20'%3E%3Cpath d='M0 0a20 20 0 0 1 40 0M8 0a12 12 0 0 1 24 0M14 0a6 6 0 0 1 12 0M-20 10a20 20 0 0 1 40 0M-12 10a12 12 0 0 1 24 0M-6 10a6 6 0 0 1 12 0M20 10a20 20 0 0 1 40 0M28 10a12 12 0 0 1 24 0M34 10a6 6 0 0 1 12 0M0 20a20 20 0 0 1 40 0M8 20a12 12 0 0 1 24 0M14 20a6 6 0 0 1 12 0M-20 30a20 20 0 0 1 40 0M-12 30a12 12 0 0 1 24 0M-6 30a6 6 0 0 1 12 0M20 30a20 20 0 0 1 40 0M28 30a12 12 0 0 1 24 0M34 30a6 6 0 0 1 12 0M0 40a20 20 0 0 1 40 0M8 40a12 12 0 0 1 24 0M14 40a6 6 0 0 1 12 0M-20 50a20 20 0 0 1 40 0M-12 50a12 12 0 0 1 24 0M-6 50a6 6 0 0 1 12 0M20 50a20 20 0 0 1 40 0M28 50a12 12 0 0 1 24 0M34 50a6 6 0 0 1 12 0' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E") 0 0 / 80px 40px repeat;
+}
+
+/* Pontos de bordado: linhas a tracejado como uma costura. .stitch-top desenha a linha por cima do bloco;
+   .stitched desenha a costura por dentro do contorno de um cartão. */
+:root { --stitch-color: rgba(31, 31, 31, .28); }
+.stitch-top { position: relative; }
+.stitch-top::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; pointer-events: none;
+  background: repeating-linear-gradient(90deg, var(--stitch-color) 0 7px, transparent 7px 12px);
+  border-radius: 2px;
+}
+.stitched { outline: 1.5px dashed var(--stitch-color); outline-offset: -9px; }
+.pill:hover, .pill:focus-visible { outline: 1.5px dashed currentColor; outline-offset: -6px; }

@@ -6,7 +6,10 @@ import { useT } from '../i18n/ui';
 ---
 <Base title="404" noindex>
   <section class="container nf">
-    <p class="display nf__code">404</p>
+    <div class="nf__head">
+      <p class="display nf__code">404</p>
+      <img class="nf__mascot" src="/images/site/mascote-esqueleto.png" alt="" width="139" height="148" />
+    </div>
     {langs.map((l) => {
       const t = useT(l);
       return (
@@ -27,7 +30,9 @@ import { useT } from '../i18n/ui';
 </script>
 <style>
   .nf { min-height: 60vh; display: grid; place-content: center; justify-items: center; gap: 16px; text-align: center; }
+  .nf__head { position: relative; }
   .nf__code { font-size: clamp(90px, 18vw, 200px); margin: 0; }
+  .nf__mascot { position: absolute; right: -12%; top: -14%; width: clamp(64px, 9vw, 110px); height: auto; transform: rotate(9deg); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
   .nf__msg { display: grid; justify-items: center; }
   .nf__msg[hidden] { display: none; }
   .nf p:not(.nf__code) { margin: 0 0 12px; color: var(--ink-soft); }
