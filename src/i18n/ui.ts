@@ -264,6 +264,8 @@ const dict = {
   /* Produto */
   'p.image': ['{name}, imagem {i} de {n}', '{name}, image {i} of {n}', '{name}, imagen {i} de {n}'],
   'p.ref': ['Ref.', 'Ref.', 'Ref.'],
+  'p.handmade': ['Feito à mão · na Ericeira · ', 'Handmade · in Ericeira · ', 'Hecho a mano · en Ericeira · '],
+  'p.handmade.alt': ['Feito à mão na Ericeira', 'Handmade in Ericeira', 'Hecho a mano en Ericeira'],
   'p.review1': ['1 opinião', '1 review', '1 opinión'],
   'p.reviews': ['{n} opiniões', '{n} reviews', '{n} opiniones'],
   'p.freeShip': ['Portes grátis em Portugal', 'Free shipping in Portugal', 'Envío gratis en Portugal'],
@@ -471,6 +473,7 @@ const dict = {
   /* Encomenda recebida */
   'ok.title': ['Encomenda recebida', 'Order received', 'Pedido recibido'],
   'ok.thanks': ['Obrigado', 'Thank you', 'Gracias'],
+  'ok.label': ['Feito para', 'Made for', 'Hecho para'],
   'ok.heading': ['Recebemos a tua encomenda', 'We got your order', 'Hemos recibido tu pedido'],
   'ok.number': ['Número da encomenda: <strong data-n></strong> · Total: <strong data-t></strong>', 'Order number: <strong data-n></strong> · Total: <strong data-t></strong>', 'Número de pedido: <strong data-n></strong> · Total: <strong data-t></strong>'],
   'ok.paid1': ['Assim que o pagamento ficar confirmado, recebes um email com o resumo. Depois preparamos tudo e avisamos-te quando a encomenda seguir pelos CTT.', 'As soon as the payment is confirmed, you will get an email with the summary. Then we get everything ready and let you know when your order ships.', 'En cuanto se confirme el pago, recibirás un email con el resumen. Después lo preparamos todo y te avisamos cuando salga el pedido.'],

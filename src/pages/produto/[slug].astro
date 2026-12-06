@@ -90,6 +90,8 @@ const optOf = (o: typeof p) => ({
 const yarnLabel = (c: (typeof yarnColors)[number]) => (c.code ? `${c.code} ${trYarn(c.name, lang)}` : trYarn(c.name, lang));
 const reviewCount = (n: number) => (n === 1 ? t('p.review1') : t('p.reviews', { n }));
 /* Pré-visualização do scrunchie: folhos à volta de um aro */
+/* Peças de crochet feitas à mão por nós: levam o selo na galeria */
+const handmade = ['scrunchies', 'malas'].includes(p.category);
 const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test(src);
 ---
 <Base title={fullName(p)} description={`${productSummary(p)} ${money(p.price, lang)}. ${t('meta.ship')}`} image={p.images[1] ?? p.images[0]} ogType="product">
@@ -113,6 +115,21 @@ const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test
         </div>
       )}
       <p class="gallery__ref eyebrow">{t('p.ref')} {p.id}</p>
+      {handmade && (
+        <svg class="seal" viewBox="0 0 120 120" role="img" aria-label={t('p.handmade.alt')}>
+          <defs><path id="seal-ring" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0" /></defs>
+          <circle cx="60" cy="60" r="58" class="seal__bg" />
+          <circle cx="60" cy="60" r="53" class="seal__stitch" />
+          <g class="seal__spin">
+            <text class="seal__text"><textPath href="#seal-ring" textLength="272" lengthAdjust="spacing">{t('p.handmade')}</textPath></text>
+          </g>
+          <g class="seal__yarn" transform="translate(60 60)">
+            <circle r="17" />
+            <path d="M-15 -8 C-4 -2 4 -2 15 -8 M-17 2 C-5 9 5 9 17 2 M-11 13 C-3 16 3 16 11 13 M-6 -16 C-12 -4 -12 6 -6 16" />
+            <path d="M14 10 C22 16 28 12 30 20" />
+          </g>
+        </svg>
+      )}
     </div>
 
     <div class="info">
@@ -616,6 +633,16 @@ const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test
   .gallery__item--cover img { object-fit: cover; padding: 0; }
   .gallery__item:not(.gallery__item--cover):not(.gallery__item--lead) img { padding: 8%; }
   .gallery__dots { display: none; }
+  .gallery { position: relative; }
+  /* selo das peças feitas à mão: um carimbo redondo que roda devagar */
+  .seal { position: absolute; top: clamp(10px, 2vw, 24px); right: clamp(10px, 2vw, 24px); z-index: 2; width: clamp(92px, 10vw, 128px); height: auto; transform: rotate(-10deg); pointer-events: none; }
+  .seal__bg { fill: var(--tone-ink, #c8102e); }
+  .seal__stitch { fill: none; stroke: rgba(255, 246, 232, .55); stroke-width: 1.4; stroke-dasharray: 4 3; }
+  .seal__text { fill: #fff6e8; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .seal__spin { transform-origin: 60px 60px; animation: sealSpin 28s linear infinite; }
+  .seal__yarn { fill: none; stroke: #fff6e8; stroke-width: 2; stroke-linecap: round; }
+  @keyframes sealSpin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .seal__spin { animation: none; } }
   .gallery__ref { margin: 20px 0 0; font-size: 10px; color: var(--ink-soft); }
 
   .info { position: sticky; top: 130px; align-self: start; padding: clamp(8px, 2vw, 32px) 0 24px; max-width: 440px; }

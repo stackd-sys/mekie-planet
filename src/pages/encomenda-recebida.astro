@@ -8,7 +8,14 @@ const t = useT(lang);
 ---
 <Base title={t('ok.title')} noindex popup={false}>
   <section class="container ok">
-    <img class="ok__mascot" src="/images/site/mascote-cogumelos.png" alt="" width="122" height="168" />
+    <div class="ok__top">
+      <img class="ok__mascot" src="/images/site/mascote-cogumelos.png" alt="" width="122" height="168" />
+      <p class="ok__label" data-ok-label hidden>
+        <span class="ok__labelSmall">{t('ok.label')}</span>
+        <span class="ok__labelName" data-ok-name></span>
+        <span class="ok__labelBrand">MEKIE</span>
+      </p>
+    </div>
     <p class="eyebrow ok__kicker">{t('ok.thanks')}</p>
     <h1 class="display ok__title" data-title>{t('ok.heading')}</h1>
     <p class="ok__num" data-ok-num hidden set:html={t('ok.number')} />
@@ -31,6 +38,13 @@ const t = useT(lang);
   const q = new URLSearchParams(location.search);
   const n = q.get('n'), t = q.get('t') || '';
   const paid = q.get('pago') === '1';
+  /* etiqueta bordada com o nome de quem comprou (guardado no checkout, só neste separador) */
+  let nome = '';
+  try { nome = sessionStorage.getItem('mekie-nome') || ''; } catch {}
+  if (n && nome) {
+    document.querySelector('[data-ok-name]')!.textContent = nome;
+    document.querySelector<HTMLElement>('[data-ok-label]')!.hidden = false;
+  }
   if (n) {
     document.querySelector('[data-n]')!.textContent = n;
     document.querySelector('[data-t]')!.textContent = /€/.test(t) ? t : money(Number(t));
@@ -57,7 +71,24 @@ const t = useT(lang);
 <style>
   .ok { max-width: 640px; padding-top: clamp(48px, 8vw, 110px); padding-bottom: clamp(56px, 8vw, 110px); }
   .ok__kicker { font-size: 11px; color: var(--ink-soft); margin: 0; }
-  .ok__mascot { width: 76px; height: auto; margin-bottom: 14px; transform: rotate(-6deg); }
+  .ok__top { display: flex; align-items: flex-end; gap: 18px; margin-bottom: 14px; }
+  .ok__mascot { width: 76px; height: auto; transform: rotate(-6deg); }
+  /* etiqueta tecida, como as que se cosem por dentro da gola */
+  .ok__label {
+    position: relative; display: grid; justify-items: center; gap: 2px; margin: 0 0 6px;
+    padding: 12px 30px 10px; background: var(--tone-ink, #c8102e); color: #fff6e8;
+    transform: rotate(3deg); transform-origin: left bottom;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, .12);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 10px 50%);
+    animation: okLabel .9s var(--ease) both .3s;
+  }
+  .ok__label::before { content: ''; position: absolute; inset: 5px 16px; border: 1.5px dashed rgba(255, 246, 232, .6); pointer-events: none; }
+  .ok__labelSmall { font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; opacity: .85; }
+  .ok__labelName { font-family: var(--font-display); font-weight: 700; font-size: 22px; line-height: 1.1; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ok__labelBrand { font-size: 8.5px; letter-spacing: .32em; opacity: .7; }
+  .ok .ok__label { line-height: 1.2; font-size: inherit; margin: 0 0 6px; }
+  @keyframes okLabel { from { opacity: 0; transform: rotate(-8deg) translateY(10px) scale(.9); } }
+  @media (prefers-reduced-motion: reduce) { .ok__label { animation: none; } }
   .ok__title { font-size: clamp(30px, 4vw, 48px); margin: 12px 0 22px; }
   .ok p { font-size: 15.5px; line-height: 1.7; margin: 0 0 14px; }
   .ok .pill { margin-top: 14px; }

@@ -247,7 +247,7 @@ const bagCustom = bags.find((p) => p.customizable);
   }
 
   /* Natal */
-  .xm { background: #f6efe3; --arc: rgba(120, 80, 30, .07); }
+  .xm { background: var(--tone-a); --arc: var(--tone-arc); }
   .xm__head { max-width: 640px; margin-bottom: clamp(24px, 3vw, 40px); }
   .xm__title { margin: 6px 0 10px; font-size: clamp(30px, 4.6vw, 56px); line-height: 1.02; }
   .xm__lead { margin: 0; color: var(--ink-soft); font-size: 15px; line-height: 1.55; }
@@ -284,7 +284,7 @@ const bagCustom = bags.find((p) => p.customizable);
   .center { display: flex; justify-content: center; margin-top: 44px; }
 
   /* Novidade */
-  .novo { background: #f3ecdf; --arc: rgba(120, 80, 30, .07); }
+  .novo { background: var(--tone-b); --arc: var(--tone-arc); }
   .novo__in {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center;
     gap: clamp(20px, 4vw, 64px); max-width: 1200px; margin: 0 auto;

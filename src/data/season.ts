@@ -32,3 +32,25 @@ export const natalPhase = (now = new Date()): 'encomendar' | 'cartao' | null => 
   if (now < new Date(natal.start) || now >= new Date(natal.end)) return null;
   return now < new Date(natal.lastOrder) ? 'encomendar' : 'cartao';
 };
+
+/* Cores da estação: os fundos e os arcos das secções da página inicial mudam com a época do ano.
+   Cada entrada é o primeiro dia (mês-dia) da estação. Para ver antes do tempo: SEASON_PREVIEW=tom-verao, etc. */
+export type Tone = 'natal' | 'inverno' | 'primavera' | 'verao' | 'outono';
+export const toneStarts: [string, Tone][] = [
+  ['01-07', 'inverno'],
+  ['03-20', 'primavera'],
+  ['06-21', 'verao'],
+  ['09-23', 'outono'],
+  ['12-01', 'natal'],
+];
+
+export const seasonTone = (now = new Date()): Tone => {
+  try {
+    const p = typeof process !== 'undefined' ? process.env?.SEASON_PREVIEW : '';
+    if (p?.startsWith('tom-')) return p.slice(4) as Tone;
+  } catch {}
+  const md = now.toISOString().slice(5, 10);
+  let tone: Tone = 'natal'; /* 1 a 6 de janeiro ainda é Natal */
+  for (const [start, t] of toneStarts) if (md >= start) tone = t;
+  return tone;
+};

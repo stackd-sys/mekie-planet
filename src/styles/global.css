@@ -136,3 +136,10 @@ textarea.field { height: auto; padding: 12px 14px; min-height: 110px; resize: ve
 }
 .stitched { outline: 1.5px dashed var(--stitch-color); outline-offset: -9px; }
 .pill:hover, .pill:focus-visible { outline: 1.5px dashed currentColor; outline-offset: -6px; }
+
+/* Cores da estação (data-tone no <html>, calculado em src/data/season.ts): fundos das secções e cor dos arcos */
+:root, [data-tone='outono'] { --tone-a: #f6efe3; --tone-b: #f3ecdf; --tone-arc: rgba(120, 80, 30, .07); --tone-ink: #8a5a2b; }
+[data-tone='natal'] { --tone-a: #f7ede6; --tone-b: #eef0e6; --tone-arc: rgba(200, 16, 46, .08); --tone-ink: #c8102e; }
+[data-tone='inverno'] { --tone-a: #eef1f5; --tone-b: #e9edf3; --tone-arc: rgba(40, 70, 120, .08); --tone-ink: #2f4f7f; }
+[data-tone='primavera'] { --tone-a: #f8ecef; --tone-b: #efeaf8; --tone-arc: rgba(150, 60, 120, .07); --tone-ink: #9c3f78; }
+[data-tone='verao'] { --tone-a: #fbf3d6; --tone-b: #e8f1f8; --tone-arc: rgba(40, 110, 160, .08); --tone-ink: #2a6f9e; }
