@@ -332,9 +332,9 @@ const bagM: ProductDetails = {
   composition: bagYarn,
   care: bagCare,
 };
-/* lilás mesclado: outro fio (lã, acrílico e poliamida) */
+/* lilás mesclado: outro fio (lã, acrílico e poliamida), peça única que não volta a ser feita */
 const bagSLilas: ProductDetails = {
-  features: [bagS.features[0], 'Fio mesclado, com o lilás, o azul e o ameixa a mudarem ao longo da mala', ...bagS.features.slice(1)],
+  features: [bagS.features[0], 'Fio mesclado, com o lilás, o azul e o ameixa a mudarem ao longo da mala', 'Peça única: esta cor não volta a ser feita', ...bagS.features.slice(1)],
   composition: ['47% lã, 28% acrílico, 25% poliamida'],
   care: [...bagCare, 'Não utilizar lixívia'],
 };
@@ -804,9 +804,9 @@ export const allProducts: Product[] = [
     regularPrice: 25,
     price: 25,
     stock: 1,
-    madeToOrderDays: 10,
     customSlug: 'mala-crochet-personalizada',
-    images: [img('mala-s-lilas-v4-1'), img('mala-s-medidas-1')],
+    /* a 1.ª foto é o molde da mala S pintado nas cores do fio; a 2.ª é a mala verdadeira */
+    images: [img('mala-s-lilas-v4-1'), img('mala-s-lilas-real-2')],
     details: bagSLilas,
     description: '',
   },

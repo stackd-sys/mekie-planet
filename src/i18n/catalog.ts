@@ -109,6 +109,7 @@ const texts: Tr = {
   'Alça: 46 cm': ['Handle: 46 cm', 'Asa: 46 cm'],
   '52% lã merino superwash, 48% acrílico': ['52% superwash merino wool, 48% acrylic', '52% lana merino superwash, 48% acrílico'],
   'Fio Katia Merino Aran': ['Katia Merino Aran yarn', 'Hilo Katia Merino Aran'],
+  'Peça única: esta cor não volta a ser feita': ['One of a kind: this colour won\'t be made again', 'Pieza única: este color no se vuelve a hacer'],
   '47% lã, 28% acrílico, 25% poliamida': ['47% wool, 28% acrylic, 25% polyamide', '47% lana, 28% acrílico, 25% poliamida'],
   'Fio mesclado, com o lilás, o azul e o ameixa a mudarem ao longo da mala': ['Mottled yarn, with lilac, blue and plum shifting along the bag', 'Hilo jaspeado, con el lila, el azul y el ciruela cambiando a lo largo del bolso'],
   'Escolhe as tuas cores e nós fazemos a mala à mão.': ['Pick your colours and we make the bag by hand.', 'Elige tus colores y te hacemos el bolso a mano.'],
