@@ -4,7 +4,9 @@
    As imagens saem de scripts/cabide-pecas.py (public/images/cabide/ e src/data/cabide.json).
    Com WebGL, src/scripts/rack3d.ts desenha as peças em 3D por cima desta lista; sem WebGL fica esta versão. */
 import type { Product } from '../data/products';
-import { isSoldOut, cartInfo, discount } from '../data/products';
+import { isSoldOut, cartInfo, discount, pagePath, yarnColors, merinoColors } from '../data/products';
+import { shop } from '../i18n/data';
+import { trYarn } from '../i18n/catalog';
 import Img from './Img.astro';
 import Icon from './Icon.astro';
 import cabide from '../data/cabide.json';
@@ -19,6 +21,18 @@ const items = Astro.props.products
   .map((p) => ({ p, key: p.images[0]?.split('/').pop()?.replace(/\.webp$/, '') ?? '' }))
   .filter((x, i, all) => meta[x.key] && all.findIndex((o) => o.key === x.key) === i)
   .sort((a, b) => Number(isSoldOut(a.p)) - Number(isSoldOut(b.p)));
+
+/* scrunchies e malas prontos: no popup também se pode personalizar (o produto personalizado e os tamanhos dele) */
+const S = shop(lang);
+const customOf = (p: Product) => {
+  if (p.customizable || !['scrunchies', 'malas'].includes(p.category)) return null;
+  const c = S.allProducts.find((o) => o.slug === (p.customSlug ?? 'scrunchie-personalizado'));
+  if (!c?.customizable) return null;
+  const opts = (c.sizeOptions ?? [c.id]).map((id) => S.allProducts.find((o) => o.id === id)!).filter(Boolean);
+  const yarns = (c.yarn === 'merino' ? merinoColors : yarnColors).map((y) => ({ hex: y.hex, label: y.code ? `${y.code} ${trYarn(y.name, lang)}` : trYarn(y.name, lang) }));
+  return { c, opts, yarns, parts: c.customParts ?? ['main', 'edge'], bag: p.category === 'malas' };
+};
+const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge'), body: t('p.bagBody'), ring: t('p.bagRing') };
 ---
 {items.length > 2 && (
   <section class="rk section" aria-labelledby="rk-title" data-rack>
@@ -47,32 +61,90 @@ const items = Astro.props.products
               </a>
               {/* o que aparece no popup quando se toca na peça virada */}
               <template data-rack-view>
-                <div class="rkp__gallery">
-                  {p.images.slice(0, 4).map((src, n) => (
-                    <Img src={src} sizes="(max-width: 760px) 92vw, 420px" alt={n ? '' : `${p.name} ${p.color}`} width="600" height="600" loading="lazy" class:list={['rkp__img', { 'rkp__img--photo': !/\/products\/.+\.webp$/.test(src) }]} />
-                  ))}
-                </div>
-                <div class="rkp__body">
-                  <p class="rkp__name" id="rkp-title">{p.name} <span>{p.color}</span></p>
-                  <p class="rkp__price">
-                    {out ? t('soldout') : <>{discount(p) > 0 && <s>{money(p.regularPrice, lang)}</s>} {money(p.price, lang)}</>}
-                  </p>
-                  {!out && (p.customizable ? (
-                    <a href={url} class="rkp__add">{t('card.pickColors')}</a>
-                  ) : p.sizes ? (
-                    <div class="quick rkp__sizes">
-                      {p.sizes.map((sz) => {
-                        const none = !!p.sizeStock && !p.sizeStock[sz];
-                        return <button type="button" class:list={['rkp__size', { 'is-out': none }]} data-quick={sz} disabled={none} aria-label={none ? t('card.sizeOut', { s: sz }) : t('card.addSize', { s: sz })}>{sz}</button>;
-                      })}
-                    </div>
-                  ) : (
-                    <div class="quick"><button type="button" class="rkp__add" data-quick="">{t('add')}</button></div>
-                  ))}
-                  {p.sizes && !out && !p.customizable && <p class="rkp__hint">{t('rack.pickSize')}</p>}
-                  {p.description && <p class="rkp__desc">{p.description}</p>}
-                  <a href={url} class="rkp__more link-underline">{t('rack.details')} →</a>
-                </div>
+                {(() => {
+                  const cu = customOf(p);
+                  const one = p.sizes?.length === 1;
+                  return (
+                    <>
+                      <div class="rkp__gallery">
+                        {p.images.slice(0, 4).map((src, n) => (
+                          <Img src={src} sizes="(max-width: 760px) 92vw, 420px" alt={n ? '' : `${p.name} ${p.color}`} width="600" height="600" loading="lazy" class:list={['rkp__img', { 'rkp__img--photo': !/\/products\/.+\.webp$/.test(src) }]} />
+                        ))}
+                      </div>
+                      {cu && (
+                        <figure class="rkp__preview">
+                          <canvas width="640" height="640" data-preview data-map={cu.opts[0].customMap ?? cu.c.customMap} data-parts={JSON.stringify(cu.parts)} data-defaults={JSON.stringify(cu.c.customDefaults ?? ['#de5378', '#d8c0cc'])} role="img" aria-label={t('p.previewCap')}></canvas>
+                          <figcaption>{t('p.previewCap')}</figcaption>
+                        </figure>
+                      )}
+                      <div class="rkp__body">
+                        <p class="rkp__name" id="rkp-title">{p.name} <span>{p.color}</span></p>
+                        {cu && (
+                          <div class="rkp__modes" role="tablist">
+                            <button type="button" role="tab" aria-selected="true" data-mode="ready">{t('rack.ready')}</button>
+                            <button type="button" role="tab" aria-selected="false" data-mode="custom">{t(cu.bag ? 'rack.customBag' : 'rack.custom')}</button>
+                          </div>
+                        )}
+                        <div data-panel="ready">
+                          <p class="rkp__price">
+                            {out ? t('soldout') : <>{discount(p) > 0 && <s>{money(p.regularPrice, lang)}</s>} {money(p.price, lang)}</>}
+                          </p>
+                          {!out && (p.customizable ? (
+                            <a href={url} class="rkp__add">{t('card.pickColors')}</a>
+                          ) : p.sizes && !one ? (
+                            <div class="quick rkp__sizes">
+                              {p.sizes.map((sz) => {
+                                const none = !!p.sizeStock && !p.sizeStock[sz];
+                                return <button type="button" class:list={['rkp__size', { 'is-out': none }]} data-quick={sz} disabled={none} aria-label={none ? t('card.sizeOut', { s: sz }) : t('card.addSize', { s: sz })}>{sz}</button>;
+                              })}
+                            </div>
+                          ) : (
+                            <div class="quick"><button type="button" class="rkp__add" data-quick={one ? p.sizes![0] : ''}>{t('add')}</button></div>
+                          ))}
+                          {p.sizes && !one && !out && !p.customizable && <p class="rkp__hint">{t('rack.pickSize')}</p>}
+                          {cu && <button type="button" class="rkp__switch link-underline" data-mode="custom">{t(cu.bag ? 'rack.customLeadBag' : 'rack.customLead')} →</button>}
+                          {p.description && <p class="rkp__desc">{p.description}</p>}
+                          <a href={url} class="rkp__more link-underline">{t('rack.details')} →</a>
+                        </div>
+                        {cu && (
+                          <form class="rkp__custom" data-panel="custom" data-custom data-bag={cu.bag ? '1' : ''} data-product={JSON.stringify({ ...cartInfo(cu.opts[0]), href: href(lang, pagePath(cu.opts[0])) })} hidden novalidate>
+                            <p class="rkp__price" data-custom-price>{money(cu.opts[0].price, lang)}</p>
+                            {cu.opts.length > 1 && (
+                              <fieldset class="rkp__opt">
+                                <legend>{t('p.size')}</legend>
+                                <div class="rkp__sizes">
+                                  {cu.opts.map((o, n) => (
+                                    <label class="rkp__radio">
+                                      <input type="radio" name="bagsize" value={o.sizes?.[0]} checked={n === 0} data-opt={JSON.stringify({ map: o.customMap, price: money(o.price, lang), product: { ...cartInfo(o), href: href(lang, pagePath(o)) } })} />
+                                      <span>{t('p.bagSize', { s: o.sizes?.[0] ?? '' })} · {money(o.price, lang)}</span>
+                                    </label>
+                                  ))}
+                                </div>
+                              </fieldset>
+                            )}
+                            {cu.parts.map((part) => (
+                              <fieldset class="rkp__opt">
+                                <legend>{partLabel[part]}: <span data-pick-label={part}>{t('p.pickColor')}</span></legend>
+                                <div class="rkp__yarns">
+                                  {cu.yarns.map((y) => (
+                                    <label class="rkp__yarn" title={y.label}>
+                                      <input type="radio" name={part} value={y.label} data-hex={y.hex} />
+                                      <span style={`--c:${y.hex}`}><span class="sr-only">{y.label}</span></span>
+                                    </label>
+                                  ))}
+                                </div>
+                              </fieldset>
+                            ))}
+                            <p class="rkp__note" set:html={t(cu.bag ? 'p.customOrderBag' : 'p.customOrder', { n: cu.c.madeToOrderDays ?? 10 })} />
+                            <p class="rkp__err" role="alert" hidden>{cu.parts.length === 3 ? t('p.needColors3') : t('p.needColors')}</p>
+                            <button type="submit" class="rkp__add">{t('add')}</button>
+                            <p class="rkp__hint">{cu.c.yarn === 'merino' ? t('p.yarnNoteMerino') : t('p.yarnNote')}</p>
+                          </form>
+                        )}
+                      </div>
+                    </>
+                  );
+                })()}
               </template>
             </li>
           );
@@ -208,6 +280,32 @@ const items = Astro.props.products
     background: var(--ink); color: #fff; font: inherit; font-size: 15px; cursor: pointer; text-decoration: none;
   }
   .rkp__hint { margin: 8px 0 0; font-size: 12px; color: var(--ink-soft); }
+  .rkp__modes { display: flex; gap: 4px; margin: 14px 0 4px; padding: 4px; background: rgba(0, 0, 0, .05); border-radius: 999px; }
+  .rkp__modes button {
+    flex: 1; height: 38px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 13.5px; color: var(--ink-soft); cursor: pointer;
+  }
+  .rkp__modes button[aria-selected='true'] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+  .rkp__switch { display: block; margin: 14px 0 0; padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; color: var(--ink); cursor: pointer; text-align: left; }
+  .rkp__preview { margin: 0; padding: 18px 16px 4px; text-align: center; }
+  .rkp__preview canvas { width: min(300px, 78vw); height: auto; aspect-ratio: 1; }
+  .rkp__preview figcaption { font-size: 11.5px; color: var(--ink-soft); }
+  .rkp__content:not([data-mode='custom']) .rkp__preview { display: none; }
+  .rkp__content[data-mode='custom'] .rkp__gallery { display: none; }
+  .rkp__opt { border: 0; padding: 0; margin: 0 0 16px; }
+  .rkp__opt legend { padding: 0; margin-bottom: 8px; font-size: 13px; }
+  .rkp__opt legend span { color: var(--ink-soft); }
+  .rkp__radio input { position: absolute; opacity: 0; pointer-events: none; }
+  .rkp__radio span { display: inline-flex; align-items: center; height: 42px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 13.5px; cursor: pointer; }
+  .rkp__radio input:checked + span { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .rkp__radio input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .rkp__yarns { display: flex; flex-wrap: wrap; gap: 7px; }
+  .rkp__yarn { position: relative; }
+  .rkp__yarn input { position: absolute; opacity: 0; pointer-events: none; }
+  .rkp__yarn > span { display: block; width: 28px; height: 28px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); cursor: pointer; }
+  .rkp__yarn input:checked + span { box-shadow: 0 0 0 2px var(--bg, #f5f5f3), 0 0 0 4px var(--ink); }
+  .rkp__yarn input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .rkp__note { margin: 4px 0 14px; font-size: 12.5px; line-height: 1.5; color: var(--ink-soft); }
+  .rkp__err { margin: 0 0 10px; font-size: 13px; color: #c0392b; }
   .rkp__desc { margin: 18px 0 14px; font-size: 14px; line-height: 1.55; color: var(--ink-soft); }
   .rkp__more { font-size: 13px; }
   @media (min-width: 760px) {
@@ -229,6 +327,91 @@ const items = Astro.props.products
 </style>
 
 <script>
+  import { cart } from '../scripts/cart';
+  import { openCart } from '../scripts/ui';
+  import { track } from '../scripts/consent';
+  import { tc } from '../i18n/client';
+
+  /* Personalizar no popup (scrunchies e malas): pinta a pré-visualização com as cores escolhidas.
+     O mapa guarda a sombra do crochet (vermelho), a 2.ª zona (verde), a 3.ª (azul) e o recorte (alfa),
+     como na página do produto. */
+  function setupCustom(root: HTMLElement, done: () => void) {
+    const modes = root.querySelectorAll<HTMLElement>('[data-mode]');
+    const setMode = (m: string) => {
+      root.dataset.mode = m;
+      root.querySelectorAll<HTMLElement>('[role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === m)));
+      root.querySelectorAll<HTMLElement>('[data-panel]').forEach((el) => (el.hidden = el.dataset.panel !== m));
+    };
+    modes.forEach((b) => b.addEventListener('click', () => {
+      setMode(b.dataset.mode!);
+      root.closest('.rkp__box')?.scrollTo({ top: 0, behavior: 'smooth' });
+    }));
+    const form = root.querySelector<HTMLFormElement>('[data-custom]');
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-preview]');
+    if (!form || !canvas) return;
+    let product = JSON.parse(form.dataset.product!);
+    const parts: string[] = JSON.parse(canvas.dataset.parts!);
+    const defaults: string[] = JSON.parse(canvas.dataset.defaults!);
+    const picked: Record<string, string> = Object.fromEntries(parts.map((n, i) => [n, defaults[i] ?? defaults[0]]));
+    let mapData: ImageData | null = null;
+    const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const paint = () => {
+      if (!mapData) return;
+      const ctx = canvas.getContext('2d')!;
+      const out = ctx.createImageData(mapData.width, mapData.height);
+      const src = mapData.data, dst = out.data;
+      const a = hex(picked[parts[0]]), b = hex(picked[parts[1]]), c = hex(picked[parts[2] ?? parts[0]]);
+      for (let i = 0; i < src.length; i += 4) {
+        const shade = src[i] / 128, g = src[i + 1] / 255, bl = parts[2] ? src[i + 2] / 255 : 0;
+        for (let k = 0; k < 3; k++) dst[i + k] = (a[k] * (1 - g - bl) + b[k] * g + c[k] * bl) * shade;
+        dst[i + 3] = src[i + 3];
+      }
+      ctx.putImageData(out, 0, 0);
+    };
+    const loadMap = (src: string) => {
+      const map = new Image();
+      map.onload = () => {
+        const tmp = document.createElement('canvas');
+        tmp.width = canvas.width = map.naturalWidth;
+        tmp.height = canvas.height = map.naturalHeight;
+        const tctx = tmp.getContext('2d', { willReadFrequently: true })!;
+        tctx.drawImage(map, 0, 0);
+        mapData = tctx.getImageData(0, 0, tmp.width, tmp.height);
+        paint();
+      };
+      map.src = src;
+    };
+    loadMap(canvas.dataset.map!);
+    const err = form.querySelector<HTMLElement>('.rkp__err')!;
+    form.addEventListener('change', (e) => {
+      const t = e.target as HTMLInputElement;
+      if (t.name === 'bagsize') {
+        const opt = JSON.parse(t.dataset.opt!);
+        product = opt.product;
+        form.querySelector('[data-custom-price]')!.textContent = opt.price;
+        if (opt.map) loadMap(opt.map);
+      }
+      if (parts.includes(t.name)) {
+        err.hidden = true;
+        const label = form.querySelector<HTMLElement>(`[data-pick-label=${t.name}]`);
+        if (label) label.textContent = t.value;
+        picked[t.name] = t.dataset.hex!;
+        paint();
+      }
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const data = new FormData(form);
+      const chosen = Object.fromEntries(parts.map((n) => [n, (data.get(n) as string | null) ?? '']));
+      if (parts.some((n) => !chosen[n])) { err.hidden = false; return; }
+      const size = (data.get('bagsize') as string | null) ?? undefined;
+      cart.add({ ...product, size, custom: form.dataset.bag ? tc('customBag', chosen) : tc('custom', chosen) }, 1);
+      track('add_to_cart', [{ id: product.id, name: product.name, price: product.price, variant: size }]);
+      done();
+      openCart();
+    });
+  }
+
   document.querySelectorAll<HTMLElement>('[data-rack]').forEach((root) => {
     const track = root.querySelector<HTMLElement>('[data-rack-track]')!;
     const items = [...root.querySelectorAll<HTMLElement>('[data-rack-item]')];
@@ -274,6 +457,8 @@ const items = Astro.props.products
       const tpl = el.querySelector<HTMLTemplateElement>('template[data-rack-view]');
       if (!tpl) return;
       content.replaceChildren(tpl.content.cloneNode(true));
+      content.dataset.mode = 'ready';
+      setupCustom(content, () => closePop());
       box.dataset.product = el.dataset.rackCart || '';
       opener = el.querySelector('a');
       pop.hidden = false;
