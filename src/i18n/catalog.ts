@@ -111,7 +111,6 @@ const texts: Tr = {
   'Fio Katia Merino Aran': ['Katia Merino Aran yarn', 'Hilo Katia Merino Aran'],
   '47% lã, 28% acrílico, 25% poliamida': ['47% wool, 28% acrylic, 25% polyamide', '47% lana, 28% acrílico, 25% poliamida'],
   'Fio mesclado, com o lilás, o azul e o ameixa a mudarem ao longo da mala': ['Mottled yarn, with lilac, blue and plum shifting along the bag', 'Hilo jaspeado, con el lila, el azul y el ciruela cambiando a lo largo del bolso'],
-  'Peça única: esta cor não volta a ser feita': ['One of a kind: this colour won\'t be made again', 'Pieza única: este color no se vuelve a hacer'],
   'Escolhe as tuas cores e nós fazemos a mala à mão.': ['Pick your colours and we make the bag by hand.', 'Elige tus colores y te hacemos el bolso a mano.'],
   '59% nylon, 41% poliéster': ['59% nylon, 41% polyester', '59% nailon, 41% poliéster'],
   '98% algodão, 2% fibra metalizada': ['98% cotton, 2% metallic fibre', '98% algodón, 2% fibra metalizada'],
