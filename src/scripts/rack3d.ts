@@ -96,7 +96,7 @@ export function mountRack3d(root: HTMLElement, sway: (el: HTMLElement) => number
     if (p.body) { p.turn.remove(p.body); disposeTree(p.body); }
     if (p.shadow) { p.pivot.remove(p.shadow); disposeTree(p.shadow); }
     const gw = G * p.s, gh = (gw * p.h) / p.w;
-    const cols = p.s < 0.9 ? 44 : 56;
+    const cols = p.s < 0.9 ? 60 : 72;
     const rows = Math.round((cols * p.h) / p.w);
     const fw = cols * 2, fh = rows * 2;
     const c = document.createElement('canvas');
@@ -113,7 +113,7 @@ export function mountRack3d(root: HTMLElement, sway: (el: HTMLElement) => number
     for (let k = 0; k < fw * fh; k++) outside[k] = inside[k] ? 0 : 1;
     const dout = chamfer(outside, fw, fh, true);
     const cell = gw / fw;
-    const T = p.t * gw, R = T * 1.3;
+    const T = p.t * gw, R = T * 1.7;
     const at = (x: number, y: number) => {
       const xi = Math.min(fw - 1, Math.max(0, Math.round(x))), yi = Math.min(fh - 1, Math.max(0, Math.round(y)));
       return yi * fw + xi;
@@ -123,8 +123,10 @@ export function mountRack3d(root: HTMLElement, sway: (el: HTMLElement) => number
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
       const k = at(i * 2, j * 2);
       const sd = inside[k] ? dist[k] - 0.5 : 0.5 - dout[k];
-      const r = Math.min((Math.abs(sd) * cell) / R, 1);
-      dz[j * (cols + 1) + i] = Math.sign(sd) * T * Math.sqrt(1 - (1 - r) * (1 - r));
+      /* borda arredondada em parábola: a curva espalha-se por várias linhas da malha (uma raiz quadrada
+         punha a borda toda numa só, e de lado via-se a fotografia esticada e serrilhada) */
+      const r = Math.max(-1, Math.min((sd * cell) / R, 1));
+      dz[j * (cols + 1) + i] = r > 0 ? T * (2 * r - r * r) : 2 * T * r;
     }
     smooth(dz, cols + 1, rows + 1);
     const idx: number[] = [];
@@ -150,10 +152,11 @@ export function mountRack3d(root: HTMLElement, sway: (el: HTMLElement) => number
       g.computeVertexNormals();
       return g;
     };
-    const [front, back] = fabric(img);
+    /* frente e costas com a mesma textura: na borda as duas juntam-se sem mudar de cor */
+    const front = fabric(img);
     const body = new Group();
     body.add(new Mesh(surface(1), new MeshLambertMaterial({ map: front, alphaTest: 0.5, side: DoubleSide })));
-    body.add(new Mesh(surface(-1), new MeshLambertMaterial({ map: back, alphaTest: 0.5, side: DoubleSide, color: 0xe6e6e6 })));
+    body.add(new Mesh(surface(-1), new MeshLambertMaterial({ map: front, alphaTest: 0.5, side: DoubleSide })));
     body.add(hanger(p, inside, fw, fh, gw, gh));
     body.position.y = -(TOP - RAIL_Y);
     p.body = body;
@@ -310,10 +313,9 @@ function texture(src: HTMLImageElement | HTMLCanvasElement): Texture {
   return t;
 }
 
-/* texturas da frente e das costas. As fotos recortadas têm branco à volta do contorno, que aparecia
-   como serrilhado nas peças de lado: fora da peça e nos píxeis do contorno a cor passa a ser a da peça
-   (só muda a cor, o recorte fica igual). As costas são a mesma cor, desfocada e sem o bordado. */
-function fabric(img: HTMLImageElement): [Texture, Texture] {
+/* textura da peça. Fora do recorte a cor passa a ser a da peça (só muda a cor, o recorte fica igual),
+   para o filtro da textura não trazer o branco de fora para o contorno. */
+function fabric(img: HTMLImageElement): Texture {
   const w = img.naturalWidth, h = img.naturalHeight;
   const ctx = (cw: number, ch: number) => {
     const c = document.createElement('canvas');
@@ -354,13 +356,12 @@ function fabric(img: HTMLImageElement): [Texture, Texture] {
   big.imageSmoothingQuality = 'high';
   big.drawImage(small.canvas, 0, 0, w, h);
   const field = big.getImageData(0, 0, w, h).data;
-  const fr = new Uint8Array(w * h * 4), bk = new Uint8Array(w * h * 4);
+  const fr = new Uint8Array(w * h * 4);
   for (let k = 0; k < w * h * 4; k += 4) {
     const a = src[k + 3];
-    const solid = a >= 210;
+    const solid = a >= 96; // tudo o que se vê (o recorte corta a 50%) fica com a cor da foto
     fr[k] = solid ? src[k] : field[k]; fr[k + 1] = solid ? src[k + 1] : field[k + 1]; fr[k + 2] = solid ? src[k + 2] : field[k + 2];
-    bk[k] = field[k]; bk[k + 1] = field[k + 1]; bk[k + 2] = field[k + 2];
-    fr[k + 3] = bk[k + 3] = a;
+    fr[k + 3] = a;
   }
   const tex = (data: Uint8Array) => {
     const t = new DataTexture(data, w, h);
@@ -373,7 +374,7 @@ function fabric(img: HTMLImageElement): [Texture, Texture] {
     t.needsUpdate = true;
     return t;
   };
-  return [tex(fr), tex(bk)];
+  return tex(fr);
 }
 
 function shadowOf(img: HTMLImageElement): HTMLCanvasElement {

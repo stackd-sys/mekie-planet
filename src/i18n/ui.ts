@@ -257,6 +257,8 @@ const dict = {
   'rack.hintMouse': ['Clica numa peça para a virar. Clica outra vez para a veres de perto.', 'Click a piece to turn it. Click again to take a closer look.', 'Haz clic en una prenda para girarla. Otra vez para verla de cerca.'],
   'rack.count': ['{n} peças', '{n} pieces', '{n} prendas'],
   'rack.see': ['Ver a peça', 'View the piece', 'Ver la prenda'],
+  'rack.details': ['Ver todos os detalhes', 'See all the details', 'Ver todos los detalles'],
+  'rack.pickSize': ['Escolhe o tamanho e a peça vai para o carrinho.', 'Pick your size and it goes straight to your cart.', 'Elige tu talla y la prenda va directa a la cesta.'],
   /* Provador (experimentar caps, bucket hats e malas numa foto) */
   'try.btn': ['Experimentar em mim', 'Try it on me', 'Probármelo'],
   'try.title': ['Experimenta em ti', 'Try it on', 'Pruébatelo'],

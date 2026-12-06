@@ -4,7 +4,9 @@
    As imagens saem de scripts/cabide-pecas.py (public/images/cabide/ e src/data/cabide.json).
    Com WebGL, src/scripts/rack3d.ts desenha as peças em 3D por cima desta lista; sem WebGL fica esta versão. */
 import type { Product } from '../data/products';
-import { isSoldOut } from '../data/products';
+import { isSoldOut, cartInfo, discount } from '../data/products';
+import Img from './Img.astro';
+import Icon from './Icon.astro';
 import cabide from '../data/cabide.json';
 import { langOf, href, money } from '../i18n';
 import { useT } from '../i18n/ui';
@@ -30,9 +32,10 @@ const items = Astro.props.products
         {items.map(({ p, key }) => {
           const m = meta[key];
           const out = isSoldOut(p);
+          const url = href(lang, `/produto/${p.slug}/`);
           return (
-            <li class="rk__item" style={`--ratio:${(m.h / m.w).toFixed(3)};--hx:${m.hx};--s:${m.s}`} data-rack-item data-img={`/images/cabide/${key}.webp`} data-w={m.w} data-h={m.h} data-hx={m.hx} data-kind={m.kind} data-s={m.s} data-t={m.t} data-name={p.name} data-color={p.color} data-price={out ? t('soldout') : money(p.price, lang)}>
-              <a href={href(lang, `/produto/${p.slug}/`)} class="rk__piece" aria-label={`${p.name} ${p.color}, ${out ? t('soldout') : money(p.price, lang)}`} draggable="false">
+            <li class="rk__item" style={`--ratio:${(m.h / m.w).toFixed(3)};--hx:${m.hx};--s:${m.s}`} data-rack-item data-img={`/images/cabide/${key}.webp`} data-w={m.w} data-h={m.h} data-hx={m.hx} data-kind={m.kind} data-s={m.s} data-t={m.t} data-rack-cart={JSON.stringify({ ...cartInfo(p), href: url })} data-name={p.name} data-color={p.color} data-price={out ? t('soldout') : money(p.price, lang)}>
+              <a href={url} class="rk__piece" aria-label={`${p.name} ${p.color}, ${out ? t('soldout') : money(p.price, lang)}`} draggable="false">
                 <span class="rk__swing">
                   <svg class="rk__hook" viewBox="0 0 24 40" aria-hidden="true"><path d="M12 40V22c0-3 0-4 2-6 3-3 6-5 6-9a8 8 0 0 0-16 0" fill="none" stroke="#9a9a96" stroke-width="2.2" stroke-linecap="round" /></svg>
                   <span class="rk__turn">
@@ -42,6 +45,35 @@ const items = Astro.props.products
                   <span class:list={['rk__tag', { 'rk__tag--out': out }]} aria-hidden="true">{out ? t('soldout') : money(p.price, lang)}</span>
                 </span>
               </a>
+              {/* o que aparece no popup quando se toca na peça virada */}
+              <template data-rack-view>
+                <div class="rkp__gallery">
+                  {p.images.slice(0, 4).map((src, n) => (
+                    <Img src={src} sizes="(max-width: 760px) 92vw, 420px" alt={n ? '' : `${p.name} ${p.color}`} width="600" height="600" loading="lazy" class:list={['rkp__img', { 'rkp__img--photo': !/\/products\/.+\.webp$/.test(src) }]} />
+                  ))}
+                </div>
+                <div class="rkp__body">
+                  <p class="rkp__name" id="rkp-title">{p.name} <span>{p.color}</span></p>
+                  <p class="rkp__price">
+                    {out ? t('soldout') : <>{discount(p) > 0 && <s>{money(p.regularPrice, lang)}</s>} {money(p.price, lang)}</>}
+                  </p>
+                  {!out && (p.customizable ? (
+                    <a href={url} class="rkp__add">{t('card.pickColors')}</a>
+                  ) : p.sizes ? (
+                    <div class="quick rkp__sizes">
+                      {p.sizes.map((sz) => {
+                        const none = !!p.sizeStock && !p.sizeStock[sz];
+                        return <button type="button" class:list={['rkp__size', { 'is-out': none }]} data-quick={sz} disabled={none} aria-label={none ? t('card.sizeOut', { s: sz }) : t('card.addSize', { s: sz })}>{sz}</button>;
+                      })}
+                    </div>
+                  ) : (
+                    <div class="quick"><button type="button" class="rkp__add" data-quick="">{t('add')}</button></div>
+                  ))}
+                  {p.sizes && !out && !p.customizable && <p class="rkp__hint">{t('rack.pickSize')}</p>}
+                  {p.description && <p class="rkp__desc">{p.description}</p>}
+                  <a href={url} class="rkp__more link-underline">{t('rack.details')} →</a>
+                </div>
+              </template>
             </li>
           );
         })}
@@ -57,6 +89,14 @@ const items = Astro.props.products
         <p class="rk__name" data-rack-name></p>
         <p class="rk__price" data-rack-price></p>
         <a href={href(lang, '/loja/')} class="rk__shop link-underline" data-rack-link data-shop={href(lang, '/loja/')} data-see={t('rack.see')} data-all={t('shop.all')}>{t('shop.all')} →</a>
+      </div>
+    </div>
+
+    <div class="rkp" data-rack-pop hidden>
+      <div class="rkp__backdrop" data-rack-close></div>
+      <div class="rkp__box" role="dialog" aria-modal="true" aria-labelledby="rkp-title" data-rack-box>
+        <button type="button" class="rkp__x" data-rack-close aria-label={t('close')}><Icon name="close" /></button>
+        <div class="rkp__content" data-rack-content></div>
       </div>
     </div>
   </section>
@@ -132,8 +172,59 @@ const items = Astro.props.products
   .rk__name { margin: 0; font-family: var(--font-display); font-size: 20px; line-height: 1.15; min-height: 1.15em; }
   .rk__price { margin: 2px 0 8px; font-size: 13px; color: var(--ink-soft); min-height: 1.2em; }
   .rk__shop { font-size: 12.5px; }
+  /* popup da peça: folha que sobe no telemóvel, janela ao centro no computador */
+  .rkp { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-end; justify-content: center; }
+  .rkp[hidden] { display: none; }
+  .rkp__backdrop { position: absolute; inset: 0; background: rgba(20, 18, 16, .45); animation: rkp-fade .25s ease; }
+  .rkp__box {
+    position: relative; width: 100%; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--bg, #f5f5f3); border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .18);
+    animation: rkp-up .38s cubic-bezier(.2, .9, .3, 1);
+  }
+  .rkp__x {
+    position: sticky; top: 10px; float: right; margin: 10px 10px 0 0; z-index: 2;
+    width: 38px; height: 38px; border-radius: 50%; border: 0; display: grid; place-items: center;
+    background: rgba(255, 255, 255, .9); box-shadow: 0 1px 4px rgba(0, 0, 0, .15); color: var(--ink); cursor: pointer;
+  }
+  .rkp__gallery { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; gap: 8px; padding: 18px 16px 4px; }
+  .rkp__gallery::-webkit-scrollbar { display: none; }
+  .rkp__gallery :global(.rkp__img) { flex: none; width: 82%; max-width: 420px; height: auto; aspect-ratio: 1; object-fit: contain; scroll-snap-align: center; border-radius: 12px; }
+  .rkp__gallery :global(.rkp__img:only-child) { width: 100%; }
+  .rkp__gallery :global(.rkp__img--photo) { object-fit: cover; }
+  .rkp__body { padding: 10px 20px 28px; }
+  .rkp__name { margin: 0; font-family: var(--font-display); font-size: 24px; line-height: 1.12; }
+  .rkp__name span { display: block; font-family: var(--font-body, inherit); font-size: 15px; color: var(--ink-soft); margin-top: 3px; }
+  .rkp__price { margin: 8px 0 16px; font-size: 16px; }
+  .rkp__price s { color: var(--ink-soft); margin-right: 6px; }
+  .rkp__sizes { display: flex; flex-wrap: wrap; gap: 8px; }
+  .rkp__size {
+    min-width: 52px; height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff;
+    font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; transition: background .2s, color .2s;
+  }
+  .rkp__size:hover:not(:disabled) { background: var(--ink); color: #fff; }
+  .rkp__size.is-out { opacity: .35; text-decoration: line-through; cursor: not-allowed; }
+  .rkp__add {
+    display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 50px; border-radius: 999px; border: 0;
+    background: var(--ink); color: #fff; font: inherit; font-size: 15px; cursor: pointer; text-decoration: none;
+  }
+  .rkp__hint { margin: 8px 0 0; font-size: 12px; color: var(--ink-soft); }
+  .rkp__desc { margin: 18px 0 14px; font-size: 14px; line-height: 1.55; color: var(--ink-soft); }
+  .rkp__more { font-size: 13px; }
+  @media (min-width: 760px) {
+    .rkp { align-items: center; padding: 24px; }
+    .rkp__box { max-width: 880px; border-radius: 18px; animation-name: rkp-in; }
+    .rkp__content { display: grid; grid-template-columns: 1.1fr 1fr; align-items: start; }
+    /* no computador as fotos ficam umas por baixo das outras e o texto acompanha */
+    .rkp__gallery { flex-direction: column; overflow: visible; padding: 24px; gap: 12px; }
+    .rkp__gallery :global(.rkp__img) { width: 100%; max-width: none; }
+    .rkp__body { position: sticky; top: 0; padding: 56px 32px 32px 8px; }
+  }
+  @keyframes rkp-fade { from { opacity: 0; } }
+  @keyframes rkp-up { from { transform: translateY(40px); opacity: 0; } }
+  @keyframes rkp-in { from { transform: scale(.97); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) {
     .rk__item, .rk__turn { transition: none; }
+    .rkp__box, .rkp__backdrop { animation: none; }
   }
 </style>
 
@@ -174,15 +265,57 @@ const items = Astro.props.products
       setTimeout(() => center(el), 620);
     }
 
-    /* primeiro toque vira a peça, o segundo abre-a */
+    /* popup: a peça abre por cima da página, sem sair dela */
+    const pop = root.querySelector<HTMLElement>('[data-rack-pop]')!;
+    const box = root.querySelector<HTMLElement>('[data-rack-box]')!;
+    const content = root.querySelector<HTMLElement>('[data-rack-content]')!;
+    let opener: HTMLElement | null = null, pushed = false;
+    function openPop(el: HTMLElement) {
+      const tpl = el.querySelector<HTMLTemplateElement>('template[data-rack-view]');
+      if (!tpl) return;
+      content.replaceChildren(tpl.content.cloneNode(true));
+      box.dataset.product = el.dataset.rackCart || '';
+      opener = el.querySelector('a');
+      pop.hidden = false;
+      document.documentElement.style.overflow = 'hidden';
+      box.scrollTop = 0;
+      box.querySelector<HTMLElement>('.rkp__x')?.focus({ preventScroll: true });
+      if (!pushed) { history.pushState({ rackPop: 1 }, ''); pushed = true; }
+    }
+    function closePop(fromHistory = false) {
+      if (pop.hidden) return;
+      pop.hidden = true;
+      document.documentElement.style.overflow = '';
+      opener?.focus({ preventScroll: true });
+      if (pushed && !fromHistory) history.back();
+      pushed = false;
+    }
+    pop.querySelectorAll('[data-rack-close]').forEach((b) => b.addEventListener('click', () => closePop()));
+    window.addEventListener('popstate', () => closePop(true));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); });
+    /* ao escolher o tamanho, a peça vai para o carrinho e o carrinho abre (src/scripts/ui.ts) */
+    box.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('[data-quick]')) closePop();
+    });
+
+    /* primeiro toque vira a peça, o segundo abre-a no popup (com Ctrl/Cmd abre a página da peça) */
     let dragged = false;
     items.forEach((el) => {
       const a = el.querySelector<HTMLAnchorElement>('a')!;
       a.addEventListener('click', (e) => {
         if (dragged) { e.preventDefault(); return; }
-        if (on !== el) { e.preventDefault(); select(el); }
+        if (on !== el) { e.preventDefault(); select(el); return; }
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+        e.preventDefault();
+        openPop(el);
       });
       a.addEventListener('focus', () => { if (on !== el && a.matches(':focus-visible')) select(el); });
+    });
+
+    link.addEventListener('click', (e) => {
+      if (!on || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+      e.preventDefault();
+      openPop(on);
     });
 
     /* arrastar com o rato (no telemóvel o varão desliza sozinho) */

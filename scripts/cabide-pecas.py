@@ -20,7 +20,8 @@ out.mkdir(exist_ok=True)
 
 # prefixo do nome: (tipo de cabide, tamanho, espessura)
 KINDS = [
-    (r'^(hoodie|sweat|tshirt)-', ('top', 1.0, 0.085)),
+    (r'^tshirt-', ('top', 1.0, 0.06)),
+    (r'^(hoodie|sweat)-', ('top', 1.0, 0.085)),
     (r'^socks-', ('bar', 0.6, 0.05)),
     (r'^tote-', ('hook', 0.8, 0.025)),
     (r'^mala-personalizada', ('hook', 0.82, 0.12)),
@@ -29,7 +30,7 @@ KINDS = [
     (r'^scrunchie-personalizado', ('hook', 0.64, 0.1)),
     (r'^scrunchie-', ('hook', 0.44, 0.14)),
 ]
-SKIP = re.compile(r'medidas|^cap-|^bucket-')  # os chapéus não ficavam bem pendurados
+SKIP = re.compile(r'medidas|^cap-|^bucket-|personaliz')  # chapéus e personalizados ficam de fora
 
 meta = {}
 for f in sorted(src.iterdir()):

@@ -1,12 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
-import Carousel from '../components/Carousel.astro';
 import Rack from '../components/Rack.astro';
 import Img from '../components/Img.astro';
 import PromoBanner from '../components/PromoBanner.astro';
 import InstagramStrip from '../components/InstagramStrip.astro';
-import { promoActive, promo, kindOf } from '../data/promo';
-import { isSoldOut } from '../data/products';
+import { promoActive } from '../data/promo';
 import HalloweenFx from '../components/HalloweenFx.astro';
 import { halloweenActive } from '../data/season';
 /* Halloween: a página fica igual, só com efeitos por cima (teias, aranha, morcegos, nevoeiro) */
@@ -43,22 +41,6 @@ const bands = [
     alts: [alt(['Rapariga de capuz com o hoodie Esqueleto preto, junto ao lago', 'Girl with her hood up in the black Skeleton Hoodie, by the lake', 'Chica con la capucha puesta y la hoodie Esqueleto negra, junto al lago']), alt(['Rapaz com o hoodie Esqueleto amarelo pastel e rapariga com crewneck preta Mekie', 'Guy in the pastel yellow Skeleton Hoodie and girl in a black Mekie crewneck', 'Chico con la hoodie Esqueleto amarillo pastel y chica con crewneck negra Mekie'])],
   },
 ];
-/* Um produto de cada modelo: um cap, umas meias, um scrunchie, uma t-shirt e um hoodie de cada bordado */
-const family = (p: (typeof products)[number]) => (['caps', 'meias', 'scrunchies', 'tote-bag', 'malas'].includes(p.category) ? p.category : p.name);
-/* de cada modelo mostra-se uma cor com stock, se houver */
-const picks = products.filter((p, i) => products.findIndex((o) => family(o) === family(p)) === i)
-  .map((p) => products.find((o) => family(o) === family(p) && !isSoldOut(o)) ?? p);
-/* ordem: primeiro as peças em promoção, depois as restantes e no fim as esgotadas (dentro de cada grupo fica a ordem da loja) */
-const volumeKinds = promoActive() ? promo.volume.map((v) => v.kind) : [];
-const rank = (p: (typeof products)[number]) => {
-  if (isSoldOut(p)) return 3;
-  if (p.price < p.regularPrice) return 0;
-  const k = kindOf(p);
-  return k && volumeKinds.includes(k) ? 1 : 2;
-};
-/* novidades à frente de tudo no carrossel */
-const rankNew = (p: (typeof products)[number]) => (p.badge && !isSoldOut(p) ? -1 : rank(p));
-const featured = picks.map((p, i) => ({ p, i })).sort((a, b) => rankNew(a.p) - rankNew(b.p) || a.i - b.i).map((x) => x.p);
 
 /* Novidade: as malas de crochet, com destaque logo a seguir à promoção */
 const bags = products.filter((p) => p.category === 'malas' && p.badge);
@@ -97,14 +79,6 @@ const bagCustom = bags.find((p) => p.customizable);
       </div>
     </section>
   )}
-
-  <section class="section browse">
-    <div class="container">
-      <h2 class="sr-only">{t('products')}</h2>
-      <Carousel products={featured} label={t('products')} />
-      <div class="center"><a href={h('/loja/')} class="pill">{t('shop.all')}</a></div>
-    </div>
-  </section>
 
   <Rack products={products} />
 
