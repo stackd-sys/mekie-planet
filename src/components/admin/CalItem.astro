@@ -11,7 +11,7 @@ const CAMP_STATE = { enviada: ['ok', 'Enviada'], agendada: ['info', 'Agendada'],
 const fromLabel = r.from ? new Date(`${r.from.slice(0, 10)}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + ` ${r.from.slice(11)}` : '';
 const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(/^./, (c) => c.toUpperCase());
 const src = (file: string) => `/images/social/${file}`;
-const video = sp?.format === 'reel';
+const video = !!sp?.files[0]?.endsWith('.mp4');
 ---
 <article class:list={['card ci', { 'is-done': r.done, 'is-today': r.date === today, 'is-late': !r.done && r.date < today }]} id={r.id}>
   <header class="ci__head">

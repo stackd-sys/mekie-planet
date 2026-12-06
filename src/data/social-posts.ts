@@ -32,6 +32,13 @@ export const socialPosts: SocialPost[] = [
     files: ['sp03-1.jpg'],
   },
   {
+    id: 'sp03b', date: '2026-12-06', time: '21:00', format: 'stories', title: 'O teu armário em 3D', pillar: 'Venda',
+    why: 'Mostra a novidade do site em 22 segundos: o varão com as peças a rodar e o scrunchie a mudar de cor enquanto se escolhe. Quem gosta de personalizar vai direto ao site.',
+    caption: 'Juntar um autocolante "Link" para mekie-planet.com com o texto "Ver o armário", em baixo, por cima de mekie-planet.com. O vídeo vem sem música: escolham um som calmo na app.',
+    notes: [['Guardar', 'Nos destaques, em "Novidades"'], ['Medir', 'Toques no link e respostas']],
+    files: ['sp03b-video.mp4', 'sp03b-capa.jpg'],
+  },
+  {
     id: 'sp02', date: '2026-12-07', time: '11:00', format: 'stories', title: 'Sondagem: qual é o teu?', pillar: 'Comunidade',
     why: 'Uma sondagem de um toque. As pessoas ficam a ver as duas peças e vocês ficam a saber qual delas pôr nos anúncios.',
     caption: 'Pôr por cima do retângulo branco o autocolante "Sondagem", com as opções Cogumelos e Esqueleto. No dia seguinte, mostrar o resultado numa story.',
