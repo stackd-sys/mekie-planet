@@ -805,8 +805,8 @@ export const allProducts: Product[] = [
     price: 25,
     stock: 1,
     customSlug: 'mala-crochet-personalizada',
-    /* a 1.ª foto é o molde da mala S pintado nas cores do fio; a 2.ª é a mala verdadeira */
-    images: [img('mala-s-lilas-v4-1'), img('mala-s-lilas-real-2')],
+    /* fotos feitas a partir do molde da mala S, pintado nas cores do fio */
+    images: [img('mala-s-lilas-v4-1'), img('mala-s-lilas-medidas-1')],
     details: bagSLilas,
     description: '',
   },

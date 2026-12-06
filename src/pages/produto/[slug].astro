@@ -92,7 +92,7 @@ const reviewCount = (n: number) => (n === 1 ? t('p.review1') : t('p.reviews', { 
 /* Pré-visualização do scrunchie: folhos à volta de um aro */
 /* Peças de crochet feitas à mão por nós: levam o selo na galeria */
 const handmade = ['scrunchies', 'malas'].includes(p.category);
-const isCutout = (src: string) => src.includes('/products/') && /-(1|real-\d)\.webp$/.test(src);
+const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test(src);
 ---
 <Base title={fullName(p)} description={`${productSummary(p)} ${money(p.price, lang)}. ${t('meta.ship')}`} image={p.images[1] ?? p.images[0]} ogType="product">
   <script type="application/ld+json" slot="head" set:html={JSON.stringify(productLd(p, lang))} />
