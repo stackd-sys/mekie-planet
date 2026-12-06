@@ -250,6 +250,13 @@ const dict = {
   'p.leftN': ['Só restam {n} unidades', 'Only {n} left', 'Solo quedan {n} unidades'],
   'p.color': ['Cor', 'Colour', 'Color'],
   'p.colorOf': ['Cor {c}', 'Colour {c}', 'Color {c}'],
+  /* Varão (página inicial) */
+  'rack.kicker': ['No cabide', 'On the rail', 'En la percha'],
+  'rack.title': ['Hoodies, crewnecks e t‑shirts', 'Hoodies, crewnecks and T‑shirts', 'Hoodies, crewnecks y camisetas'],
+  'rack.hint': ['Toca numa peça para a virar. Toca outra vez para a veres de perto.', 'Tap a piece to turn it. Tap again to take a closer look.', 'Toca una prenda para girarla. Tócala otra vez para verla de cerca.'],
+  'rack.hintMouse': ['Clica numa peça para a virar. Clica outra vez para a veres de perto.', 'Click a piece to turn it. Click again to take a closer look.', 'Haz clic en una prenda para girarla. Otra vez para verla de cerca.'],
+  'rack.count': ['{n} peças', '{n} pieces', '{n} prendas'],
+  'rack.see': ['Ver a peça', 'View the piece', 'Ver la prenda'],
   /* Provador (experimentar caps, bucket hats e malas numa foto) */
   'try.btn': ['Experimentar em mim', 'Try it on me', 'Probármelo'],
   'try.title': ['Experimenta em ti', 'Try it on', 'Pruébatelo'],

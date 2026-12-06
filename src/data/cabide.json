@@ -1,0 +1,52 @@
+{
+ "hoodie-cogumelos-black-1": {
+  "w": 560,
+  "h": 755,
+  "hx": 0.496
+ },
+ "hoodie-cogumelos-yellow-1": {
+  "w": 560,
+  "h": 755,
+  "hx": 0.497
+ },
+ "hoodie-esqueleto-yellow-1": {
+  "w": 560,
+  "h": 746,
+  "hx": 0.498
+ },
+ "hoodie-skeleton-1": {
+  "w": 560,
+  "h": 756,
+  "hx": 0.496
+ },
+ "sweat-mekie-black-1": {
+  "w": 560,
+  "h": 696,
+  "hx": 0.502
+ },
+ "sweat-mekie-cru-1": {
+  "w": 560,
+  "h": 605,
+  "hx": 0.499
+ },
+ "sweat-planetas-black-1": {
+  "w": 560,
+  "h": 696,
+  "hx": 0.502
+ },
+ "sweat-planetas-cru-1": {
+  "w": 560,
+  "h": 604,
+  "hx": 0.502
+ },
+ "tshirt-black-mushrooms-1": {
+  "w": 560,
+  "h": 563,
+  "hx": 0.497
+ },
+ "tshirt-khaki-mushrooms-1": {
+  "w": 560,
+  "h": 563,
+  "hx": 0.497
+ }
+}

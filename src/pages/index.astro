@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Carousel from '../components/Carousel.astro';
+import Rack from '../components/Rack.astro';
 import Img from '../components/Img.astro';
 import PromoBanner from '../components/PromoBanner.astro';
 import InstagramStrip from '../components/InstagramStrip.astro';
@@ -104,6 +105,8 @@ const bagCustom = bags.find((p) => p.customizable);
       <div class="center"><a href={h('/loja/')} class="pill">{t('shop.all')}</a></div>
     </div>
   </section>
+
+  <Rack products={products.filter((p) => ['hoodies-crewnecks', 't-shirts'].includes(p.category))} />
 
   {bands.map((b, i) => (
     <>

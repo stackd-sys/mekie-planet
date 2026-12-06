@@ -1,0 +1,234 @@
+---
+/* Varão: as peças penduradas de lado em cabides, como numa loja. Desliza-se para percorrer o varão
+   (as peças baloiçam), um toque vira a peça de frente e mostra o nome e o preço, o segundo abre a peça.
+   As imagens saem de scripts/cabide-pecas.py (public/images/cabide/ e src/data/cabide.json). */
+import type { Product } from '../data/products';
+import { isSoldOut } from '../data/products';
+import cabide from '../data/cabide.json';
+import { langOf, href, money } from '../i18n';
+import { useT } from '../i18n/ui';
+
+interface Props { products: Product[] }
+const lang = langOf(Astro.url.pathname);
+const t = useT(lang);
+const meta = cabide as Record<string, { w: number; h: number; hx: number }>;
+const items = Astro.props.products
+  .map((p) => ({ p, key: p.images[0]?.split('/').pop()?.replace(/\.webp$/, '') ?? '' }))
+  .filter((x) => meta[x.key])
+  .sort((a, b) => Number(isSoldOut(a.p)) - Number(isSoldOut(b.p)));
+---
+{items.length > 2 && (
+  <section class="rk section" aria-labelledby="rk-title" data-rack>
+    <div class="container rk__head">
+      <p class="eyebrow">{t('rack.kicker')}</p>
+      <h2 id="rk-title" class="rk__title display">{t('rack.title')}</h2>
+    </div>
+    <div class="rk__stage">
+      <div class="rk__rail" aria-hidden="true"></div>
+      <ul class="rk__track" data-rack-track>
+        {items.map(({ p, key }, i) => {
+          const m = meta[key];
+          const out = isSoldOut(p);
+          return (
+            <li class="rk__item" style={`--ratio:${(m.h / m.w).toFixed(3)};--hx:${m.hx};--d:${(i % 5) * 0.11}`} data-rack-item data-name={p.name} data-color={p.color} data-price={out ? t('soldout') : money(p.price, lang)}>
+              <a href={href(lang, `/produto/${p.slug}/`)} class="rk__piece" aria-label={`${p.name} ${p.color}, ${out ? t('soldout') : money(p.price, lang)}`} draggable="false">
+                <span class="rk__swing">
+                  <svg class="rk__hook" viewBox="0 0 24 40" aria-hidden="true"><path d="M12 40V22c0-3 0-4 2-6 3-3 6-5 6-9a8 8 0 0 0-16 0" fill="none" stroke="#9a9a96" stroke-width="2.2" stroke-linecap="round" /></svg>
+                  <span class="rk__turn">
+                    <svg class="rk__hanger" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><path d="M6 36 100 4l94 32" fill="none" stroke="#b48a5e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    <img src={`/images/cabide/${key}.webp`} alt="" width={m.w} height={m.h} loading="lazy" decoding="async" draggable="false" />
+                  </span>
+                  <span class:list={['rk__tag', { 'rk__tag--out': out }]} aria-hidden="true">{out ? t('soldout') : money(p.price, lang)}</span>
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+    <div class="container rk__foot">
+      <div>
+        <p class="rk__hint"><span class="rk__touch">{t('rack.hint')}</span><span class="rk__mouse">{t('rack.hintMouse')}</span></p>
+        <div class="rk__progress" aria-hidden="true"><span data-rack-bar></span></div>
+        <p class="rk__count">{t('rack.count', { n: items.length })}</p>
+      </div>
+      <div class="rk__info" aria-live="polite">
+        <p class="rk__name" data-rack-name></p>
+        <p class="rk__price" data-rack-price></p>
+        <a href={href(lang, '/loja/')} class="rk__shop link-underline" data-rack-link data-shop={href(lang, '/loja/')} data-see={t('rack.see')} data-all={t('shop.all')}>{t('shop.all')} →</a>
+      </div>
+    </div>
+  </section>
+)}
+
+<style>
+  .rk { --g: 210px; --side: 58px; --hook: 38px; overflow: hidden; }
+  @media (min-width: 900px) { .rk { --g: 260px; --side: 72px; } }
+  .rk__head { margin-bottom: 18px; }
+  .rk__title { margin: 4px 0 0; font-size: clamp(26px, 4vw, 40px); line-height: 1.05; }
+  .rk__stage { position: relative; }
+  .rk__rail {
+    position: absolute; left: 0; right: 0; top: 7px; height: 3px; border-radius: 2px;
+    background: linear-gradient(#cfcfcb, #a9a9a5); box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+  }
+  .rk__track {
+    list-style: none; margin: 0; display: flex; align-items: flex-start;
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    padding: 6px calc(50vw - var(--side) / 2) 30px;
+    cursor: grab; -webkit-user-select: none; user-select: none;
+  }
+  .rk__track::-webkit-scrollbar { display: none; }
+  .rk__track.is-drag { cursor: grabbing; }
+  .rk__item {
+    flex: none; width: var(--side); position: relative;
+    height: calc(var(--hook) + var(--g) * 1.36);
+    transition: width .55s var(--ease);
+  }
+  .rk__item.is-on { width: calc(var(--g) + 24px); }
+  .rk__piece { position: absolute; left: 50%; top: 0; width: var(--g); margin-left: calc(var(--g) / -2); display: block; color: inherit; -webkit-tap-highlight-color: transparent; pointer-events: none; }
+  .rk__swing { position: relative; display: block; padding-top: var(--hook); transform-origin: 50% 8px; transform: rotate(calc(var(--sway, 0) * 1deg)); }
+  .rk__hook { position: absolute; left: calc(var(--hx) * 100% - 12px); top: 0; width: 24px; height: var(--hook); z-index: 2; }
+  .rk__turn {
+    position: relative; display: block;
+    transform-origin: calc(var(--hx) * 100%) 0;
+    transform: perspective(900px) rotateY(78deg);
+    filter: brightness(.9) drop-shadow(0 10px 10px rgba(0, 0, 0, .16));
+    transition: transform .7s cubic-bezier(.3, 1.35, .5, 1), filter .6s;
+    pointer-events: auto; cursor: pointer;
+  }
+  .rk__item:nth-child(even) .rk__turn { transform: perspective(900px) rotateY(-78deg); }
+  .rk__item.is-on .rk__turn { transform: perspective(900px) rotateY(0deg) scale(1.04); filter: brightness(1) drop-shadow(0 16px 18px rgba(0, 0, 0, .18)); }
+  .rk__turn img { display: block; width: 100%; height: auto; aspect-ratio: 1 / var(--ratio); }
+  .rk__hanger { position: absolute; left: 8%; width: 84%; top: -2px; height: 12%; z-index: -1; }
+  .rk__tag {
+    position: absolute; z-index: 3; top: calc(var(--hook) - 6px); left: calc(var(--hx) * 100% + 3px);
+    background: #e9dcc4; color: #3d3223; font-size: 9px; font-weight: 600; letter-spacing: .02em;
+    padding: 4px 5px 3px; border-radius: 2px; box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+    transform: rotate(-9deg); transform-origin: 0 0; white-space: nowrap; pointer-events: none;
+  }
+  .rk__tag::before { content: ''; position: absolute; left: 4px; top: 4px; width: 3px; height: 3px; border-radius: 50%; background: rgba(0, 0, 0, .35); }
+  .rk__tag { padding-left: 9px; }
+  .rk__item:not(.is-on) .rk__tag { opacity: .95; }
+  .rk__tag--out { background: #ddd; color: #666; }
+  .rk__foot { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px 20px; margin-top: 10px; }
+  .rk__info { grid-column: 1; grid-row: 1; text-align: left; }
+  .rk__foot > div:first-child { grid-column: 2; grid-row: 1; text-align: right; }
+  .rk__mouse { display: none; }
+  @media (hover: hover) and (pointer: fine) { .rk__mouse { display: inline; } .rk__touch { display: none; } }
+  .rk__progress { margin-left: auto; }
+  .rk__hint { margin: 0 0 10px auto; font-size: 11.5px; color: var(--ink-soft); max-width: 24ch; line-height: 1.45; }
+  .rk__progress { width: 90px; height: 2px; background: var(--line); position: relative; overflow: hidden; }
+  .rk__progress span { position: absolute; inset: 0; width: 30%; background: var(--ink); transform: translateX(var(--p, 0%)); }
+  .rk__count { margin: 8px 0 0; font-size: 11.5px; color: var(--ink-soft); }
+  .rk__info { min-width: 0; }
+  .rk__name { margin: 0; font-family: var(--font-display); font-size: 20px; line-height: 1.15; min-height: 1.15em; }
+  .rk__price { margin: 2px 0 8px; font-size: 13px; color: var(--ink-soft); min-height: 1.2em; }
+  .rk__shop { font-size: 12.5px; }
+  @media (prefers-reduced-motion: reduce) {
+    .rk__item, .rk__turn { transition: none; }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-rack]').forEach((root) => {
+    const track = root.querySelector<HTMLElement>('[data-rack-track]')!;
+    const items = [...root.querySelectorAll<HTMLElement>('[data-rack-item]')];
+    const name = root.querySelector<HTMLElement>('[data-rack-name]')!;
+    const price = root.querySelector<HTMLElement>('[data-rack-price]')!;
+    const link = root.querySelector<HTMLAnchorElement>('[data-rack-link]')!;
+    const bar = root.querySelector<HTMLElement>('[data-rack-bar]')!;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let on: HTMLElement | null = null;
+
+    /* centrar uma peça no varão */
+    const center = (el: HTMLElement, smooth = true) => {
+      const target = el.offsetLeft + el.offsetWidth / 2 - track.clientWidth / 2;
+      track.scrollTo({ left: target, behavior: smooth && !still ? 'smooth' : 'auto' });
+    };
+
+    function select(el: HTMLElement | null) {
+      if (on === el) return;
+      on?.classList.remove('is-on');
+      on = el;
+      if (!el) {
+        name.textContent = ''; price.textContent = '';
+        link.href = link.dataset.shop!; link.textContent = `${link.dataset.all} →`;
+        return;
+      }
+      el.classList.add('is-on');
+      name.textContent = `${el.dataset.name} ${el.dataset.color}`;
+      price.textContent = el.dataset.price || '';
+      link.href = el.querySelector<HTMLAnchorElement>('a')!.href;
+      link.textContent = `${link.dataset.see} →`;
+      kick(el, 5);
+      /* espera que a peça alargue e centra-a */
+      setTimeout(() => center(el), 60);
+      setTimeout(() => center(el), 620);
+    }
+
+    /* primeiro toque vira a peça, o segundo abre-a */
+    let dragged = false;
+    items.forEach((el) => {
+      const a = el.querySelector<HTMLAnchorElement>('a')!;
+      a.addEventListener('click', (e) => {
+        if (dragged) { e.preventDefault(); return; }
+        if (on !== el) { e.preventDefault(); select(el); }
+      });
+      a.addEventListener('focus', () => { if (on !== el && a.matches(':focus-visible')) select(el); });
+    });
+
+    /* arrastar com o rato (no telemóvel o varão desliza sozinho) */
+    let down: { x: number; left: number } | null = null;
+    track.addEventListener('pointerdown', (e) => {
+      dragged = false;
+      if (e.pointerType !== 'mouse') return;
+      down = { x: e.clientX, left: track.scrollLeft };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      const dx = e.clientX - down.x;
+      if (Math.abs(dx) > 5) { dragged = true; track.classList.add('is-drag'); }
+      if (dragged) track.scrollLeft = down.left - dx;
+    });
+    window.addEventListener('pointerup', () => {
+      down = null; track.classList.remove('is-drag');
+      setTimeout(() => (dragged = false), 0);
+    });
+    track.addEventListener('touchmove', () => (dragged = false), { passive: true });
+
+    /* baloiçar: cada peça é um pêndulo, empurrado pela velocidade com que o varão desliza */
+    const sw = items.map((el, i) => ({ el, a: 0, v: 0, k: 0.012 + (i % 4) * 0.002 }));
+    function kick(el: HTMLElement, amount: number) {
+      const s = sw.find((x) => x.el === el);
+      if (s) s.v += amount * 0.08;
+      run();
+    }
+    let last = track.scrollLeft, raf = 0;
+    const step = () => {
+      const v = track.scrollLeft - last;
+      last = track.scrollLeft;
+      let moving = Math.abs(v) > 0.2;
+      for (const s of sw) {
+        s.v += -s.k * s.a - 0.06 * s.v - v * 0.012;
+        s.a = Math.max(-9, Math.min(9, s.a + s.v));
+        if (Math.abs(s.a) > 0.02 || Math.abs(s.v) > 0.02) moving = true;
+        s.el.style.setProperty('--sway', s.a.toFixed(2));
+      }
+      const max = track.scrollWidth - track.clientWidth;
+      bar.style.setProperty('--p', `${max > 0 ? (track.scrollLeft / max) * 233 : 0}%`);
+      raf = moving ? requestAnimationFrame(step) : 0;
+    };
+    const run = () => { if (!raf && !still) raf = requestAnimationFrame(step); };
+    track.addEventListener('scroll', () => {
+      if (still) {
+        const max = track.scrollWidth - track.clientWidth;
+        bar.style.setProperty('--p', `${max > 0 ? (track.scrollLeft / max) * 233 : 0}%`);
+      }
+      run();
+    }, { passive: true });
+
+    /* começa a meio do varão, para se perceber que desliza para os dois lados */
+    const mid = items[Math.min(2, items.length - 1)];
+    requestAnimationFrame(() => center(mid, false));
+  });
+</script>
