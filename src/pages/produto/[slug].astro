@@ -188,7 +188,7 @@ const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test
         <div class="swatches">
           {variants.map((v) => (
             <a href={h(`/produto/${v.slug}/`)} class:list={['swatch', { 'is-active': v.slug === p.slug }]} aria-label={t('p.colorOf', { c: v.color })} aria-current={v.slug === p.slug ? 'page' : undefined} title={v.color}>
-              <img src={v.images[0].replace('.webp', '-sm.webp')} alt="" width="64" height="64" loading="lazy" />
+              <img src={v.images[0].replace('.webp', '-xs.webp')} alt="" width="64" height="64" loading="lazy" />
             </a>
           ))}
         </div>
@@ -273,7 +273,7 @@ const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test
           <ul class="pairs__list">
             {pairs.map((o) => (
               <li class="pairs__item upsell__item" data-product={JSON.stringify({ ...cartInfo(o), href: h(`/produto/${o.slug}/`) })}>
-                <a href={h(`/produto/${o.slug}/`)} class="pairs__img"><img src={o.images[0].replace('.webp', '-sm.webp')} alt="" width="64" height="80" loading="lazy" /></a>
+                <a href={h(`/produto/${o.slug}/`)} class="pairs__img"><img src={o.images[0].replace('.webp', '-xs.webp')} alt="" width="64" height="80" loading="lazy" /></a>
                 <div>
                   <a href={h(`/produto/${o.slug}/`)} class="pairs__name">{o.name}</a>
                   <p class="pairs__meta">{money(o.price, lang)}{o.color ? ` · ${o.color}` : ''}</p>
@@ -375,7 +375,7 @@ const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test
   </div>
 
   <div class="sticky-buy" data-sticky hidden>
-    <img src={p.images[0].replace('.webp', '-sm.webp')} alt="" width="44" height="55" />
+    <img src={p.images[0].replace('.webp', '-xs.webp')} alt="" width="44" height="55" />
     <div class="sticky-buy__txt">
       <p>{p.name}</p>
       {priceOpts.map((o) => {
@@ -411,7 +411,7 @@ const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test
   <section class="section related">
     <div class="container">
       <h2 class="section-title related__title">{t('p.explore')}</h2>
-      <Carousel products={related} label={t('p.related')} />
+      <Carousel products={related} label={t('p.related')} eager={false} />
     </div>
   </section>
 </Base>

@@ -166,3 +166,6 @@ export const href = (path: string) => {
   const rel = path.replace(/^\//, '');
   return base + (rel === '' || rel.endsWith('/') ? `${rel}index.html` : rel);
 };
+
+/* miniatura de 240px (-xs.webp) em vez da foto inteira; se não existir, a imagem volta à original */
+export const thumb = (src: string) => (/^\/images\/.+(?<!-xs|-sm|-md)\.webp$/.test(src) ? src.replace(/\.webp$/, '-xs.webp') : src);

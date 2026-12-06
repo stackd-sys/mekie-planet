@@ -20,7 +20,7 @@ const picks = [
   <ul class="upsell__list" data-upsell-list>
     {picks.map((p) => (
       <li class="upsell__item" data-upsell-item={p.id} data-price={p.price} data-product={JSON.stringify({ ...cartInfo(p), href: href(lang, `/produto/${p.slug}/`) })}>
-        <img src={p.images[0].replace('.webp', '-sm.webp')} alt="" width="56" height="70" loading="lazy" />
+        <img src={p.images[0].replace('.webp', '-xs.webp')} alt="" width="56" height="70" loading="lazy" />
         <div>
           <p class="upsell__name">{p.name}</p>
           <p class="upsell__price">{money(p.price, lang)}{p.color ? ` · ${p.color}` : ''}</p>

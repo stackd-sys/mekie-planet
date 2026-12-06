@@ -104,7 +104,7 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
 </Base>
 
 <script>
-  import { cart, money, href } from '../scripts/cart';
+  import { cart, money, href, thumb } from '../scripts/cart';
   import * as newsletter from '../scripts/newsletter';
   import { shipping, shippingCost, type Zone } from '../data/shipping';
   import { track, consentSettled, visitSource, countEvent } from '../scripts/consent';
@@ -249,7 +249,7 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
     if (!freeBox.hidden) freeBox.querySelector('[data-co-free-text]')!.innerHTML = tc('ship.missing', { n: money(missing) });
     document.querySelector<HTMLElement>('[data-co-total]')!.textContent = money(total);
     document.querySelector<HTMLElement>('[data-co-lines]')!.innerHTML = lines
-      .map((l) => `<li><img src="${href(esc(l.image))}" alt="" width="64" height="80" /><span class="q">${l.qty}</span>
+      .map((l) => `<li><img src="${href(esc(thumb(l.image)))}" alt="" width="64" height="80" onerror="this.onerror=null;this.src='${href(esc(l.image))}'" /><span class="q">${l.qty}</span>
         <div><p>${esc(l.name)}</p><small>${esc(l.custom || l.color)}${l.size ? ` · ${esc(l.size)}` : ''}${made(l) ? `<br>${tc('line.made', { n: made(l), d: l.madeToOrderDays! })}` : ''}</small></div>
         <span>${money(l.qty * l.price)}</span></li>`)
       .join('');

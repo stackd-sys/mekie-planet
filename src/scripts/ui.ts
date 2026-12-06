@@ -1,5 +1,5 @@
 import { promo } from '../data/promo';
-import { cart, money, href, maxQty } from './cart';
+import { cart, money, href, maxQty, thumb } from './cart';
 import * as newsletter from './newsletter';
 import { track, consentSettled } from './consent';
 import { tc, localPath } from '../i18n/client';
@@ -127,7 +127,7 @@ cart.subscribe((lines) => {
       .map(
         (l) => `
       <li class="line" data-key="${esc(l.key)}">
-        <a href="${href(esc(l.href || localPath(`/produto/${l.slug}/`)))}"><img class="line__img" src="${href(esc(l.image))}" alt="" width="84" height="105" /></a>
+        <a href="${href(esc(l.href || localPath(`/produto/${l.slug}/`)))}"><img class="line__img" src="${href(esc(thumb(l.image)))}" alt="" width="84" height="105" onerror="this.onerror=null;this.src='${href(esc(l.image))}'" /></a>
         <div>
           <p class="line__name"><a href="${href(esc(l.href || localPath(`/produto/${l.slug}/`)))}">${esc(l.name)}</a></p>
           <p class="line__meta">${esc(l.custom || l.color)}${l.size ? ` · ${tc('line.size', { s: esc(l.size) })}` : ''}${l.madeToOrderDays && l.qty > (l.stock ?? 0) ? `<br>${tc('line.made', { n: l.qty - (l.stock ?? 0), d: l.madeToOrderDays })}` : ''}${!l.madeToOrderDays && l.size && l.stock && l.stock <= 3 ? `<br><span class="line__left">${l.stock === 1 ? tc('size.left1', { s: esc(l.size) }) : tc('size.leftN', { n: l.stock, s: esc(l.size) })}</span>` : ''}</p>

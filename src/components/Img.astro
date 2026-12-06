@@ -1,12 +1,16 @@
 ---
-/* Imagem com versão pequena (-sm.webp, 640px) para ecrãs estreitos, quando existe. */
+/* Imagem com versões mais pequenas, quando existem: -xs (240px) para miniaturas, -sm (640px) para ecrãs estreitos
+   e -md (960px) para telemóveis com ecrã de alta densidade. O browser escolhe a mais pequena que chega.
+   As versões saem de scripts/variantes.py. */
 import fs from 'node:fs';
 import path from 'node:path';
 import type { HTMLAttributes } from 'astro/types';
 
 type Props = HTMLAttributes<'img'> & { src: string; sizes?: string; largeW?: number };
 const { src, sizes = '100vw', largeW = 1200, ...rest } = Astro.props;
-const small = src.replace(/\.webp$/, '-sm.webp');
-const hasSmall = small !== src && fs.existsSync(path.join(process.cwd(), 'public', small));
+const has = (p: string) => p !== src && fs.existsSync(path.join(process.cwd(), 'public', p));
+const variant = (suf: string) => src.replace(/\.webp$/, `${suf}.webp`);
+const set = ([['-xs', 240], ['-sm', 640], ['-md', 960]] as const).filter(([s]) => has(variant(s))).map(([s, w]) => `${variant(s)} ${w}w`);
+const srcset = set.length ? [...set, `${src} ${largeW}w`].join(', ') : undefined;
 ---
-<img src={src} srcset={hasSmall ? `${small} 640w, ${src} ${largeW}w` : undefined} sizes={hasSmall ? sizes : undefined} {...rest} />
+<img src={src} srcset={srcset} sizes={srcset ? sizes : undefined} {...rest} />

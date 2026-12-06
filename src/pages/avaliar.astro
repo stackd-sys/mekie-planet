@@ -106,7 +106,7 @@ const defaultAuthor = [...mine.values()][0]?.author ?? (firstName.length > 1 ? `
             return (
               <fieldset class="rv__item" disabled={locked}>
                 <div class="rv__head">
-                  {it.image && <img src={it.image.replace('.webp', '-sm.webp')} alt="" width="72" height="90" />}
+                  {it.image && <img src={it.image.replace('.webp', '-xs.webp')} alt="" width="72" height="90" />}
                   <div><legend class="rv__name">{trName(it.name, lang)}</legend>{it.color && <p class="rv__color">{it.color}</p>}</div>
                 </div>
                 {locked ? <p class="rv__done"><Stars rating={old.rating} size={14} /> {old.text}</p> : (
