@@ -8,6 +8,7 @@ import { hasDb } from '../../../lib/server/sql';
 
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|embedly|preview|headless|lighthouse|pingdom|monitor/i;
 const EVENTS = ['view_item', 'add_to_cart', 'begin_checkout', 'purchase', 'sign_up'];
+const TRYON = ['abrir', 'foto', 'camara', 'cara', 'semcara', 'guardar', 'carrinho'];
 const CONSENT = ['sim', 'nao', 'sem'];
 const clip = (v: unknown, n: number) => String(v ?? '').trim().toLowerCase().slice(0, n);
 const ok = () => new Response(null, { status: 204 });
@@ -42,6 +43,10 @@ export const POST: APIRoute = async ({ request, url }) => {
       const medium = clip(b.m, 30);
       if (medium) rows.push(['meio', medium]);
     }
+  } else if (b?.t === 'provador' && TRYON.includes(b.a)) {
+    rows.push(['provador', b.a]);
+    const slug = clip(b.s, 80);
+    if (/^[a-z0-9-]+$/.test(slug)) rows.push([`provador_${b.a}`, slug]);
   } else if (b?.t === 'event' && EVENTS.includes(b.e)) {
     rows.push(['evento', b.e]);
   } else return ok();

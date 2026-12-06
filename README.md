@@ -167,6 +167,16 @@ Os envios são feitos ao balcão de uma loja CTT, sem contrato, e os portes cobr
 
 O envio grátis em Portugal acima de 65€ custa à Mekie entre 5,90€ e 9,40€ por encomenda (9% a 14% de uma encomenda de 65€). Na União Europeia não há envio grátis, porque os portes reais passam facilmente de 15% da venda.
 
+## Provador
+
+Nas páginas dos caps, bucket hats, malas de crochet (exceto as personalizadas) e tote bags há o botão "Experimentar em mim". A pessoa escolhe uma foto ou usa a câmara e a peça aparece em cima, já no sítio: os chapéus na cabeça, as malas ao lado no tamanho real (calculado pela distância entre os olhos). Depois pode arrastar, aumentar, rodar, guardar a imagem (com mekie-planet.com no canto) ou pôr no carrinho.
+
+- Tudo corre no aparelho, sem custos: a deteção da cara é o MediaPipe (pacote `@mediapipe/tasks-vision`), servido pelo próprio site a partir de `public/provador/mp/`. A foto nunca é enviada.
+- As imagens das peças (só a peça, sem margens nem etiquetas) estão em `public/provador/`. Depois de juntar fotografias novas destas categorias, correr `python3 scripts/provador-pecas.py`.
+- Se mudar a versão do `@mediapipe/tasks-vision`, copiar de novo `node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.{js,wasm}` para `public/provador/mp/`.
+- Que peças entram e como se colocam: `src/data/provador.ts` e `src/components/TryOn.astro`.
+- No CRM, em Marketing > Visitas > Provador: quantas vezes se abre, usa foto ou câmara, guarda e põe no carrinho, por peça, e as encomendas de quem o usou.
+
 ## Estatísticas e publicidade
 
 O Google Analytics 4 (`G-1ZM3W7QS2T`) e o Meta Pixel (`4063958257255357`) são os mesmos do site antigo e estão em `site.analytics`, em `src/data/site.ts`. Só carregam depois de a pessoa aceitar no aviso de cookies (`src/components/CookieBanner.astro` e `src/scripts/consent.ts`). Se os dois campos ficarem vazios, o aviso desaparece.

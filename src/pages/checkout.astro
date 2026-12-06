@@ -284,6 +284,7 @@ const madeToMeasure = products.filter((p) => p.customizable).map((p) => p.id);
       code: applied,
       gift: gift.code,
       utm: visitSource(),
+      provador: (() => { try { return JSON.parse(sessionStorage.getItem('mk_provador') || '[]'); } catch { return []; } })(),
       lang,
       /* defesa contra bots: campo escondido e tempo na página */
       hp: String(f.get('website') || ''),

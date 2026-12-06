@@ -3,7 +3,7 @@ import { site } from '../site';
 import { giftCard } from '../giftcard';
 import { shipping, packagingGrams } from '../shipping';
 
-export const legalUpdatedEs = '5 de diciembre de 2026';
+export const legalUpdatedEs = '6 de diciembre de 2026';
 
 const { company, email } = site;
 const seller = [
@@ -276,6 +276,7 @@ export const legalPagesEs: LegalPage[] = [
             },
           },
           'No tomamos decisiones automatizadas sobre ti. Las estadísticas y la publicidad solo funcionan si las aceptas en el aviso de cookies, y puedes cambiar de opinión en cualquier momento en Ajustes de cookies, al pie de todas las páginas.',
+          'Probador: cuando te pruebas una pieza en una foto tuya o con la cámara, la imagen se trata solo en tu dispositivo. La foto nunca se envía a Mekie ni a nadie y no se guarda. Solo contamos, de forma anónima, cuántas veces se usa el probador y con qué piezas. Si haces un pedido en la misma visita, añadimos al pedido qué piezas te probaste, para saber si el probador es útil.',
           'Con independencia de las cookies, contamos de forma anónima las visitas a la web: qué páginas se ven, desde qué web o campaña se llega, la página por la que se entra, el tipo de dispositivo (móvil u ordenador), el país (sacado de la conexión, sin guardar la dirección IP), la hora, los pasos de la compra y si la persona aceptó, rechazó o no respondió al aviso de cookies. No usamos cookies ni guardamos la dirección IP ni ningún identificador: cada visita solo suma una unidad a totales diarios, que no permiten identificar a nadie.',
         ],
       },
@@ -362,6 +363,7 @@ export const legalPagesEs: LegalPage[] = [
                 ['mekie-code-applied', 'Recordar el código de descuento que has aplicado', 'Hasta que lo quites'],
                 ['mekie-newsletter, mekie-newsletter-outcome, mekie-newsletter-emails', 'Saber que ya te has suscrito a la newsletter, para no volver a mostrar el pop-up', 'Hasta que borres los datos del navegador'],
                 ['mekie-popup-closed', 'No volver a mostrar el pop-up durante 7 días después de cerrarlo', '7 días'],
+                ['mk_provador', 'Recordar las piezas que te probaste en el probador en esta visita (sin la foto)', 'Hasta que cierres la pestaña'],
                 ['mekie-grid', 'Recordar si prefieres ver la tienda con 2 o 4 columnas', 'Hasta que borres los datos del navegador'],
               ],
             },

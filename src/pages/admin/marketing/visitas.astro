@@ -4,6 +4,7 @@ export const prerender = false;
    Google Analytics (quem aceitou as estatísticas: pessoas, tempo, peças vistas, cidades). */
 import Admin from '../../../layouts/Admin.astro';
 import { db } from '../../../lib/server/db';
+import { products } from '../../../data/products';
 import { euro, date } from '../../../lib/server/format';
 import { hasGa, gaReport, rows, range } from '../../../lib/server/google';
 import { sourceName, mediumName } from '../../../lib/server/sources';
@@ -52,6 +53,17 @@ const series = Array.from({ length: days }, (_, i) => {
 });
 const best = [...series].sort((x, y) => y.a - x.a)[0];
 
+/* provador: quantas vezes se usa, em que peças, e se as encomendas incluem peças experimentadas */
+const tryStep = (a: string) => sumBy('provador', (r) => r.dim === a);
+const trySteps: [string, number][] = [['Abriram o provador', tryStep('abrir')], ['Usaram uma foto', tryStep('foto')], ['Usaram a câmara', tryStep('camara')], ['Guardaram a imagem', tryStep('guardar')], ['Adicionaram ao carrinho a partir do provador', tryStep('carrinho')]];
+const tryFaces = { sim: tryStep('cara'), nao: tryStep('semcara') };
+const pieceName = (slug: string) => { const p = products.find((x) => x.slug === slug); return p ? `${p.name} ${p.color}` : slug; };
+const tryPieces = Object.entries(st.filter((r) => r.metric.startsWith('provador_')).reduce((a: Record<string, Record<string, number>>, r) => {
+  const act = r.metric.slice(9); (a[r.dim] ??= {})[act] = (a[r.dim][act] ?? 0) + r.n; return a;
+}, {})).sort((x, y) => (y[1].abrir ?? 0) - (x[1].abrir ?? 0)).slice(0, 15);
+const [tryOrders] = await sql<any[]>`select count(*)::int as n, coalesce(sum(total), 0)::float as v,
+    count(*) filter (where exists (select 1 from jsonb_array_elements(lines) l where tryon @> (l->'id')))::int as same
+  from orders where tryon is not null and status in ('paga','enviada','entregue') and created_at > now() - ${days + ' days'}::interval`;
 const steps: [string, number][] = [['Entradas no site', entries], ['Viram uma peça', ev('view_item')], ['Puseram no carrinho', ev('add_to_cart')], ['Foram ao checkout', ev('begin_checkout')], ['Compraram', ev('purchase')]];
 const sources = topOf('entrada', 15, (d) => sourceName(d === 'direto' ? '' : d));
 const mediums = topOf('meio', 10, (d) => mediumName(d) || d);
@@ -119,7 +131,7 @@ const recState = (o: any) => {
     <nav class="tabs">{PERIODS.map((d) => <a href={`?dias=${d}`} class:list={{ 'is-on': d === days }}>{d} dias</a>)}</nav>
   </div>
   <nav class="jump">
-    <a href="#resumo">Resumo</a><a href="#compra">Caminho até à compra</a><a href="#origem">De onde vêm</a><a href="#paginas">Páginas e peças</a><a href="#onde">Países e cidades</a><a href="#quando">Quando e como</a><a href="#abandonos">Checkouts abandonados</a>
+    <a href="#resumo">Resumo</a><a href="#compra">Caminho até à compra</a><a href="#origem">De onde vêm</a><a href="#paginas">Páginas e peças</a><a href="#provador">Provador</a><a href="#onde">Países e cidades</a><a href="#quando">Quando e como</a><a href="#abandonos">Checkouts abandonados</a>
   </nav>
 
   <section id="resumo">
@@ -207,6 +219,24 @@ const recState = (o: any) => {
       <p class="note" style="margin-bottom:0">Uma peça muito vista e pouco posta no carrinho costuma ter um problema de foto, preço ou tamanhos.</p>
     </section>
   )}
+
+  <h2 id="provador">Provador</h2>
+  <div class="grid two">
+    <section class="card">
+      <h2 style="margin-top:0">Utilização</h2>
+      {trySteps.some(([, v]) => v > 0) ? <table><tbody>{trySteps.map(([k, v]) => <tr><td>{k}</td><td class="num">{n(v)}</td><td class="num muted">{pct(v, trySteps[0][1])}</td></tr>)}</tbody></table>
+        : <p class="note" style="margin-top:0">Ainda ninguém usou o provador neste período.</p>}
+      {(tryFaces.sim + tryFaces.nao) > 0 && <p class="note">Cara encontrada em {pct(tryFaces.sim, tryFaces.sim + tryFaces.nao)} das fotos.</p>}
+      <p class="note" style="margin-bottom:0">Encomendas de quem usou o provador: <strong>{n(tryOrders.n)}</strong> ({euro(tryOrders.v)}), {n(tryOrders.same)} com a peça experimentada.</p>
+    </section>
+    <section class="card">
+      <h2 style="margin-top:0">Peças experimentadas</h2>
+      {tryPieces.length ? <div class="table"><table><thead><tr><th>Peça</th><th class="num">Abriram</th><th class="num">Foto ou câmara</th><th class="num">Guardaram</th><th class="num">Carrinho</th></tr></thead>
+        <tbody>{tryPieces.map(([slug, v]) => <tr><td><a href={`/produto/${slug}/`} target="_blank">{pieceName(slug)}</a></td><td class="num">{n(v.abrir ?? 0)}</td><td class="num">{n((v.foto ?? 0) + (v.camara ?? 0))}</td><td class="num">{n(v.guardar ?? 0)}</td><td class="num">{n(v.carrinho ?? 0)}</td></tr>)}</tbody></table></div>
+        : <p class="note" style="margin-top:0">Sem dados ainda.</p>}
+      <p class="note" style="margin-bottom:0">As fotos nunca são enviadas: só se conta, de forma anónima, cada passo.</p>
+    </section>
+  </div>
 
   <h2 id="onde">Países e cidades</h2>
   <section class="card">

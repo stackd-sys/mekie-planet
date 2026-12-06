@@ -252,6 +252,7 @@ export async function createOrder(body: any, opts: { source?: string; emails?: b
   const wantsWrap = body?.customer?.oferta === '1' || body?.customer?.oferta === true;
   /* venda registada à mão no CRM (feira, em mão, mensagem): o cliente pode ficar sem email, telemóvel, nome e morada */
   const manual = source !== 'site';
+  const tried = Array.isArray(body?.provador) ? [...new Set(body.provador.map(Number).filter((n: number) => Number.isInteger(n) && n > 0))].slice(0, 20) : [];
   if ((c.email || !manual) && !isEmail(c.email)) return { error: t('err.email') };
   if (!manual && (!c.nome || !c.phone)) return { error: t('err.namePhone') };
 
@@ -287,11 +288,11 @@ export async function createOrder(body: any, opts: { source?: string; emails?: b
     const address = physical && hasAddress ? { morada: c.morada, codigo_postal: c.codigo_postal, localidade: c.localidade, pais: priced.dest.name, zone: priced.dest.zone } : null;
     const [o] = await tx`
       insert into orders (number, customer_id, email, name, phone, nif, address, lines, subtotal, discount, discount_code,
-        shipping, gift_code, gift_amount, total, customer_notes, source, utm, lang, pack_discount, pack_label, gift_wrap, gift_note)
+        shipping, gift_code, gift_amount, total, customer_notes, source, utm, lang, pack_discount, pack_label, gift_wrap, gift_note, tryon)
       values (${number}, ${cust.id}, ${c.email}, ${name}, ${c.phone}, ${c.nif}, ${address ? tx.json(address) : null}, ${tx.json(priced.lines)},
         ${priced.subtotal}, ${priced.discount}, ${priced.discountCode}, ${priced.shipping}, ${priced.giftCode}, ${priced.giftAmount},
         ${priced.total}, ${c.notas}, ${source}, ${body?.utm && typeof body.utm === 'object' ? tx.json(cleanUtm(body.utm)) : null}, ${lang}, ${priced.packDiscount}, ${priced.packLabel},
-        ${physical && wantsWrap}, ${physical && wantsWrap ? wrapNote : ''})
+        ${physical && wantsWrap}, ${physical && wantsWrap ? wrapNote : ''}, ${tried.length ? tx.json(tried) : null})
       returning *`;
     await tx`insert into order_events (order_id, text) values (${o.id}, ${source === 'site' ? 'Encomenda recebida no site' : 'Encomenda registada no CRM'})`;
     if (priced.discountCode) await tx`insert into code_uses (code, email, order_number) values (${priced.discountCode}, ${c.email}, ${number})`;

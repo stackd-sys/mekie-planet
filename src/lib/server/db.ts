@@ -132,6 +132,8 @@ alter table orders add column if not exists stripe_url text not null default '';
 alter table orders add column if not exists recovery_sent_at timestamptz;
 /* para oferecer: vai embrulhado, com um cartão escrito à mão com esta mensagem */
 alter table orders add column if not exists gift_wrap boolean not null default false;
+/* peças que a pessoa experimentou no provador nesta visita (ids), para medir se o provador vende */
+alter table orders add column if not exists tryon jsonb;
 alter table orders add column if not exists gift_note text not null default '';
 /* pedido de avaliação: sai uma vez, uns dias depois da entrega, com um link pessoal */
 alter table orders add column if not exists review_token text not null default '';

@@ -14,6 +14,7 @@ import Countdown from '../../components/Countdown.astro';
 import { reviewsOf, ratingOf } from '../../data/reviews';
 import Stars from '../../components/Stars.astro';
 import Icon from '../../components/Icon.astro';
+import TryOn from '../../components/TryOn.astro';
 import { productLd, breadcrumbLd, categoryTrail, productSummary } from '../../data/seo';
 
 export function getStaticPaths() {
@@ -240,6 +241,7 @@ const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test
           {soldOut ? t('soldout') : t('add')}
         </button>
       </form>
+      <TryOn product={p} lang={lang} name={fullName(p)} />
 
       {!soldOut && (
         <p class="eta" data-eta={etaDays} hidden>

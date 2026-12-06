@@ -1,0 +1,447 @@
+---
+/* Provador: a pessoa escolhe uma foto (ou usa a câmara) e vê a peça em cima.
+   Tudo corre no aparelho: a deteção da cara usa o MediaPipe servido pelo próprio site (public/provador/mp)
+   e a foto nunca é enviada. Só se conta, de forma anónima, quantas vezes se usa. */
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Product } from '../data/products';
+import { tryOnOf } from '../data/provador';
+import { useT } from '../i18n/ui';
+import type { Lang } from '../i18n';
+import Icon from './Icon.astro';
+
+interface Props { product: Product; lang: Lang; name: string }
+const { product: p, lang, name } = Astro.props;
+const t = useT(lang);
+const cfg = tryOnOf(p);
+const ok = cfg && fs.existsSync(path.join(process.cwd(), 'public', cfg.img));
+const hat = cfg?.kind === 'cap' || cfg?.kind === 'bucket';
+---
+{ok && cfg && (
+  <>
+    <button type="button" class="pill pill--outline pill--block tryon-open" data-tryon-open>
+      <Icon name="camera" size={18} /> {t('try.btn')}
+    </button>
+    <div class="tryon" data-tryon hidden data-kind={cfg.kind} data-cm={cfg.cm ?? ''} data-img={cfg.img} data-slug={p.slug} data-id={p.id}>
+      <div class="tryon__box" role="dialog" aria-modal="true" aria-labelledby="tryon-title">
+        <div class="tryon__head">
+          <p id="tryon-title" class="tryon__title">{t('try.title')} <span>{name}</span></p>
+          <button type="button" class="tryon__close" data-tryon-close aria-label={t('close')}><Icon name="close" /></button>
+        </div>
+
+        <div class="tryon__start" data-tryon-start>
+          <img src={cfg.img} alt="" class="tryon__preview" width="240" height="240" loading="lazy" />
+          <p class="tryon__intro">{hat ? t('try.introHat') : t('try.introBag')}</p>
+          <div class="tryon__choose">
+            <label class="pill pill--accent pill--block tryon__file">
+              {t('try.photo')}
+              <input type="file" accept="image/*" data-tryon-file class="sr-only" />
+            </label>
+            <button type="button" class="pill pill--outline pill--block" data-tryon-cam hidden>{t('try.camera')}</button>
+          </div>
+          <p class="tryon__fine">{t('try.privacy')}</p>
+        </div>
+
+        <div class="tryon__work" data-tryon-work hidden>
+          <div class="tryon__stage" data-tryon-stage role="img" aria-label={t('try.stage')}>
+            <canvas data-tryon-photo></canvas>
+            <video data-tryon-video playsinline muted hidden></video>
+            <img data-tryon-piece src={cfg.img} alt="" draggable="false" />
+          </div>
+          <p class="tryon__status" data-tryon-status aria-live="polite"></p>
+          <div class="tryon__ctrl" data-tryon-ctrl>
+            <label>{t('try.size')} <input type="range" min="30" max="300" value="100" data-tryon-size /></label>
+            <label>{t('try.rotate')} <input type="range" min="-60" max="60" value="0" data-tryon-rot /></label>
+            <button type="button" class="tryon__mini" data-tryon-flip>{t('try.flip')}</button>
+          </div>
+          <div class="tryon__actions">
+            <button type="button" class="pill pill--accent pill--block" data-tryon-shot hidden>{t('try.shot')}</button>
+            <button type="button" class="pill pill--accent pill--block" data-tryon-save>{t('try.save')}</button>
+            <button type="button" class="pill pill--outline pill--block" data-tryon-add>{t('add')}</button>
+            <button type="button" class="tryon__mini" data-tryon-again>{t('try.again')}</button>
+          </div>
+          <p class="tryon__fine">{t('try.note')}</p>
+        </div>
+      </div>
+    </div>
+  </>
+)}
+
+<style>
+  .tryon-open { margin-top: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .tryon {
+    position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, .55);
+    display: flex; align-items: center; justify-content: center; padding: 12px;
+  }
+  .tryon[hidden] { display: none; }
+  .tryon__box {
+    background: var(--bg); width: min(560px, 100%); max-height: calc(100dvh - 24px); overflow: auto;
+    border-radius: 14px; padding: 16px 16px 18px; animation: popIn .3s var(--ease);
+  }
+  .tryon__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .tryon__title { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.2; }
+  .tryon__title span { display: block; font-family: var(--font-body); font-weight: 400; font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
+  .tryon__close { background: none; border: 0; padding: 4px; cursor: pointer; color: var(--ink); }
+  .tryon__preview { display: block; margin: 4px auto 12px; width: 150px; height: 150px; object-fit: contain; }
+  .tryon__intro { margin: 0 0 16px; font-size: 14px; line-height: 1.5; text-align: center; }
+  .tryon__choose { display: grid; gap: 10px; }
+  .tryon__file { cursor: pointer; text-align: center; }
+  .tryon__file:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .tryon__fine { margin: 12px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--ink-soft); text-align: center; }
+  .tryon__stage {
+    position: relative; margin: 0 auto; overflow: hidden; border-radius: 8px; background: #ddd;
+    touch-action: none; user-select: none; -webkit-user-select: none; width: fit-content; max-width: 100%;
+  }
+  .tryon__stage canvas, .tryon__stage video { display: block; max-width: 100%; max-height: 58dvh; width: auto; height: auto; }
+  .tryon__stage video { transform: scaleX(-1); }
+  .tryon__stage img {
+    position: absolute; left: 0; top: 0; transform-origin: 50% 50%; cursor: grab; max-width: none;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .25)); will-change: transform;
+  }
+  .tryon__status { min-height: 18px; margin: 8px 0 6px; font-size: 12.5px; color: var(--ink-soft); text-align: center; }
+  .tryon__ctrl { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; font-size: 12.5px; margin-bottom: 12px; }
+  .tryon__ctrl label { display: inline-flex; align-items: center; gap: 6px; }
+  .tryon__ctrl input[type=range] { width: 110px; accent-color: var(--ink); }
+  .tryon__actions { display: grid; gap: 8px; }
+  .tryon__mini { background: none; border: 0; padding: 6px; font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; color: var(--ink); justify-self: center; }
+</style>
+
+<script>
+  import { tc } from '../i18n/client';
+  import { countTryOn } from '../scripts/consent';
+
+  const root = document.querySelector<HTMLElement>('[data-tryon]');
+  const openBtn = document.querySelector<HTMLButtonElement>('[data-tryon-open]');
+  if (root && openBtn) setup(root, openBtn);
+
+  type Place = { x: number; y: number; w: number; rot: number; flip: 1 | -1 };
+  type Face = { mid: { x: number; y: number }; eye: number; roll: number };
+
+  function setup(root: HTMLElement, openBtn: HTMLButtonElement) {
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const kind = root.dataset.kind as 'cap' | 'bucket' | 'mao' | 'ombro';
+    const cm = Number(root.dataset.cm) || 0;
+    const slug = root.dataset.slug || '';
+    const start = $('[data-tryon-start]'), work = $('[data-tryon-work]');
+    const stage = $('[data-tryon-stage]');
+    const photo = $<HTMLCanvasElement>('[data-tryon-photo]');
+    const video = $<HTMLVideoElement>('[data-tryon-video]');
+    const piece = $<HTMLImageElement>('[data-tryon-piece]');
+    const status = $('[data-tryon-status]');
+    const size = $<HTMLInputElement>('[data-tryon-size]'), rotIn = $<HTMLInputElement>('[data-tryon-rot]');
+    const shotBtn = $<HTMLButtonElement>('[data-tryon-shot]'), saveBtn = $<HTMLButtonElement>('[data-tryon-save]');
+    const camBtn = $<HTMLButtonElement>('[data-tryon-cam]');
+    if (navigator.mediaDevices?.getUserMedia) camBtn.hidden = false;
+
+    let W = 0, H = 0; // tamanho da foto (ou do vídeo)
+    let base: Place = { x: 0, y: 0, w: 0, rot: 0, flip: 1 }; // colocação automática
+    let pl: Place = { ...base };
+    let stream: MediaStream | null = null;
+    let live = false;
+    let lastFocus: HTMLElement | null = null;
+    const pieceReady = piece.decode().catch(() => {});
+
+    /* ---------- abrir e fechar ---------- */
+    openBtn.addEventListener('click', () => {
+      lastFocus = document.activeElement as HTMLElement;
+      root.hidden = false;
+      document.documentElement.style.overflow = 'hidden';
+      showStart();
+      $<HTMLButtonElement>('[data-tryon-close]').focus();
+      countTryOn('abrir', slug);
+      detector('IMAGE').catch(() => {}); // começa a carregar já
+    });
+    const close = () => {
+      stopCam();
+      root.hidden = true;
+      document.documentElement.style.overflow = '';
+      lastFocus?.focus();
+    };
+    $('[data-tryon-close]').addEventListener('click', close);
+    root.addEventListener('click', (e) => { if (e.target === root) close(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !root.hidden) close(); });
+
+    function showStart() {
+      stopCam();
+      start.hidden = false; work.hidden = true;
+      $<HTMLInputElement>('[data-tryon-file]').value = '';
+    }
+    $('[data-tryon-again]').addEventListener('click', showStart);
+
+    /* ---------- deteção da cara (MediaPipe, carregado só quando é preciso) ---------- */
+    let det: any = null, detMode = '';
+    let loading: Promise<any> | null = null;
+    async function detector(mode: 'IMAGE' | 'VIDEO') {
+      if (!loading) loading = (async () => {
+        const { FaceDetector, FilesetResolver } = await import('@mediapipe/tasks-vision');
+        const files = await FilesetResolver.forVisionTasks('/provador/mp');
+        const make = (delegate: 'GPU' | 'CPU') => FaceDetector.createFromOptions(files, {
+          baseOptions: { modelAssetPath: '/provador/mp/rosto.tflite', delegate },
+          runningMode: 'IMAGE', minDetectionConfidence: 0.5,
+        });
+        det = await make('GPU').catch(() => make('CPU'));
+        detMode = 'IMAGE';
+        return det;
+      })();
+      await loading;
+      if (detMode !== mode) { await det.setOptions({ runningMode: mode }); detMode = mode; }
+      return det;
+    }
+
+    function faceOf(result: any, w: number, h: number): Face | null {
+      const all = result?.detections ?? [];
+      if (!all.length) return null;
+      const d = all.reduce((a: any, b: any) => (b.boundingBox.width > a.boundingBox.width ? b : a));
+      const k = d.keypoints;
+      const bb = d.boundingBox;
+      if (!k || k.length < 2 || !bb) return null;
+      /* 0: olho direito da pessoa (à esquerda na imagem), 1: olho esquerdo */
+      const r = { x: k[0].x * w, y: k[0].y * h }, l = { x: k[1].x * w, y: k[1].y * h };
+      const between = Math.hypot(l.x - r.x, l.y - r.y);
+      /* de perfil os olhos quase se sobrepõem: aí a medida vem da largura da cara */
+      const eye = Math.max(between, bb.width * 0.42);
+      if (eye < 4) return null;
+      const frontal = between > bb.width * 0.3;
+      const mid = frontal ? { x: (r.x + l.x) / 2, y: (r.y + l.y) / 2 } : { x: bb.originX + bb.width / 2, y: (r.y + l.y) / 2 };
+      return { mid, eye, roll: frontal ? Math.atan2(l.y - r.y, l.x - r.x) : 0 };
+    }
+
+    /* ---------- onde pôr a peça ---------- */
+    const aspect = () => (piece.naturalHeight || 1) / (piece.naturalWidth || 1);
+    function placeFor(f: Face | null): Place {
+      const a = aspect();
+      if (!f) {
+        const w = Math.min(W, H) * (kind === 'cap' || kind === 'bucket' ? 0.45 : 0.35);
+        return { x: W / 2, y: kind === 'cap' || kind === 'bucket' ? H * 0.28 : H * 0.6, w, rot: 0, flip: 1 };
+      }
+      const up = { x: Math.sin(f.roll), y: -Math.cos(f.roll) };
+      const right = { x: Math.cos(f.roll), y: Math.sin(f.roll) };
+      const at = (dx: number, dy: number) => ({ x: f.mid.x + right.x * dx - up.x * dy, y: f.mid.y + right.y * dx - up.y * dy });
+      if (kind === 'cap' || kind === 'bucket') {
+        /* a pala ou a aba assenta pouco acima dos olhos; a largura vem da distância entre os olhos (cerca de 6,3 cm) */
+        const w = f.eye * (kind === 'cap' ? 3.5 : 4.4);
+        const h = w * a;
+        const bottom = kind === 'cap' ? 0.25 : 0.05;
+        const c = at(0, -(bottom * f.eye + h / 2));
+        return { x: c.x, y: c.y, w, rot: f.roll, flip: 1 };
+      }
+      /* malas: tamanho real a partir da distância entre os olhos */
+      const w = (cm / 6.3) * f.eye;
+      const h = w * a;
+      const side = f.mid.x > W * 0.55 ? -1 : 1; // do lado com mais espaço
+      let c = kind === 'mao'
+        ? at(side * 3.4 * f.eye, 9.5 * f.eye)            // na mão, à altura da anca
+        : at(side * 3.2 * f.eye, 3.2 * f.eye + h / 2);   // pendurada no ombro
+      /* se ficar fora da foto, chega-a para dentro */
+      c = { x: Math.min(Math.max(c.x, w / 2), W - w / 2), y: Math.min(Math.max(c.y, h / 2), H - h / 2) };
+      return { x: c.x, y: c.y, w, rot: 0, flip: side === -1 ? -1 : 1 };
+    }
+
+    /* ---------- desenhar ---------- */
+    function render() {
+      const el = live ? video : photo;
+      const s = el.clientWidth / (W || 1);
+      piece.style.width = `${pl.w * s}px`;
+      piece.style.transform = `translate(${pl.x * s - (pl.w * s) / 2}px, ${pl.y * s - (pl.w * aspect() * s) / 2}px) rotate(${pl.rot}rad) scaleX(${pl.flip})`;
+      size.value = String(Math.round((pl.w / (base.w || 1)) * 100));
+      rotIn.value = String(Math.round(((pl.rot - base.rot) * 180) / Math.PI));
+    }
+    new ResizeObserver(render).observe(stage);
+
+    size.addEventListener('input', () => { pl.w = (base.w * Number(size.value)) / 100; render(); });
+    rotIn.addEventListener('input', () => { pl.rot = base.rot + (Number(rotIn.value) * Math.PI) / 180; render(); });
+    $('[data-tryon-flip]').addEventListener('click', () => { pl.flip = pl.flip === 1 ? -1 : 1; render(); });
+
+    /* arrastar com um dedo; aumentar e rodar com dois */
+    const pts = new Map<number, { x: number; y: number }>();
+    let g: { pl: Place; a: { x: number; y: number }; b?: { x: number; y: number } } | null = null;
+    const scale = () => ((live ? video : photo).clientWidth || 1) / (W || 1);
+    const snap = () => {
+      const [a, b] = [...pts.values()];
+      g = { pl: { ...pl }, a: { ...a }, b: b && { ...b } };
+    };
+    stage.addEventListener('pointerdown', (e) => {
+      if (live) return;
+      stage.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      snap();
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId) || !g) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const [a, b] = [...pts.values()];
+      const s = scale();
+      if (b && g.b) {
+        const d0 = Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y) || 1, d1 = Math.hypot(b.x - a.x, b.y - a.y);
+        const r0 = Math.atan2(g.b.y - g.a.y, g.b.x - g.a.x), r1 = Math.atan2(b.y - a.y, b.x - a.x);
+        const m0 = { x: (g.a.x + g.b.x) / 2, y: (g.a.y + g.b.y) / 2 }, m1 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        pl = { ...g.pl, w: g.pl.w * (d1 / d0), rot: g.pl.rot + (r1 - r0), x: g.pl.x + (m1.x - m0.x) / s, y: g.pl.y + (m1.y - m0.y) / s };
+      } else {
+        pl = { ...g.pl, x: g.pl.x + (a.x - g.a.x) / s, y: g.pl.y + (a.y - g.a.y) / s };
+      }
+      render();
+    });
+    const up = (e: PointerEvent) => { pts.delete(e.pointerId); if (pts.size) snap(); else g = null; };
+    stage.addEventListener('pointerup', up);
+    stage.addEventListener('pointercancel', up);
+    stage.addEventListener('wheel', (e) => {
+      if (live) return;
+      e.preventDefault();
+      pl.w *= e.deltaY < 0 ? 1.05 : 0.95;
+      render();
+    }, { passive: false });
+
+    /* ---------- foto ---------- */
+    $<HTMLInputElement>('[data-tryon-file]').addEventListener('change', async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      let bmp: ImageBitmap;
+      try { bmp = await createImageBitmap(file); } catch { alert(tc('try.badFile')); return; }
+      const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+      W = Math.round(bmp.width * k); H = Math.round(bmp.height * k);
+      photo.width = W; photo.height = H;
+      photo.getContext('2d')!.drawImage(bmp, 0, 0, W, H);
+      bmp.close?.();
+      countTryOn('foto', slug);
+      remember();
+      await showPhoto();
+    });
+
+    async function showPhoto() {
+      live = false;
+      start.hidden = true; work.hidden = false;
+      photo.hidden = false; video.hidden = true;
+      shotBtn.hidden = true; saveBtn.hidden = false;
+      $('[data-tryon-ctrl]').hidden = false;
+      piece.style.visibility = 'hidden';
+      status.textContent = tc('try.loading');
+      await pieceReady;
+      let f: Face | null = null;
+      try { f = faceOf((await detector('IMAGE')).detect(photo), W, H); } catch {}
+      base = placeFor(f); pl = { ...base };
+      piece.style.visibility = '';
+      render();
+      status.textContent = !f ? tc('try.noface') : kind === 'mao' || kind === 'ombro' ? tc('try.foundBag') : tc('try.found');
+      countTryOn(f ? 'cara' : 'semcara', slug);
+    }
+
+    /* ---------- câmara ---------- */
+    camBtn.addEventListener('click', async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 } }, audio: false });
+      } catch {
+        alert(tc('try.camError'));
+        return;
+      }
+      video.srcObject = stream;
+      await video.play().catch(() => {});
+      await new Promise((r) => (video.videoWidth ? r(0) : video.addEventListener('loadedmetadata', r, { once: true })));
+      W = video.videoWidth; H = video.videoHeight;
+      live = true;
+      start.hidden = true; work.hidden = false;
+      photo.hidden = true; video.hidden = false;
+      shotBtn.hidden = false; saveBtn.hidden = true;
+      $('[data-tryon-ctrl]').hidden = true;
+      piece.style.visibility = 'hidden';
+      status.textContent = tc('try.loading');
+      countTryOn('camara', slug);
+      remember();
+      await pieceReady;
+      const d = await detector('VIDEO').catch(() => null);
+      status.textContent = tc('try.look');
+      let lastT = -1;
+      const tick = () => {
+        if (!live) return;
+        if (d && video.currentTime !== lastT) {
+          lastT = video.currentTime;
+          try {
+            const f = faceOf(d.detectForVideo(video, performance.now()), W, H);
+            if (f) {
+              /* o vídeo aparece em espelho: a colocação também */
+              const m: Face = { mid: { x: W - f.mid.x, y: f.mid.y }, eye: f.eye, roll: -f.roll };
+              const n = placeFor(m);
+              const k = piece.style.visibility === 'hidden' ? 1 : 0.35; // suaviza o tremor
+              pl = { x: pl.x + (n.x - pl.x) * k, y: pl.y + (n.y - pl.y) * k, w: pl.w + (n.w - pl.w) * k, rot: pl.rot + (n.rot - pl.rot) * k, flip: n.flip };
+              base = { ...n };
+              piece.style.visibility = '';
+              status.textContent = '';
+              render();
+            }
+          } catch {}
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+
+    shotBtn.addEventListener('click', () => {
+      photo.width = W; photo.height = H;
+      const c = photo.getContext('2d')!;
+      c.save(); c.translate(W, 0); c.scale(-1, 1); c.drawImage(video, 0, 0, W, H); c.restore();
+      const keep = { ...pl };
+      stopCam();
+      live = false;
+      start.hidden = true; work.hidden = false;
+      photo.hidden = false; video.hidden = true;
+      shotBtn.hidden = true; saveBtn.hidden = false;
+      $('[data-tryon-ctrl]').hidden = false;
+      pl = keep;
+      render();
+      status.textContent = kind === 'mao' || kind === 'ombro' ? tc('try.foundBag') : tc('try.found');
+    });
+
+    function stopCam() {
+      live = false;
+      stream?.getTracks().forEach((t) => t.stop());
+      stream = null;
+      video.srcObject = null;
+    }
+
+    /* ---------- guardar ---------- */
+    saveBtn.addEventListener('click', async () => {
+      const out = document.createElement('canvas');
+      out.width = W; out.height = H;
+      const c = out.getContext('2d')!;
+      c.drawImage(photo, 0, 0);
+      c.save();
+      c.translate(pl.x, pl.y); c.rotate(pl.rot); c.scale(pl.flip, 1);
+      c.shadowColor = 'rgba(0,0,0,.25)'; c.shadowBlur = pl.w * 0.03; c.shadowOffsetY = pl.w * 0.015;
+      c.drawImage(piece, -pl.w / 2, (-pl.w * aspect()) / 2, pl.w, pl.w * aspect());
+      c.restore();
+      const fs = Math.max(14, Math.round(W * 0.028));
+      c.font = `600 ${fs}px Syne, Arial, sans-serif`;
+      c.textAlign = 'right'; c.fillStyle = 'rgba(255,255,255,.9)'; c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 6;
+      c.fillText('mekie-planet.com', W - fs, H - fs);
+      const blob = await new Promise<Blob | null>((r) => out.toBlob(r, 'image/jpeg', 0.9));
+      if (!blob) return;
+      countTryOn('guardar', slug);
+      const file = new File([blob], `mekie-${slug}.jpg`, { type: 'image/jpeg' });
+      if (navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Mekie Planet' }); return; } catch (err) { if ((err as Error).name === 'AbortError') return; }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = file.name;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    });
+
+    /* ---------- comprar ---------- */
+    $('[data-tryon-add]').addEventListener('click', () => {
+      countTryOn('carrinho', slug);
+      close();
+      const btn = document.querySelector<HTMLButtonElement>('[data-buy-btn]');
+      const form = btn?.closest('form');
+      if (form && btn && !btn.disabled) form.requestSubmit(btn);
+      else btn?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    /* guarda nesta sessão as peças experimentadas, para saber se a encomenda veio do provador */
+    function remember() {
+      try {
+        const ids = new Set<string>(JSON.parse(sessionStorage.getItem('mk_provador') || '[]'));
+        ids.add(String(root.dataset.id));
+        sessionStorage.setItem('mk_provador', JSON.stringify([...ids].slice(-20)));
+      } catch {}
+    }
+  }
+</script>

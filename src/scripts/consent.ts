@@ -167,6 +167,11 @@ export function countEvent(event: string) {
   beacon({ t: 'event', e: event });
 }
 
+/** Provador: conta (anónimo) cada passo e a peça experimentada */
+export function countTryOn(action: string, slug: string) {
+  beacon({ t: 'provador', a: action, s: slug });
+}
+
 /* ---------- Eventos de comércio ---------- */
 export type TrackItem = { id: number | string; name: string; price: number; qty?: number; variant?: string; category?: string };
 
