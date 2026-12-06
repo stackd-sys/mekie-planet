@@ -35,7 +35,7 @@ const customOf = (p: Product) => {
 const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge'), body: t('p.bagBody'), ring: t('p.bagRing') };
 ---
 {items.length > 2 && (
-  <section class="rk section" aria-labelledby="rk-title" data-rack>
+  <section class="rk section" id="armario" aria-labelledby="rk-title" data-rack>
     <div class="container rk__head">
       <p class="eyebrow">{t('rack.kicker')}</p>
       <h2 id="rk-title" class="rk__title display">{t('rack.title')}</h2>
@@ -184,7 +184,7 @@ const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge')
 )}
 
 <style>
-  .rk { --g: 210px; --side: 64px; --hook: 38px; overflow: hidden; }
+  .rk { --g: 210px; --side: 64px; --hook: 38px; overflow: hidden; scroll-margin-top: 40px; }
   @media (min-width: 900px) { .rk { --g: 260px; --side: 80px; } }
   .rk__head { margin-bottom: 18px; }
   .rk__title { margin: 4px 0 0; font-size: clamp(26px, 4vw, 40px); line-height: 1.05; }
