@@ -1,52 +1,242 @@
 {
- "hoodie-cogumelos-black-1": {
+ "bucket-black-1": {
   "w": 560,
-  "h": 755,
-  "hx": 0.496
+  "h": 387,
+  "hx": 0.505,
+  "kind": "hook",
+  "s": 0.62,
+  "t": 0.17
+ },
+ "bucket-white-1": {
+  "w": 560,
+  "h": 403,
+  "hx": 0.513,
+  "kind": "hook",
+  "s": 0.62,
+  "t": 0.17
+ },
+ "cap-black-1": {
+  "w": 560,
+  "h": 479,
+  "hx": 0.505,
+  "kind": "hook",
+  "s": 0.6,
+  "t": 0.2
+ },
+ "cap-brown-v2-1": {
+  "w": 560,
+  "h": 474,
+  "hx": 0.506,
+  "kind": "hook",
+  "s": 0.6,
+  "t": 0.2
+ },
+ "cap-navy-1": {
+  "w": 560,
+  "h": 478,
+  "hx": 0.505,
+  "kind": "hook",
+  "s": 0.6,
+  "t": 0.2
+ },
+ "cap-olive-1": {
+  "w": 560,
+  "h": 478,
+  "hx": 0.505,
+  "kind": "hook",
+  "s": 0.6,
+  "t": 0.2
+ },
+ "hoodie-cogumelos-black-1": {
+  "w": 475,
+  "h": 640,
+  "hx": 0.497,
+  "kind": "top",
+  "s": 1.0,
+  "t": 0.085
  },
  "hoodie-cogumelos-yellow-1": {
-  "w": 560,
-  "h": 755,
-  "hx": 0.497
+  "w": 475,
+  "h": 640,
+  "hx": 0.498,
+  "kind": "top",
+  "s": 1.0,
+  "t": 0.085
  },
  "hoodie-esqueleto-yellow-1": {
-  "w": 560,
-  "h": 746,
-  "hx": 0.498
+  "w": 480,
+  "h": 640,
+  "hx": 0.498,
+  "kind": "top",
+  "s": 1.0,
+  "t": 0.085
  },
  "hoodie-skeleton-1": {
+  "w": 474,
+  "h": 640,
+  "hx": 0.496,
+  "kind": "top",
+  "s": 1.0,
+  "t": 0.085
+ },
+ "mala-m-rosa-v3-1": {
+  "w": 469,
+  "h": 640,
+  "hx": 0.49,
+  "kind": "hook",
+  "s": 0.7,
+  "t": 0.15
+ },
+ "mala-personalizada-1": {
   "w": 560,
-  "h": 756,
-  "hx": 0.496
+  "h": 525,
+  "hx": 0.684,
+  "kind": "hook",
+  "s": 0.82,
+  "t": 0.12
+ },
+ "mala-s-azul-v3-1": {
+  "w": 494,
+  "h": 640,
+  "hx": 0.506,
+  "kind": "hook",
+  "s": 0.62,
+  "t": 0.16
+ },
+ "mala-s-castanha-v3-1": {
+  "w": 494,
+  "h": 640,
+  "hx": 0.506,
+  "kind": "hook",
+  "s": 0.62,
+  "t": 0.16
+ },
+ "mala-s-verde-v3-1": {
+  "w": 492,
+  "h": 640,
+  "hx": 0.507,
+  "kind": "hook",
+  "s": 0.62,
+  "t": 0.16
+ },
+ "scrunchie-dourado-1": {
+  "w": 560,
+  "h": 533,
+  "hx": 0.454,
+  "kind": "hook",
+  "s": 0.44,
+  "t": 0.14
+ },
+ "scrunchie-personalizado-1": {
+  "w": 560,
+  "h": 554,
+  "hx": 0.279,
+  "kind": "hook",
+  "s": 0.64,
+  "t": 0.1
+ },
+ "scrunchie-rosa-1": {
+  "w": 560,
+  "h": 523,
+  "hx": 0.461,
+  "kind": "hook",
+  "s": 0.44,
+  "t": 0.14
+ },
+ "socks-esqueleto-1": {
+  "w": 560,
+  "h": 491,
+  "hx": 0.5,
+  "kind": "bar",
+  "s": 0.6,
+  "t": 0.05
+ },
+ "socks-mekie-1": {
+  "w": 560,
+  "h": 489,
+  "hx": 0.5,
+  "kind": "bar",
+  "s": 0.6,
+  "t": 0.05
  },
  "sweat-mekie-black-1": {
-  "w": 560,
-  "h": 696,
-  "hx": 0.502
+  "w": 515,
+  "h": 640,
+  "hx": 0.502,
+  "kind": "top",
+  "s": 1.0,
+  "t": 0.085
  },
  "sweat-mekie-cru-1": {
   "w": 560,
   "h": 605,
-  "hx": 0.499
+  "hx": 0.499,
+  "kind": "top",
+  "s": 1.0,
+  "t": 0.085
  },
  "sweat-planetas-black-1": {
-  "w": 560,
-  "h": 696,
-  "hx": 0.502
+  "w": 515,
+  "h": 640,
+  "hx": 0.502,
+  "kind": "top",
+  "s": 1.0,
+  "t": 0.085
  },
  "sweat-planetas-cru-1": {
   "w": 560,
   "h": 604,
-  "hx": 0.502
+  "hx": 0.502,
+  "kind": "top",
+  "s": 1.0,
+  "t": 0.085
+ },
+ "tote-cogumelos-beige-1": {
+  "w": 450,
+  "h": 640,
+  "hx": 0.498,
+  "kind": "hook",
+  "s": 0.8,
+  "t": 0.025
+ },
+ "tote-cogumelos-black-1": {
+  "w": 442,
+  "h": 640,
+  "hx": 0.501,
+  "kind": "hook",
+  "s": 0.8,
+  "t": 0.025
+ },
+ "tote-planetas-beige-1": {
+  "w": 467,
+  "h": 640,
+  "hx": 0.511,
+  "kind": "hook",
+  "s": 0.8,
+  "t": 0.025
+ },
+ "tote-planetas-black-1": {
+  "w": 442,
+  "h": 640,
+  "hx": 0.501,
+  "kind": "hook",
+  "s": 0.8,
+  "t": 0.025
  },
  "tshirt-black-mushrooms-1": {
   "w": 560,
   "h": 563,
-  "hx": 0.497
+  "hx": 0.497,
+  "kind": "top",
+  "s": 1.0,
+  "t": 0.085
  },
  "tshirt-khaki-mushrooms-1": {
   "w": 560,
   "h": 563,
-  "hx": 0.497
+  "hx": 0.497,
+  "kind": "top",
+  "s": 1.0,
+  "t": 0.085
  }
 }

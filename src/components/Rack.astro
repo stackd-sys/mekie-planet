@@ -1,7 +1,8 @@
 ---
 /* Varão: as peças penduradas de lado em cabides, como numa loja. Desliza-se para percorrer o varão
    (as peças baloiçam), um toque vira a peça de frente e mostra o nome e o preço, o segundo abre a peça.
-   As imagens saem de scripts/cabide-pecas.py (public/images/cabide/ e src/data/cabide.json). */
+   As imagens saem de scripts/cabide-pecas.py (public/images/cabide/ e src/data/cabide.json).
+   Com WebGL, src/scripts/rack3d.ts desenha as peças em 3D por cima desta lista; sem WebGL fica esta versão. */
 import type { Product } from '../data/products';
 import { isSoldOut } from '../data/products';
 import cabide from '../data/cabide.json';
@@ -11,10 +12,10 @@ import { useT } from '../i18n/ui';
 interface Props { products: Product[] }
 const lang = langOf(Astro.url.pathname);
 const t = useT(lang);
-const meta = cabide as Record<string, { w: number; h: number; hx: number }>;
+const meta = cabide as Record<string, { w: number; h: number; hx: number; kind: string; s: number; t: number }>;
 const items = Astro.props.products
   .map((p) => ({ p, key: p.images[0]?.split('/').pop()?.replace(/\.webp$/, '') ?? '' }))
-  .filter((x) => meta[x.key])
+  .filter((x, i, all) => meta[x.key] && all.findIndex((o) => o.key === x.key) === i)
   .sort((a, b) => Number(isSoldOut(a.p)) - Number(isSoldOut(b.p)));
 ---
 {items.length > 2 && (
@@ -26,11 +27,11 @@ const items = Astro.props.products
     <div class="rk__stage">
       <div class="rk__rail" aria-hidden="true"></div>
       <ul class="rk__track" data-rack-track>
-        {items.map(({ p, key }, i) => {
+        {items.map(({ p, key }) => {
           const m = meta[key];
           const out = isSoldOut(p);
           return (
-            <li class="rk__item" style={`--ratio:${(m.h / m.w).toFixed(3)};--hx:${m.hx};--d:${(i % 5) * 0.11}`} data-rack-item data-name={p.name} data-color={p.color} data-price={out ? t('soldout') : money(p.price, lang)}>
+            <li class="rk__item" style={`--ratio:${(m.h / m.w).toFixed(3)};--hx:${m.hx};--s:${m.s}`} data-rack-item data-img={`/images/cabide/${key}.webp`} data-w={m.w} data-h={m.h} data-hx={m.hx} data-kind={m.kind} data-s={m.s} data-t={m.t} data-name={p.name} data-color={p.color} data-price={out ? t('soldout') : money(p.price, lang)}>
               <a href={href(lang, `/produto/${p.slug}/`)} class="rk__piece" aria-label={`${p.name} ${p.color}, ${out ? t('soldout') : money(p.price, lang)}`} draggable="false">
                 <span class="rk__swing">
                   <svg class="rk__hook" viewBox="0 0 24 40" aria-hidden="true"><path d="M12 40V22c0-3 0-4 2-6 3-3 6-5 6-9a8 8 0 0 0-16 0" fill="none" stroke="#9a9a96" stroke-width="2.2" stroke-linecap="round" /></svg>
@@ -62,8 +63,8 @@ const items = Astro.props.products
 )}
 
 <style>
-  .rk { --g: 210px; --side: 58px; --hook: 38px; overflow: hidden; }
-  @media (min-width: 900px) { .rk { --g: 260px; --side: 72px; } }
+  .rk { --g: 210px; --side: 64px; --hook: 38px; overflow: hidden; }
+  @media (min-width: 900px) { .rk { --g: 260px; --side: 80px; } }
   .rk__head { margin-bottom: 18px; }
   .rk__title { margin: 4px 0 0; font-size: clamp(26px, 4vw, 40px); line-height: 1.05; }
   .rk__stage { position: relative; }
@@ -72,6 +73,7 @@ const items = Astro.props.products
     background: linear-gradient(#cfcfcb, #a9a9a5); box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
   }
   .rk__track {
+    position: relative; z-index: 1;
     list-style: none; margin: 0; display: flex; align-items: flex-start;
     overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
     padding: 6px calc(50vw - var(--side) / 2) 30px;
@@ -84,9 +86,13 @@ const items = Astro.props.products
     height: calc(var(--hook) + var(--g) * 1.36);
     transition: width .55s var(--ease);
   }
-  .rk__item.is-on { width: calc(var(--g) + 24px); }
-  .rk__piece { position: absolute; left: 50%; top: 0; width: var(--g); margin-left: calc(var(--g) / -2); display: block; color: inherit; -webkit-tap-highlight-color: transparent; pointer-events: none; }
-  .rk__swing { position: relative; display: block; padding-top: var(--hook); transform-origin: 50% 8px; transform: rotate(calc(var(--sway, 0) * 1deg)); }
+  .rk__item.is-on { width: calc(var(--g) * var(--s) + 24px); }
+  .rk__piece { position: absolute; inset: 0; display: block; color: inherit; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+  .rk__swing {
+    position: absolute; left: 50%; top: 0; width: calc(var(--g) * var(--s)); margin-left: calc(var(--g) * var(--s) / -2);
+    display: block; padding-top: var(--hook); pointer-events: none;
+    transform-origin: calc(var(--hx) * 100%) 8px; transform: rotate(calc(var(--sway, 0) * 1deg));
+  }
   .rk__hook { position: absolute; left: calc(var(--hx) * 100% - 12px); top: 0; width: 24px; height: var(--hook); z-index: 2; }
   .rk__turn {
     position: relative; display: block;
@@ -94,7 +100,6 @@ const items = Astro.props.products
     transform: perspective(900px) rotateY(78deg);
     filter: brightness(.9) drop-shadow(0 10px 10px rgba(0, 0, 0, .16));
     transition: transform .7s cubic-bezier(.3, 1.35, .5, 1), filter .6s;
-    pointer-events: auto; cursor: pointer;
   }
   .rk__item:nth-child(even) .rk__turn { transform: perspective(900px) rotateY(-78deg); }
   .rk__item.is-on .rk__turn { transform: perspective(900px) rotateY(0deg) scale(1.04); filter: brightness(1) drop-shadow(0 16px 18px rgba(0, 0, 0, .18)); }
@@ -110,6 +115,9 @@ const items = Astro.props.products
   .rk__tag { padding-left: 9px; }
   .rk__item:not(.is-on) .rk__tag { opacity: .95; }
   .rk__tag--out { background: #ddd; color: #666; }
+  /* 3D ligado: a lista fica só para deslizar, tocar e mostrar as etiquetas */
+  .is-3d .rk__rail, .is-3d .rk__hook, .is-3d .rk__turn { opacity: 0; }
+  .is-3d .rk__tag { top: calc(var(--hook) + 2px); }
   .rk__foot { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px 20px; margin-top: 10px; }
   .rk__info { grid-column: 1; grid-row: 1; text-align: left; }
   .rk__foot > div:first-child { grid-column: 2; grid-row: 1; text-align: right; }
@@ -227,8 +235,20 @@ const items = Astro.props.products
       run();
     }, { passive: true });
 
-    /* começa a meio do varão, para se perceber que desliza para os dois lados */
-    const mid = items[Math.min(2, items.length - 1)];
+    /* 3D: só quando a secção está perto do ecrã e sem poupança de dados */
+    const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+    const gl = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
+    if (gl && !nav.connection?.saveData && 'IntersectionObserver' in window) {
+      const near = new IntersectionObserver(([e]) => {
+        if (!e.isIntersecting) return;
+        near.disconnect();
+        import('../scripts/rack3d').then((m) => m.mountRack3d(root, (el) => parseFloat(el.style.getPropertyValue('--sway')) || 0)).catch(() => {});
+      }, { rootMargin: '600px 0px' });
+      near.observe(root);
+    }
+
+    /* começa com o varão cheio de um lado ao outro */
+    const mid = items[Math.min(Math.floor(track.clientWidth / 2 / (items[0]?.offsetWidth || 64)), items.length - 1)];
     requestAnimationFrame(() => center(mid, false));
   });
 </script>

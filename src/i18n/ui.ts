@@ -252,7 +252,7 @@ const dict = {
   'p.colorOf': ['Cor {c}', 'Colour {c}', 'Color {c}'],
   /* Varão (página inicial) */
   'rack.kicker': ['No cabide', 'On the rail', 'En la percha'],
-  'rack.title': ['Hoodies, crewnecks e t‑shirts', 'Hoodies, crewnecks and T‑shirts', 'Hoodies, crewnecks y camisetas'],
+  'rack.title': ['A coleção toda, pendurada', 'The whole collection, on the rail', 'Toda la colección, colgada'],
   'rack.hint': ['Toca numa peça para a virar. Toca outra vez para a veres de perto.', 'Tap a piece to turn it. Tap again to take a closer look.', 'Toca una prenda para girarla. Tócala otra vez para verla de cerca.'],
   'rack.hintMouse': ['Clica numa peça para a virar. Clica outra vez para a veres de perto.', 'Click a piece to turn it. Click again to take a closer look.', 'Haz clic en una prenda para girarla. Otra vez para verla de cerca.'],
   'rack.count': ['{n} peças', '{n} pieces', '{n} prendas'],
