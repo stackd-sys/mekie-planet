@@ -252,7 +252,7 @@ const dict = {
   'p.colorOf': ['Cor {c}', 'Colour {c}', 'Color {c}'],
   /* Varão (página inicial) */
   'rack.kicker': ['No cabide', 'On the rail', 'En la percha'],
-  'rack.title': ['O teu armário', 'Your wardrobe', 'Tu armario'],
+  'rack.title': ['O teu armário devia ser assim', 'Your wardrobe should look like this', 'Así debería ser tu armario'],
   'rack.hint': ['Toca numa peça para a virar. Toca outra vez para a veres de perto.', 'Tap a piece to turn it. Tap again to take a closer look.', 'Toca una prenda para girarla. Tócala otra vez para verla de cerca.'],
   'rack.hintMouse': ['Clica numa peça para a virar. Clica outra vez para a veres de perto.', 'Click a piece to turn it. Click again to take a closer look.', 'Haz clic en una prenda para girarla. Otra vez para verla de cerca.'],
   'rack.count': ['{n} peças', '{n} pieces', '{n} prendas'],
