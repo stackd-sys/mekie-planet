@@ -9,17 +9,18 @@ const t = useT(lang);
 const h = (p: string) => href(lang, p);
 const { topCategories, childCategories } = shop(lang);
 const legalPages = legalFor(lang);
+const { perks = true } = Astro.props as { perks?: boolean };
 const year = new Date().getFullYear();
 const payments = ['MB WAY', 'Multibanco', 'Visa', 'Mastercard', 'Apple Pay', 'Google Pay'];
 import { promoActive } from '../data/promo';
 ---
-<section class="perks" aria-label={t('perks')}>
+{perks && <section class="perks" aria-label={t('perks')}>
   <div class="perks__inner container">
     <div class="perk"><Icon name="send" size={22} /><div><p class="eyebrow">{t('perk.days', { n: site.deliveryDays })}</p><p class="perk__txt">{t('perk.daysSub')}</p></div></div>
     <div class="perk"><Icon name="truck" size={22} /><div><p class="eyebrow">{t('perk.free')}</p><p class="perk__txt">{t('perk.freeSub', { n: amount(site.freeShippingFrom, lang) })}</p></div></div>
     <div class="perk"><Icon name="return" size={22} /><div><p class="eyebrow">{t('perk.returns')}</p><p class="perk__txt">{t('perk.returnsSub')}</p></div></div>
   </div>
-</section>
+</section>}
 
 <footer class="footer">
   <div class="footer__grid container">

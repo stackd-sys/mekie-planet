@@ -6,10 +6,14 @@ import PromoBanner from '../components/PromoBanner.astro';
 import InstagramStrip from '../components/InstagramStrip.astro';
 import { promoActive } from '../data/promo';
 import HalloweenFx from '../components/HalloweenFx.astro';
-import { halloweenActive } from '../data/season';
+import { halloweenActive, natalPhase } from '../data/season';
+import Icon from '../components/Icon.astro';
+import { site } from '../data/site';
+import { isSoldOut } from '../data/products';
+import { giftCard, giftImage } from '../data/giftcard';
 /* Halloween: a página fica igual, só com efeitos por cima (teias, aranha, morcegos, nevoeiro) */
 const hw = halloweenActive();
-import { langOf, href, amount } from '../i18n';
+import { langOf, href, amount, money } from '../i18n';
 import { useT } from '../i18n/ui';
 import { shop } from '../i18n/data';
 const lang = langOf(Astro.url.pathname);
@@ -20,11 +24,27 @@ const colName = (slug: string) => collections.find((c) => c.slug === slug)!.name
 /* textos alternativos das fotos: [português, inglês, espanhol] */
 const alt = (a: [string, string, string]) => a[lang === 'en' ? 1 : lang === 'es' ? 2 : 0];
 
-const tiles = [
-  { image: '/images/lookbook/mushrooms-sleeve.webp', alt: alt(['Logótipo Mekie bordado na manga de uma t-shirt bege', 'Mekie logo embroidered on the sleeve of a beige T-shirt', 'Logo Mekie bordado en la manga de una camiseta beige']) },
-  { image: '/images/lookbook/stack-leaves.webp', alt: alt(['Hoodies e t-shirts Mekie com cogumelos bordados e um bucket hat, entre folhas', 'Mekie hoodies and T-shirts with embroidered mushrooms and a bucket hat, among leaves', 'Hoodies y camisetas Mekie con setas bordadas y un bucket hat, entre hojas']) },
-  { image: '/images/lookbook/tee-sky.webp', alt: alt(['Rapariga com a t-shirt Cogumelos bege, fotografada de baixo contra o céu', 'Girl wearing the beige Mushroom T-shirt, shot from below against the sky', 'Chica con la camiseta Setas beige, fotografiada desde abajo contra el cielo']) },
-];
+/* Como se usa: cada foto com as peças que lá aparecem */
+const looks = [
+  { image: '/images/lookbook/scrunchie-couple.webp', slugs: ['tshirt-khaki-cogumelos', 'scrunchie-rosa'], alt: alt(['Casal junto a um lago com t-shirts Cogumelos khaki e um scrunchie rosa', 'Couple by a lake in khaki Mushroom T-shirts and a pink scrunchie', 'Pareja junto a un lago con camisetas Setas caqui y un scrunchie rosa']) },
+  { image: '/images/lookbook/sweat-cru-bucket-tote.webp', slugs: ['crewneck-mekie-cru', 'bucket-hat-mekie', 'tote-bag-cogumelos-preta'], alt: alt(['Rapariga com crewneck Mekie cru, bucket hat branco e tote bag preta', 'Girl in an off-white Mekie crewneck, white bucket hat and black tote bag', 'Chica con crewneck Mekie crudo, bucket hat blanco y tote bag negra']) },
+  { image: '/images/lookbook/socks-esqueleto-tee-khaki.webp', slugs: ['meias-esqueleto', 'tshirt-khaki-cogumelos'], alt: alt(['Rapariga sentada com meias Esqueleto e t-shirt Cogumelos khaki, contra o céu', 'Girl sitting in Skeleton socks and a khaki Mushroom T-shirt, against the sky', 'Chica sentada con calcetines Esqueleto y camiseta Setas caqui, contra el cielo']) },
+  { image: '/images/lookbook/cap-olive-tee-black.webp', slugs: ['cap-mekie-dark-olive', 'tshirt-black-cogumelos'], alt: alt(['Rapariga com cap verde-oliva e t-shirt Cogumelos preta', 'Girl in an olive cap and black Mushroom T-shirt', 'Chica con gorra verde oliva y camiseta Setas negra']) },
+  { image: '/images/lookbook/scrunchie-dourado-tote.webp', slugs: ['scrunchie-dourado', 'tote-bag-cogumelos-bege'], alt: alt(['Rapariga de costas com scrunchie dourado e tote bag Cogumelos bege', 'Girl from behind with a gold scrunchie and beige Mushroom tote bag', 'Chica de espaldas con scrunchie dorado y tote bag Setas beige']) },
+  { image: '/images/lookbook/sweat-planetas-black-scrunchie.webp', slugs: ['crewneck-planetas-preta', 'scrunchie-dourado'], alt: alt(['Rapaz com crewneck Planetas preta e rapariga com scrunchie dourado', 'Guy in a black Planets crewneck and girl with a gold scrunchie', 'Chico con crewneck Planetas negra y chica con scrunchie dorado']) },
+].map((l) => ({ ...l, items: l.slugs.map((sl) => products.find((p) => p.slug === sl)).filter((p): p is (typeof products)[number] => !!p) }))
+ .filter((l) => l.items.length > 0);
+
+/* Natal: prendas por preço (só peças com stock e sem personalização), sem repetir o tipo de peça */
+const xmas = natalPhase();
+const giftable = products.filter((p) => !isSoldOut(p) && !p.customizable);
+const pick = (list: typeof products, n = 3) => list.filter((p, i, all) => all.findIndex((o) => o.category === p.category) === i).slice(0, n);
+const gifts = [
+  { title: t('xmas.upTo', { n: amount(20, lang) }), items: pick(giftable.filter((p) => p.price <= 20)) },
+  { title: t('xmas.upTo', { n: amount(35, lang) }), items: pick(giftable.filter((p) => p.price > 20 && p.price <= 35)) },
+  { title: t('xmas.main'), items: giftable.filter((p) => p.category === 'hoodies-crewnecks').filter((p, i, all) => all.findIndex((o) => o.name === p.name) === i).slice(0, 3) },
+].filter((g) => g.items.length > 0);
+const customHref = h('/produto/scrunchie-personalizado/');
 const bands = [
   {
     href: h('/colecoes/cogumelos/'),
@@ -47,18 +67,63 @@ const bags = products.filter((p) => p.category === 'malas' && p.badge);
 const bagFrom = bags.length ? Math.min(...bags.map((p) => p.price)) : 0;
 const bagCustom = bags.find((p) => p.customizable);
 ---
-<Base overlayHeader popup>
+<Base overlayHeader popup perks={false}>
   <section class:list={['hero', { 'hero--hw': hw }]}>
     <Img class="hero__img" src="/images/site/hero.webp" largeW={1536} sizes="100vw" alt={t('hero.alt')} width="1536" height="1024" fetchpriority="high" />
     <div class="hero__shade"></div>
     {hw && <HalloweenFx />}
     <div class="hero__content">
-      <h1 class="hero__title">{t('hero.title')}</h1>
-      <a href={h('/loja/')} class="pill pill--light hero__cta">{t('hero.cta')}</a>
+      <h1 class="hero__title display">{t('hero.title')}</h1>
+      <div class="hero__ctas">
+        <a href={h('/loja/')} class="pill pill--light hero__cta">{t('hero.cta')}</a>
+        <a href={customHref} class="pill hero__cta hero__cta--ghost">{t('hero.custom')}</a>
+      </div>
     </div>
   </section>
 
+  <section class="perks-top" aria-label={t('perks')}>
+    <ul class="perks-top__in container">
+      <li><Icon name="truck" size={18} /><span><strong>{t('perk.free')}</strong> {t('perk.freeSub', { n: amount(site.freeShippingFrom, lang) }).replace(/^./, (c) => c.toLowerCase())}</span></li>
+      <li><Icon name="send" size={18} /><span><strong>{t('perk.days', { n: site.deliveryDays })}</strong></span></li>
+      <li><Icon name="return" size={18} /><span><strong>{t('perk.returns')}</strong></span></li>
+    </ul>
+  </section>
+
   {promoActive() && <PromoBanner />}
+
+  {xmas && (
+    <section class="xm section" id="prendas" aria-labelledby="xm-title">
+      <div class="container">
+        <div class="xm__head">
+          <p class="eyebrow">{t('xmas.kicker')}</p>
+          <h2 id="xm-title" class="xm__title display">{xmas === 'encomendar' ? t('xmas.title') : t('xmas.titleLate')}</h2>
+          <p class="xm__lead">{xmas === 'encomendar' ? t('xmas.lead') : t('xmas.leadLate')}</p>
+        </div>
+        <div class:list={['xm__grid', { 'xm__grid--late': xmas === 'cartao' }]}>
+          {xmas === 'encomendar' && gifts.map((g) => (
+            <div class="xm__col">
+              <h3 class="xm__colTitle">{g.title}</h3>
+              <ul class="xm__list">
+                {g.items.map((p) => (
+                  <li><a href={h(`/produto/${p.slug}/`)} class="xm__item">
+                    <Img src={p.images[0]} sizes="96px" alt="" width="200" height="200" loading="lazy" />
+                    <span><span class="xm__name">{p.name}</span><span class="xm__color">{p.color}</span><span class="xm__price">{money(p.price, lang)}</span></span>
+                  </a></li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <a href={h('/cartao-presente/')} class="xm__card">
+            <Img src={giftImage(giftCard.values[1], lang)} sizes="(max-width: 800px) 60vw, 240px" alt="" width="600" height="600" loading="lazy" />
+            <span class="xm__cardTitle">{t('xmas.card')}</span>
+            <span class="xm__cardText">{t('xmas.cardText', { from: amount(giftCard.values[0], lang), to: amount(giftCard.values.at(-1)!, lang) })}</span>
+            <span class="pill">{t('xmas.cardCta')}</span>
+          </a>
+        </div>
+        {lang === 'pt' && xmas === 'encomendar' && <p class="xm__more"><a href={h('/blog/prendas-de-natal-guia-mekie/')} class="link-underline">{t('xmas.guide')} →</a></p>}
+      </div>
+    </section>
+  )}
 
   {bags.length > 0 && (
     <section class="novo">
@@ -82,31 +147,57 @@ const bagCustom = bags.find((p) => p.customizable);
 
   <Rack products={products} />
 
-  {bands.map((b, i) => (
-    <>
+  <div class="bands">
+    {bands.map((b) => (
       <a href={b.href} class="band">
         {hw && <HalloweenFx variant="corner" />}
-        {b.images.map((src, n) => (
-          <div class="band__media"><Img src={src} sizes="(max-width: 700px) 100vw, 50vw" alt={b.alts[n]} width="1024" height="1536" loading="lazy" /></div>
-        ))}
+        <div class="band__media"><Img src={b.images[0]} sizes="(max-width: 700px) 100vw, 50vw" alt={b.alts[0]} width="1024" height="1536" loading="lazy" /></div>
         <div class="band__overlay">
           <p class="eyebrow">{b.kicker}</p>
           <p class="band__title display">{b.title}</p>
           <span class="pill pill--light">{t('collection.see')}</span>
         </div>
       </a>
-      {i === bands.length - 1 && (
-        <section class="tiles section">
-          <a href={h('/loja/')} class="tiles__grid" aria-label={t('shop.see')}>
-            {tiles.map((t) => (
-              <div class="tile__media"><Img src={t.image} sizes="(max-width: 800px) 78vw, 33vw" alt={t.alt} width="1024" height="1536" loading="lazy" /></div>
+    ))}
+  </div>
+
+  <section class="story section">
+    <div class="story__in container">
+      <div class="story__media"><Img src="/images/lookbook/hoodie-black-cuff.webp" sizes="(max-width: 800px) 90vw, 45vw" alt={alt(['Punho de um hoodie preto com Mekie bordado a vermelho', 'Cuff of a black hoodie with Mekie embroidered in red', 'Puño de una hoodie negra con Mekie bordado en rojo'])} width="1024" height="1536" loading="lazy" /></div>
+      <div class="story__text">
+        <p class="eyebrow">{t('story.kicker')}</p>
+        <h2 class="story__title display">{t('story.title')}</h2>
+        <p>{t('story.p1')}</p>
+        <p>{t('story.p2')}</p>
+        <a href={h('/sobre/')} class="pill">{t('story.cta')}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="looks section" aria-labelledby="looks-title">
+    <div class="container looks__head">
+      <p class="eyebrow">{t('looks.kicker')}</p>
+      <h2 id="looks-title" class="looks__title display">{t('looks.title')}</h2>
+    </div>
+    <ul class="looks__grid">
+      {looks.map((l) => (
+        <li class="look">
+          <div class="look__media"><Img src={l.image} sizes="(max-width: 800px) 78vw, 33vw" alt={l.alt} width="1024" height="1536" loading="lazy" /></div>
+          <p class="look__in">{t('looks.in')}</p>
+          <ul class="look__items">
+            {l.items.map((p) => (
+              <li><a href={h(`/produto/${p.slug}/`)} class="look__item">
+                <Img src={p.images[0]} sizes="56px" alt="" width="120" height="120" loading="lazy" />
+                <span class="look__name">{p.name} <span>{p.color}</span></span>
+                <span class="look__price">{money(p.price, lang)}</span>
+              </a></li>
             ))}
-          </a>
-          <div class="center"><a href={h('/loja/')} class="pill">{t('shop.see')}</a></div>
-        </section>
-      )}
-    </>
-  ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+    <div class="center"><a href={h('/loja/')} class="pill">{t('shop.see')}</a></div>
+  </section>
 
   <InstagramStrip />
 </Base>
@@ -129,13 +220,58 @@ const bagCustom = bags.find((p) => p.customizable);
     z-index: 2;
   }
   .hero__title {
-    margin: 0;
+    margin: 0; max-width: 14ch;
     font-family: var(--font-display); font-weight: 600;
-    font-size: clamp(30px, 3.6vw, 48px); line-height: 1.05; letter-spacing: -.01em;
+    font-size: clamp(42px, 7vw, 104px); line-height: .98; letter-spacing: -.02em;
     text-shadow: 0 2px 18px rgba(0,0,0,.25);
     text-wrap: balance;
   }
-  .hero__cta { margin-top: 22px; min-height: 46px; padding: 0 32px; }
+  .hero__ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 26px; }
+  .hero__cta { min-height: 48px; padding: 0 30px; }
+  .hero__cta--ghost { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.85); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .hero__cta--ghost:hover { background: #fff; color: var(--ink); }
+
+  /* garantias logo a seguir à foto */
+  .perks-top { background: var(--ink); color: #fff; }
+  .perks-top__in { list-style: none; margin: 0 auto; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 40px; padding-top: 14px; padding-bottom: 14px; font-size: 13px; }
+  .perks-top li { display: flex; align-items: center; gap: 10px; }
+  .perks-top strong { font-weight: 600; }
+  @media (max-width: 700px) {
+    .perks-top__in { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 24px; font-size: 12.5px; }
+    .perks-top__in::-webkit-scrollbar { display: none; }
+    .perks-top li { flex: none; }
+  }
+
+  /* Natal */
+  .xm { background: #f6efe3; }
+  .xm__head { max-width: 640px; margin-bottom: clamp(24px, 3vw, 40px); }
+  .xm__title { margin: 6px 0 10px; font-size: clamp(30px, 4.6vw, 56px); line-height: 1.02; }
+  .xm__lead { margin: 0; color: var(--ink-soft); font-size: 15px; line-height: 1.55; }
+  .xm__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, .9fr); gap: 16px; align-items: stretch; }
+  .xm__grid--late { grid-template-columns: minmax(0, 420px); }
+  .xm__col { background: #fff; border-radius: 16px; padding: 18px; }
+  .xm__colTitle { margin: 0 0 12px; font-family: var(--font-display); font-size: 20px; }
+  .xm__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .xm__item { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; padding: 6px; margin: 0 -6px; border-radius: 10px; color: inherit; text-decoration: none; transition: background .2s; }
+  .xm__item:hover { background: #f4f2ee; }
+  .xm__item :global(img) { width: 64px; height: 64px; object-fit: contain; background: #f4f2ee; border-radius: 8px; }
+  .xm__item > span { display: grid; font-size: 13.5px; line-height: 1.3; }
+  .xm__color { color: var(--ink-soft); font-size: 12.5px; }
+  .xm__price { font-weight: 600; margin-top: 2px; }
+  .xm__card { display: grid; align-content: start; justify-items: start; gap: 8px; background: var(--ink); color: #fff; border-radius: 16px; padding: 18px; text-decoration: none; }
+  .xm__card :global(img) { width: 100%; height: auto; border-radius: 10px; }
+  .xm__cardTitle { font-family: var(--font-display); font-size: 20px; margin-top: 6px; }
+  .xm__cardText { font-size: 13.5px; line-height: 1.5; color: rgba(255,255,255,.75); }
+  .xm__card .pill { background: #fff; color: var(--ink); margin-top: 6px; }
+  .xm__more { margin: 22px 0 0; font-size: 14px; }
+  @media (max-width: 1000px) { .xm__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) {
+    .xm__grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 82%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); }
+    .xm__grid::-webkit-scrollbar { display: none; }
+    .xm__grid { align-items: start; }
+    .xm__col, .xm__card { scroll-snap-align: center; }
+    .xm__grid--late { grid-auto-columns: 100%; }
+  }
   @keyframes heroIn { from { opacity: 0; transform: translateY(14px); } }
 
   /* Halloween: foto mais escura e fria */
@@ -163,40 +299,60 @@ const bagCustom = bags.find((p) => p.customizable);
     .novo__media { max-width: 440px; margin: 0 auto; }
   }
 
-  .band { position: relative; display: grid; grid-template-columns: 1fr 1fr; color: #fff; overflow: hidden; }
-  .band__media { aspect-ratio: 4 / 5; max-height: 92vh; width: 100%; overflow: hidden; }
+  /* coleções lado a lado, o título num canto para não tapar o bordado */
+  .bands { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 8px; }
+  .band { position: relative; display: block; color: #fff; overflow: hidden; border-radius: 4px; }
+  .band__media { aspect-ratio: 4 / 5; max-height: 86vh; width: 100%; overflow: hidden; }
   .band__media :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; transition: transform 1.2s var(--ease); }
   .band:hover .band__media :global(img) { transform: scale(1.03); }
   .band__overlay {
-    position: absolute; inset: 0;
-    display: grid; place-content: end center; justify-items: center; gap: 12px;
-    padding-bottom: clamp(36px, 6vw, 72px);
-    background: linear-gradient(transparent 50%, rgba(0,0,0,.45));
-    text-align: center;
+    position: absolute; inset: auto 0 0 0;
+    display: grid; justify-items: start; gap: 8px;
+    padding: 80px clamp(20px, 3vw, 40px) clamp(20px, 3vw, 36px);
+    background: linear-gradient(transparent, rgba(0,0,0,.55));
   }
   .band__overlay .eyebrow { margin: 0; font-size: 11px; }
-  .band__title { margin: 0 0 10px; font-size: clamp(34px, 8.5vw, 128px); text-transform: uppercase; }
+  .band__title { margin: 0 0 8px; font-size: clamp(32px, 4.6vw, 68px); line-height: .95; text-transform: uppercase; }
 
-  .band + .band { margin-top: clamp(16px, 2vw, 28px); }
-  .tiles { padding-top: clamp(56px, 8vw, 120px); }
-  .tiles__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 8px; }
-  .tile__media { width: 100%; aspect-ratio: 2 / 3; overflow: hidden; }
-  .tile__media :global(img) { width: 100%; height: 100%; object-fit: cover; transition: transform 1s var(--ease); }
-  .tiles__grid:hover .tile__media :global(img) { transform: scale(1.02); }
+  /* a história da marca */
+  .story__in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 6vw, 96px); align-items: center; }
+  .story__media { aspect-ratio: 4 / 5; overflow: hidden; border-radius: 4px; }
+  .story__media :global(img) { width: 100%; height: 100%; object-fit: cover; }
+  .story__text { display: grid; justify-items: start; gap: 14px; max-width: 520px; font-size: 16px; line-height: 1.6; }
+  .story__text p { margin: 0; }
+  .story__text .eyebrow { font-size: 11px; }
+  .story__title { margin: 0 0 6px; font-size: clamp(34px, 5vw, 64px); line-height: 1; }
+  .story__text .pill { margin-top: 10px; }
 
+  /* como se usa */
+  .looks { padding-top: 0; }
+  .looks__head { margin-bottom: 22px; }
+  .looks__title { margin: 4px 0 0; font-size: clamp(26px, 4vw, 40px); line-height: 1.05; }
+  .looks__grid { list-style: none; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 10px; padding: 0 10px; }
+  .look__media { aspect-ratio: 4 / 5; overflow: hidden; border-radius: 4px; }
+  .look__media :global(img) { width: 100%; height: 100%; object-fit: cover; transition: transform 1s var(--ease); }
+  .look:hover .look__media :global(img) { transform: scale(1.02); }
+  .look__in { margin: 12px 0 6px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
+  .look__items { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .look__item { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; padding: 4px; margin: 0 -4px; border-radius: 8px; color: inherit; text-decoration: none; font-size: 13.5px; transition: background .2s; }
+  .look__item:hover { background: rgba(0,0,0,.05); }
+  .look__item :global(img) { width: 44px; height: 44px; object-fit: contain; background: #fff; border-radius: 6px; }
+  .look__name span { color: var(--ink-soft); }
+  .look__price { font-weight: 600; }
 
   @media (max-width: 800px) {
-    .tiles__grid {
-      grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 78%;
-      overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    .story__in { grid-template-columns: 1fr; }
+    .story__media { aspect-ratio: 1; }
+    .looks__grid {
+      grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 78%;
+      overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0 var(--gutter);
     }
-    .tiles__grid::-webkit-scrollbar { display: none; }
-    .tile__media { scroll-snap-align: start; }
+    .looks__grid::-webkit-scrollbar { display: none; }
+    .look { scroll-snap-align: center; }
   }
   @media (max-width: 700px) {
     .hero { height: min(88svh, 720px); }
-    .band { grid-template-columns: 1fr; }
-    .band__media:nth-child(2) { display: none; }
+    .bands { grid-template-columns: 1fr; }
     .band__media { max-height: none; }
   }
   @media (prefers-reduced-motion: reduce) { .hero__content { animation: none; } }

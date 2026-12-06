@@ -32,6 +32,11 @@ const customOf = (p: Product) => {
   const yarns = (c.yarn === 'merino' ? merinoColors : yarnColors).map((y) => ({ hex: y.hex, label: y.code ? `${y.code} ${trYarn(y.name, lang)}` : trYarn(y.name, lang) }));
   return { c, opts, yarns, parts: c.customParts ?? ['main', 'edge'], bag: p.category === 'malas' };
 };
+/* botões por cima do varão: saltam para o início de cada grupo */
+const groupOf = (p: Product) => (['hoodies-crewnecks', 't-shirts'].includes(p.category) ? p.category : 'acessorios');
+const groups = ['hoodies-crewnecks', 't-shirts', 'acessorios']
+  .filter((g) => items.some((x) => groupOf(x.p) === g))
+  .map((g) => ({ slug: g, name: S.categories.find((c) => c.slug === g)?.name ?? g }));
 const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge'), body: t('p.bagBody'), ring: t('p.bagRing') };
 ---
 {items.length > 2 && (
@@ -39,6 +44,11 @@ const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge')
     <div class="container rk__head">
       <p class="eyebrow">{t('rack.kicker')}</p>
       <h2 id="rk-title" class="rk__title display">{t('rack.title')}</h2>
+      <p class="rk__hint"><span class="rk__touch">{t('rack.hint')}</span><span class="rk__mouse">{t('rack.hintMouse')}</span></p>
+      <div class="rk__groups" role="group" aria-label={t('rack.jump')}>
+        <button type="button" class="rk__group" data-rack-group="" aria-pressed="true">{t('rack.all')}</button>
+        {groups.map((g) => <button type="button" class="rk__group" data-rack-group={g.slug} aria-pressed="false">{g.name}</button>)}
+      </div>
     </div>
     <div class="rk__stage">
       <div class="rk__rail" aria-hidden="true"></div>
@@ -48,7 +58,7 @@ const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge')
           const out = isSoldOut(p);
           const url = href(lang, `/produto/${p.slug}/`);
           return (
-            <li class="rk__item" style={`--ratio:${(m.h / m.w).toFixed(3)};--hx:${m.hx};--s:${m.s}`} data-rack-item data-img={`/images/cabide/${key}.webp`} data-w={m.w} data-h={m.h} data-hx={m.hx} data-kind={m.kind} data-s={m.s} data-t={m.t} data-rack-cart={JSON.stringify({ ...cartInfo(p), href: url })} data-name={p.name} data-color={p.color} data-price={out ? t('soldout') : money(p.price, lang)}>
+            <li class="rk__item" data-group={groupOf(p)} style={`--ratio:${(m.h / m.w).toFixed(3)};--hx:${m.hx};--s:${m.s}`} data-rack-item data-img={`/images/cabide/${key}.webp`} data-w={m.w} data-h={m.h} data-hx={m.hx} data-kind={m.kind} data-s={m.s} data-t={m.t} data-rack-cart={JSON.stringify({ ...cartInfo(p), href: url })} data-name={p.name} data-color={p.color} data-price={out ? t('soldout') : money(p.price, lang)}>
               <a href={url} class="rk__piece" aria-label={`${p.name} ${p.color}, ${out ? t('soldout') : money(p.price, lang)}`} draggable="false">
                 <span class="rk__swing">
                   <svg class="rk__hook" viewBox="0 0 24 40" aria-hidden="true"><path d="M12 40V22c0-3 0-4 2-6 3-3 6-5 6-9a8 8 0 0 0-16 0" fill="none" stroke="#9a9a96" stroke-width="2.2" stroke-linecap="round" /></svg>
@@ -162,7 +172,6 @@ const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge')
     </div>
     <div class="container rk__foot">
       <div>
-        <p class="rk__hint"><span class="rk__touch">{t('rack.hint')}</span><span class="rk__mouse">{t('rack.hintMouse')}</span></p>
         <div class="rk__progress" aria-hidden="true"><span data-rack-bar></span></div>
         <p class="rk__count">{t('rack.count', { n: items.length })}</p>
       </div>
@@ -186,7 +195,22 @@ const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge')
 <style>
   .rk { --g: 210px; --side: 64px; --hook: 38px; overflow: hidden; scroll-margin-top: 40px; }
   @media (min-width: 900px) { .rk { --g: 260px; --side: 80px; } }
-  .rk__head { margin-bottom: 18px; }
+  .rk { padding-bottom: clamp(36px, 5vw, 64px); }
+  .rk__head { margin-bottom: 18px; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6px 24px; }
+  .rk__head > .eyebrow, .rk__title { grid-column: 1; }
+  .rk__head .rk__hint { grid-column: 2; grid-row: 1 / span 2; margin: 0; text-align: right; }
+  .rk__groups { grid-column: 1 / -1; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 10px calc(var(--gutter) * -1) 0; padding: 0 var(--gutter); }
+  .rk__groups::-webkit-scrollbar { display: none; }
+  .rk__group {
+    flex: none; height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: transparent;
+    font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; transition: background .2s, color .2s, border-color .2s;
+  }
+  .rk__group:hover { border-color: var(--ink); }
+  .rk__group[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  @media (max-width: 700px) {
+    .rk__head { grid-template-columns: 1fr; }
+    .rk__head .rk__hint { grid-column: 1; grid-row: auto; text-align: left; max-width: none; margin-top: 4px; }
+  }
   .rk__title { margin: 4px 0 0; font-size: clamp(26px, 4vw, 40px); line-height: 1.05; }
   .rk__stage { position: relative; }
   .rk__rail {
@@ -245,7 +269,7 @@ const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge')
   .rk__mouse { display: none; }
   @media (hover: hover) and (pointer: fine) { .rk__mouse { display: inline; } .rk__touch { display: none; } }
   .rk__progress { margin-left: auto; }
-  .rk__hint { margin: 0 0 10px auto; font-size: 11.5px; color: var(--ink-soft); max-width: 24ch; line-height: 1.45; }
+  .rk__hint { font-size: 12.5px; color: var(--ink-soft); max-width: 30ch; line-height: 1.45; }
   .rk__progress { width: 90px; height: 2px; background: var(--line); position: relative; overflow: hidden; }
   .rk__progress span { position: absolute; inset: 0; width: 30%; background: var(--ink); transform: translateX(var(--p, 0%)); }
   .rk__count { margin: 8px 0 0; font-size: 11.5px; color: var(--ink-soft); }
@@ -587,6 +611,27 @@ const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge')
       }, { rootMargin: '600px 0px' });
       near.observe(root);
     }
+
+    /* botões de grupo: levam o varão ao início do grupo e acompanham o que está à vista */
+    const groupBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-rack-group]')];
+    const press = (g: string) => groupBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rackGroup === g)));
+    let jumping = 0;
+    groupBtns.forEach((b) => b.addEventListener('click', () => {
+      const g = b.dataset.rackGroup!;
+      press(g);
+      select(null);
+      const first = g ? items.find((el) => el.dataset.group === g) : items[0];
+      if (!first) return;
+      clearTimeout(jumping);
+      jumping = window.setTimeout(() => (jumping = 0), 900);
+      track.scrollTo({ left: first.offsetLeft - track.clientWidth * 0.2, behavior: still ? 'auto' : 'smooth' });
+    }));
+    track.addEventListener('scroll', () => {
+      if (jumping) return;
+      const mid = track.scrollLeft + track.clientWidth / 2;
+      const el = items.find((x) => x.offsetLeft + x.offsetWidth > mid);
+      if (el && groupBtns.find((b) => b.getAttribute('aria-pressed') === 'true')?.dataset.rackGroup) press(el.dataset.group!);
+    }, { passive: true });
 
     /* começa com o varão cheio de um lado ao outro */
     const mid = items[Math.min(Math.floor(track.clientWidth / 2 / (items[0]?.offsetWidth || 64)), items.length - 1)];

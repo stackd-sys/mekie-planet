@@ -26,6 +26,8 @@ interface Props {
   popup?: boolean;
   noindex?: boolean;
   ogType?: 'website' | 'product' | 'article';
+  /** faixa de envio e devoluções antes do rodapé (a página inicial já a mostra em cima) */
+  perks?: boolean;
 }
 const lang = langOf(Astro.url.pathname);
 /* Halloween: o site todo em modo noite, nas três línguas */
@@ -41,6 +43,7 @@ const {
   popup = true,
   noindex = false,
   ogType = 'website',
+  perks = true,
 } = Astro.props;
 /* o Google corta as descrições acima de ~160 caracteres: cortamos nós, numa palavra inteira */
 const metaDesc = description.length > 158 ? `${description.slice(0, 155).replace(/[\s,.;:]+\S*$/, '')}…` : description;
@@ -106,7 +109,7 @@ const ogImage = new URL(image, Astro.site);
     <main id="main">
       <slot />
     </main>
-    <Footer />
+    <Footer perks={perks} />
     {hwPage && <HalloweenPage />}
     <CartDrawer />
     {popup && <Popup />}
