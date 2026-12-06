@@ -26,12 +26,10 @@ KINDS = [
     (r'^mala-personalizada', ('hook', 0.82, 0.12)),
     (r'^mala-m-', ('hook', 0.7, 0.15)),
     (r'^mala-', ('hook', 0.62, 0.16)),
-    (r'^cap-', ('hook', 0.6, 0.2)),
-    (r'^bucket-', ('hook', 0.62, 0.17)),
     (r'^scrunchie-personalizado', ('hook', 0.64, 0.1)),
     (r'^scrunchie-', ('hook', 0.44, 0.14)),
 ]
-SKIP = re.compile(r'medidas')
+SKIP = re.compile(r'medidas|^cap-|^bucket-')  # os chapéus não ficavam bem pendurados
 
 meta = {}
 for f in sorted(src.iterdir()):
