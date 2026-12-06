@@ -46,6 +46,13 @@ export const socialPosts: SocialPost[] = [
     files: ['sp02-1.jpg'],
   },
   {
+    id: 'sp02b', date: '2026-12-07', time: '19:30', format: 'stories', title: 'Só há uma: mala lilás', pillar: 'Feito à mão',
+    why: 'Apresenta a mala S em lilás mesclado, uma peça única feita à mão. A escassez é verdadeira (há uma e esta cor não volta a ser feita), por isso quem gostar tem razão para não deixar para depois.',
+    caption: 'Pôr o autocolante "Link" para mekie-planet.com/produto/mala-crochet-s-lilas/ com o texto "Ver a mala" por cima do botão branco da imagem. Quando a mala vender, apagar a story ou acrescentar um autocolante a dizer "Já foi".',
+    notes: [['Guardar', 'Nos destaques, em "Malas"'], ['Responder', 'A quem perguntar por outras cores, com o link da mala personalizada'], ['Medir', 'Toques no link e mensagens']],
+    files: ['sp02b-1.jpg'],
+  },
+  {
     id: 'sp04', date: '2026-12-08', time: '12:30', format: 'reel', title: 'Bro, o básico nunca falha', pillar: 'Pessoas a usar',
     why: 'Primeiro episódio da série de terça. São seis planos rápidos e uma frase dividida em quatro, que se lê sem som. Se passar a média de alcance da conta, é este o Reel que vira anúncio.',
     caption: `Bro, o básico nunca falha. Hoodies, crewnecks, t-shirts e caps com bordado, feitos para usar todos os dias e durar anos.\n\nQual é o teu? Diz nos comentários.\n\n${HT} #streetwearportugal #hoodie #bordado`,
