@@ -10,7 +10,11 @@ export type TryOn = {
   cm?: number;
 };
 
+/** Desligado: a colagem da peça numa foto não ficava com bom aspeto. Fica o código para uma versão futura. */
+export const TRYON_ENABLED = false;
+
 export function tryOnOf(p: Product): TryOn | null {
+  if (!TRYON_ENABLED) return null;
   const name = p.images[0]?.split('/').pop() ?? '';
   if (!/-1\.webp$/.test(name) || p.customizable) return null;
   const img = `/provador/${name}`;

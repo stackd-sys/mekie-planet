@@ -169,7 +169,7 @@ O envio grátis em Portugal acima de 65€ custa à Mekie entre 5,90€ e 9,40�
 
 ## Provador
 
-Nas páginas dos caps, bucket hats, malas de crochet (exceto as personalizadas) e tote bags há o botão "Experimentar em mim". A pessoa escolhe uma foto ou usa a câmara e a peça aparece em cima, já no sítio: os chapéus na cabeça, as malas ao lado no tamanho real (calculado pela distância entre os olhos). Depois pode arrastar, aumentar, rodar, guardar a imagem (com mekie-planet.com no canto) ou pôr no carrinho.
+**Desligado** (`TRYON_ENABLED` em `src/data/provador.ts`): a colagem não ficava com bom aspeto. Quando ligado, nas páginas dos caps, bucket hats, malas de crochet (exceto as personalizadas) e tote bags há o botão "Experimentar em mim". A pessoa escolhe uma foto ou usa a câmara e a peça aparece em cima, já no sítio: os chapéus na cabeça, as malas ao lado no tamanho real (calculado pela distância entre os olhos). Depois pode arrastar, aumentar, rodar, guardar a imagem (com mekie-planet.com no canto) ou pôr no carrinho.
 
 - Tudo corre no aparelho, sem custos: a deteção da cara é o MediaPipe (pacote `@mediapipe/tasks-vision`), servido pelo próprio site a partir de `public/provador/mp/`. A foto nunca é enviada.
 - As imagens das peças (só a peça, sem margens nem etiquetas) estão em `public/provador/`. Depois de juntar fotografias novas destas categorias, correr `python3 scripts/provador-pecas.py`.
