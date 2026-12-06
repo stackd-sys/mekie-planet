@@ -332,6 +332,12 @@ const bagM: ProductDetails = {
   composition: bagYarn,
   care: bagCare,
 };
+/* lilás mesclado: outro fio (lã, acrílico e poliamida), peça única */
+const bagSLilas: ProductDetails = {
+  features: [bagS.features[0], 'Fio mesclado, com o lilás, o azul e o ameixa a mudarem ao longo da mala', 'Peça única: esta cor não volta a ser feita', ...bagS.features.slice(1)],
+  composition: ['47% lã, 28% acrílico, 25% poliamida'],
+  care: [...bagCare, 'Não utilizar lixívia'],
+};
 /* personalizada: uma só página, com os dois tamanhos (a M é um produto escondido, com o seu preço) */
 const bagCustom: ProductDetails = {
   features: [
@@ -786,6 +792,21 @@ export const allProducts: Product[] = [
     /* castanha com o anel em rosa */
     images: [img('mala-s-castanha-v3-1'), img('mala-s-castanha-medidas-1')],
     details: bagS,
+    description: '',
+  },
+  {
+    id: 9021,
+    slug: 'mala-crochet-s-lilas',
+    badge: 'Novidade',
+    name: 'Mala de Crochet S',
+    category: 'malas',
+    color: 'Lilás mesclado',
+    regularPrice: 25,
+    price: 25,
+    stock: 1,
+    customSlug: 'mala-crochet-personalizada',
+    images: [img('mala-s-lilas-v3-1'), img('mala-s-medidas-1')],
+    details: bagSLilas,
     description: '',
   },
   {
