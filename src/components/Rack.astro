@@ -259,7 +259,7 @@ const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge')
   .rkp__backdrop { position: absolute; inset: 0; background: rgba(20, 18, 16, .45); animation: rkp-fade .25s ease; }
   /* a caixa não desliza: desliza o conteúdo, e o botão de fechar fica sempre no canto */
   .rkp__box {
-    position: relative; width: 100%; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden;
+    position: relative; width: 100%; max-height: 92vh; max-height: calc(100dvh - 40px); display: flex; flex-direction: column; overflow: hidden;
     background: var(--bg, #f5f5f3); border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .18);
     animation: rkp-up .38s cubic-bezier(.2, .9, .3, 1);
   }
@@ -274,7 +274,7 @@ const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge')
   .rkp__gallery :global(.rkp__img) { flex: none; width: 82%; max-width: 420px; height: auto; aspect-ratio: 1; object-fit: contain; scroll-snap-align: center; border-radius: 12px; }
   .rkp__gallery :global(.rkp__img:only-child) { width: 100%; }
   .rkp__gallery :global(.rkp__img--photo) { object-fit: cover; }
-  .rkp__body { padding: 10px 20px 28px; }
+  .rkp__body { padding: 10px 20px calc(28px + env(safe-area-inset-bottom)); }
   .rkp__name { margin: 0; font-family: var(--font-display); font-size: 24px; line-height: 1.12; }
   .rkp__color { margin: 3px 0 0; font-size: 15px; color: var(--ink-soft); }
   .rkp__content[data-mode='custom'] [data-for='ready'], .rkp__content:not([data-mode='custom']) [data-for='custom'] { display: none; }
@@ -298,12 +298,14 @@ const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge')
   }
   .rkp__modes button[aria-selected='true'] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
   .rkp__switch { display: block; margin: 14px 0 0; padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; color: var(--ink); cursor: pointer; text-align: left; }
-  /* a pré-visualização fica presa no topo enquanto se escolhem as cores */
+  /* no telemóvel, ao personalizar, a pré-visualização fica fixa em cima e só as opções deslizam por baixo */
+  .rkp__content[data-mode='custom'] { display: flex; flex-direction: column; overflow: hidden; }
+  .rkp__content[data-mode='custom'] .rkp__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   .rkp__preview {
-    position: sticky; top: 0; z-index: 2; margin: 0; padding: 14px 60px 6px; text-align: center;
+    flex: none; margin: 0; padding: 12px 60px 6px; text-align: center;
     background: var(--bg, #f5f5f3); border-bottom: 1px solid var(--line);
   }
-  .rkp__preview canvas { display: block; margin: 0 auto; width: min(190px, 48vw); height: auto; aspect-ratio: 1; }
+  .rkp__preview canvas { display: block; margin: 0 auto; width: min(150px, 34vw, 22dvh); height: auto; aspect-ratio: 1; }
   .rkp__preview figcaption { font-size: 11px; color: var(--ink-soft); }
   .rkp__content:not([data-mode='custom']) .rkp__preview { display: none; }
   .rkp__content[data-mode='custom'] .rkp__gallery { display: none; }
@@ -314,12 +316,8 @@ const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge')
   .rkp__radio span { display: inline-flex; align-items: center; height: 42px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 13.5px; cursor: pointer; }
   .rkp__radio input:checked + span { background: var(--ink); color: #fff; border-color: var(--ink); }
   .rkp__radio input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
-  /* cores em duas linhas que deslizam para o lado (no computador ficam todas à vista) */
-  .rkp__yarns {
-    display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 32px); grid-auto-columns: 32px; gap: 8px;
-    overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 3px 20px 6px; scroll-padding-inline: 20px;
-  }
-  .rkp__yarns::-webkit-scrollbar { display: none; }
+  /* cores em grelha, todas à vista, a descer para baixo */
+  .rkp__yarns { display: grid; grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); justify-items: center; gap: 8px 4px; padding: 3px 0 0; }
   .rkp__yarn { position: relative; }
   .rkp__yarn input { position: absolute; opacity: 0; pointer-events: none; }
   .rkp__yarn > span { display: block; width: 30px; height: 30px; margin: 1px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); cursor: pointer; }
@@ -332,14 +330,15 @@ const partLabel: Record<string, string> = { main: t('p.main'), edge: t('p.edge')
   @media (min-width: 760px) {
     .rkp { align-items: center; padding: 24px; }
     .rkp__box { max-width: 880px; border-radius: 18px; animation-name: rkp-in; }
-    .rkp__content { display: grid; grid-template-columns: 1.1fr 1fr; align-items: start; }
+    .rkp__content, .rkp__content[data-mode='custom'] { display: grid; grid-template-columns: 1.1fr 1fr; align-items: start; overflow-y: auto; }
+    .rkp__content[data-mode='custom'] .rkp__body { overflow: visible; }
     /* no computador as fotos ficam umas por baixo das outras e o texto acompanha */
     .rkp__gallery { flex-direction: column; overflow: visible; padding: 24px; gap: 12px; }
     .rkp__gallery :global(.rkp__img) { width: 100%; max-width: none; }
     .rkp__body { position: sticky; top: 0; padding: 56px 32px 32px 8px; }
     .rkp__preview { padding: 40px 24px; border: 0; }
     .rkp__preview canvas { width: 100%; max-width: 380px; }
-    .rkp__yarns { display: flex; flex-wrap: wrap; overflow: visible; margin: 0; padding: 3px 0 0; }
+    .rkp__yarns { display: flex; flex-wrap: wrap; }
   }
   @keyframes rkp-fade { from { opacity: 0; } }
   @keyframes rkp-up { from { transform: translateY(40px); opacity: 0; } }

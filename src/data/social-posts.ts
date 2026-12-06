@@ -25,18 +25,18 @@ export const socialPosts: SocialPost[] = [
     files: ['sp01-1.jpg'],
   },
   {
-    id: 'sp02', date: '2026-12-06', time: '11:00', format: 'stories', title: 'Sondagem: qual é o teu?', pillar: 'Comunidade',
-    why: 'Uma sondagem de um toque. As pessoas ficam a ver as duas peças e vocês ficam a saber qual delas pôr nos anúncios.',
-    caption: 'Pôr por cima do retângulo branco o autocolante "Sondagem", com as opções Cogumelos e Esqueleto. Na segunda, mostrar o resultado numa story.',
-    notes: [['Guardar', 'Nos destaques, em "Vocês"'], ['Usar o resultado', 'A peça mais votada vai para o anúncio da semana'], ['Medir', 'Número de votos']],
-    files: ['sp02-1.jpg'],
-  },
-  {
-    id: 'sp03', date: '2026-12-07', time: '19:30', format: 'stories', title: 'Encomenda até 14 de dezembro', pillar: 'Venda',
+    id: 'sp03', date: '2026-12-06', time: '19:30', format: 'stories', title: 'Encomenda até 14 de dezembro', pillar: 'Venda',
     why: 'Contagem decrescente para o último dia de encomendas que chegam antes do Natal. Quem tocar no autocolante recebe um aviso do Instagram no próprio dia.',
     caption: 'Pôr por cima do retângulo branco o autocolante "Contagem decrescente" para 14 de dezembro às 23:59 (os números da imagem são só ilustrativos). Juntar um autocolante "Link" para mekie-planet.com/loja com o texto "Ver prendas".',
     notes: [['Guardar', 'Nos destaques, em "Natal"'], ['Repetir', 'No dia 14, partilhar outra vez a mesma story'], ['Medir', 'Lembretes e toques no link']],
     files: ['sp03-1.jpg'],
+  },
+  {
+    id: 'sp02', date: '2026-12-07', time: '11:00', format: 'stories', title: 'Sondagem: qual é o teu?', pillar: 'Comunidade',
+    why: 'Uma sondagem de um toque. As pessoas ficam a ver as duas peças e vocês ficam a saber qual delas pôr nos anúncios.',
+    caption: 'Pôr por cima do retângulo branco o autocolante "Sondagem", com as opções Cogumelos e Esqueleto. No dia seguinte, mostrar o resultado numa story.',
+    notes: [['Guardar', 'Nos destaques, em "Vocês"'], ['Usar o resultado', 'A peça mais votada vai para o anúncio da semana'], ['Medir', 'Número de votos']],
+    files: ['sp02-1.jpg'],
   },
   {
     id: 'sp04', date: '2026-12-08', time: '12:30', format: 'reel', title: 'Bro, o básico nunca falha', pillar: 'Pessoas a usar',
