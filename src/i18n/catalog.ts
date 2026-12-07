@@ -119,6 +119,7 @@ const texts: Tr = {
   'Escolhe as tuas cores e nós fazemos o scrunchie à mão.': ['Pick your colours and we make the scrunchie by hand.', 'Elige tus colores y te hacemos el scrunchie a mano.'],
   'Feito à mão em crochet, por encomenda': ['Handmade in crochet, made to order', 'Hecho a mano en ganchillo, por encargo'],
   'Escolhes a cor do corpo e a cor do rebordo': ['You choose the main colour and the edging colour', 'Eliges el color del cuerpo y el color del borde'],
+  'Feito com o fio mesclado da Mala S lilás': ['Made with the mottled yarn of the lilac Mala S', 'Hecho con el hilo jaspeado de la Mala S lila'],
   'Corpo lima com rebordo branco': ['Lime body with a white edge', 'Cuerpo lima con borde blanco'],
   'Fio 100% algodão orgânico': ['100% organic cotton yarn', 'Hilo 100% algodón orgánico'],
   'Fio com certificação GOTS': ['GOTS certified yarn', 'Hilo con certificación GOTS'],

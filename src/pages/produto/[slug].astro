@@ -38,7 +38,7 @@ const related = [
   ...products.filter((o) => o.category !== p.category && o.collection !== p.collection),
 ].slice(0, 8);
 const cartData = { ...cartInfo(p), href: h(`/produto/${p.slug}/`), sizeNotes: p.sizeNotes };
-/* "Combina com": até 3 peças de outras categorias que completam esta, do mesmo bordado primeiro.
+/* "Combina com": até 3 peças de outras categorias que completam esta, da mesma cor e do mesmo bordado primeiro.
    As de tamanho único adicionam-se logo; as outras levam à página da peça. */
 const PAIRS: Record<string, string[]> = {
   'hoodies-crewnecks': ['caps', 'meias', 't-shirts', 'tote-bag', 'bucket-hat'],
@@ -52,7 +52,8 @@ const PAIRS: Record<string, string[]> = {
 };
 const pairs = (PAIRS[p.category] ?? [])
   .map((cat) => products.filter((o) => o.category === cat && !o.customizable && !isSoldOut(o) && o.name !== p.name)
-    .sort((a, b) => Number(Boolean(b.collection && b.collection === p.collection)) - Number(Boolean(a.collection && a.collection === p.collection)))[0])
+    .sort((a, b) => Number(b.color === p.color) - Number(a.color === p.color)
+      || Number(Boolean(b.collection && b.collection === p.collection)) - Number(Boolean(a.collection && a.collection === p.collection)))[0])
   .filter(Boolean)
   .slice(0, 3);
 const total = totalStock(p);

@@ -268,6 +268,12 @@ const scrunchieLima: ProductDetails = {
   composition: scrunchieCustom.composition,
 };
 
+const scrunchieLilas: ProductDetails = {
+  features: ['Feito à mão em crochet', 'Feito com o fio mesclado da Mala S lilás', 'Peça única: esta cor não volta a ser feita'],
+  composition: ['47% lã, 28% acrílico, 25% poliamida'],
+  care: ['Lavar à mão, em água morna', 'Secar na horizontal, sem pendurar nem usar molas, para a malha não ceder', 'Não utilizar máquina de secar', 'Não utilizar lixívia'],
+};
+
 const scrunchieDourado: ProductDetails = {
   features: ['Feito à mão em crochet'],
   composition: ['98% algodão, 2% fibra metalizada'],
@@ -674,6 +680,20 @@ export const allProducts: Product[] = [
     madeToOrderDays: 10,
     images: [img('scrunchie-lima-1')],
     details: scrunchieLima,
+    description: '',
+  },
+  {
+    id: 9023,
+    slug: 'scrunchie-lilas',
+    badge: 'Novidade',
+    name: 'Scrunchie Mekie',
+    category: 'scrunchies',
+    color: 'Lilás mesclado',
+    regularPrice: 15,
+    price: 15,
+    stock: 1,
+    images: [img('scrunchie-lilas-1')],
+    details: scrunchieLilas,
     description: '',
   },
   {
