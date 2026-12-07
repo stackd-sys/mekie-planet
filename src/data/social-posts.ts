@@ -41,7 +41,7 @@ export const socialPosts: SocialPost[] = [
   {
     id: 'sp02', date: '2026-12-07', time: '11:00', format: 'stories', title: 'Sondagem: qual é o teu?', pillar: 'Comunidade',
     why: 'Uma sondagem de um toque. As pessoas ficam a ver as duas peças e vocês ficam a saber qual delas pôr nos anúncios.',
-    caption: 'Pôr por cima do retângulo branco o autocolante "Sondagem", com as opções Cogumelos e Esqueleto. No dia seguinte, mostrar o resultado numa story.',
+    caption: 'Pôr o autocolante "Sondagem" com a pergunta "Qual levavas?" e as opções Cogumelos e Esqueleto por cima do que está desenhado na imagem (é só para marcar o sítio). No dia seguinte, mostrar o resultado numa story.',
     notes: [['Guardar', 'Nos destaques, em "Vocês"'], ['Usar o resultado', 'A peça mais votada vai para o anúncio da semana'], ['Medir', 'Número de votos']],
     files: ['sp02-1.jpg'],
   },
@@ -90,7 +90,7 @@ export const socialPosts: SocialPost[] = [
   {
     id: 'sp09', date: '2026-12-13', time: '18:00', format: 'stories', title: 'De que cor queres o próximo hoodie?', pillar: 'Comunidade',
     why: 'A pergunta de domingo. As pessoas sentem que ajudam a fazer a marca, e vocês ficam com uma ideia do que produzir a seguir.',
-    caption: 'Pôr por cima do retângulo branco o autocolante "Pergunta" com o texto "Que cor queres?". As quatro cores são sugestões: troquem pelas que estão mesmo a pensar fazer. Na segunda, partilhem 3 a 5 respostas.',
+    caption: 'Pôr o autocolante "Pergunta" com o texto "Que cor queres?" por cima do que está desenhado na imagem (é só para marcar o sítio). As quatro cores são sugestões: troquem pelas que estão mesmo a pensar fazer. Na segunda, partilhem 3 a 5 respostas.',
     notes: [['Guardar', 'Nos destaques, em "Vocês"'], ['Na segunda', 'Partilhar as respostas mais engraçadas'], ['Medir', 'Número de respostas']],
     files: ['sp09-1.jpg'],
   },

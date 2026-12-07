@@ -2,6 +2,8 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import vercel from '@astrojs/vercel';
 import node from '@astrojs/node';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
 
 /* O site continua estático. Só o CRM (/admin) e a API (/api) correm no servidor.
    Na Vercel usa funções da Vercel; em local (testes) usa um servidor Node. */
@@ -33,6 +35,13 @@ const indexNow = () => ({
   },
 });
 
+/* Versão de cada imagem dos posts do Instagram (os primeiros 8 caracteres do conteúdo): o CRM junta-a ao endereço,
+   por isso quando uma imagem é refeita o browser vai buscar a nova em vez de mostrar a que guardou. */
+const socialDir = new URL('./public/images/social/', import.meta.url);
+const socialVersions = Object.fromEntries(
+  fs.readdirSync(socialDir).map((f) => [f, crypto.createHash('md5').update(fs.readFileSync(new URL(f, socialDir))).digest('hex').slice(0, 8)]),
+);
+
 export default defineConfig({
   site: 'https://mekie-planet.com',
   trailingSlash: 'always',
@@ -40,6 +49,7 @@ export default defineConfig({
   adapter,
   /* a proteção contra pedidos de outros sites no CRM está em src/middleware.ts */
   security: { checkOrigin: false },
+  vite: { define: { __SOCIAL_V__: JSON.stringify(socialVersions) } },
   integrations: [
     sitemap({
       filter: (page) =>
