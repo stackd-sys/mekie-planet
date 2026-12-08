@@ -8,13 +8,15 @@ import {
   DoubleSide, Material,
 } from 'three';
 
+/* uniforms do pano: lag = quanto as partes soltas ficam para trás ao rodar (rad), flare = quanto abrem */
+export type Cloth = { lag: { value: number }; flare: { value: number } };
 export type PieceMeta = { w: number; h: number; hx: number; kind: string; s: number; t: number };
 export const WIRE = 1.15;
 
 /* corpo da peça com o cabide. Coordenadas: (0,0) é o topo da peça no ponto do gancho; o varão fica em
    y = rail (acima), com o raio railR. cols = resolução da malha (mais colunas para peças grandes no ecrã). */
 export function buildPiece(img: HTMLImageElement, back: HTMLImageElement | null, p: PieceMeta, gw: number,
-  wire: Material, rail: number, railR: number, cols = p.s < 0.9 ? 60 : 72): { body: Group; shadow: Mesh } {
+  wire: Material, rail: number, railR: number, cols = p.s < 0.9 ? 60 : 72): { body: Group; shadow: Mesh; cloth: Cloth } {
   const gh = (gw * p.h) / p.w;
   const rows = Math.round((cols * p.h) / p.w);
   const fw = cols * 2, fh = rows * 2;
@@ -55,6 +57,42 @@ export function buildPiece(img: HTMLImageElement, back: HTMLImageElement | null,
     const v0 = j * (cols + 1) + i, v1 = v0 + 1, v2 = v0 + cols + 1, v3 = v2 + 1;
     idx.push(v0, v2, v1, v1, v2, v3);
   }
+  /* quanto cada ponto da peça se deixa levar quando ela roda (0 = preso ao cabide, 1 = solto):
+     nas camisolas as mangas e a bainha, nas outras peças a parte de baixo */
+  const flex = new Float32Array(nv);
+  let shoulder = 0, mid = 0.5, half = 0.5;
+  if (p.kind === 'top') {
+    for (let y = 0; y < fh; y++) {
+      let a = -1, b = -1;
+      for (let x = 0; x < fw; x++) if (inside[y * fw + x]) { if (a < 0) a = x; b = x; }
+      if (a >= 0 && b - a > fw * 0.55) { shoulder = y / fh; mid = (a + b) / 2 / fw; half = (b - a) / 2 / fw; break; }
+    }
+  }
+  const ss = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+    const u = i / cols, w = j / rows, v = j * (cols + 1) + i;
+    if (p.kind === 'top') {
+      const out = Math.abs(u - mid) / half; // 0 no meio, 1 na ponta do ombro
+      const sleeve = ss(0.5, 0.82, out) * ss(shoulder, shoulder + 0.25, w);
+      flex[v] = Math.max(sleeve, 0.22 * ss(0.4, 1, w));
+    } else flex[v] = 0.45 * ss(0.25, 1, w) * (p.s < 0.5 ? 0.5 : 1);
+  }
+  const cloth: Cloth = { lag: { value: 0 }, flare: { value: 0 } };
+  const soft = (mat: MeshLambertMaterial) => {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uLag = cloth.lag;
+      sh.uniforms.uFlare = cloth.flare;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float flex;\nuniform float uLag;\nuniform float uFlare;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          float ang = -uLag * flex;
+          float cs = cos(ang), sn = sin(ang);
+          transformed.xz = vec2(cs * transformed.x - sn * transformed.z, sn * transformed.x + cs * transformed.z);
+          transformed.x *= 1.0 + uFlare * flex;
+          transformed.y += uFlare * flex * flex * abs(transformed.x) * 0.25;`);
+    };
+    return mat;
+  };
   const surface = (sign: number) => {
     const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
@@ -67,6 +105,7 @@ export function buildPiece(img: HTMLImageElement, back: HTMLImageElement | null,
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(pos, 3));
     g.setAttribute('uv', new BufferAttribute(uv, 2));
+    g.setAttribute('flex', new BufferAttribute(flex, 1));
     g.setIndex(sign > 0 ? idx : flip(idx));
     g.computeVertexNormals();
     return g;
@@ -75,14 +114,14 @@ export function buildPiece(img: HTMLImageElement, back: HTMLImageElement | null,
   const front = fabric(img);
   const backTex = back ? fabric(back) : front;
   const body = new Group();
-  body.add(new Mesh(surface(1), new MeshLambertMaterial({ map: front, alphaTest: 0.5, side: DoubleSide })));
-  body.add(new Mesh(surface(-1), new MeshLambertMaterial({ map: backTex, alphaTest: 0.5, side: DoubleSide })));
+  body.add(new Mesh(surface(1), soft(new MeshLambertMaterial({ map: front, alphaTest: 0.5, side: DoubleSide }))));
+  body.add(new Mesh(surface(-1), soft(new MeshLambertMaterial({ map: backTex, alphaTest: 0.5, side: DoubleSide }))));
   body.add(hanger(p, inside, fw, fh, gw, gh, wire, rail, railR));
 
   /* sombra suave na parede, atrás da peça */
   const shadow = new Mesh(new PlaneGeometry(gw * 1.1, gh * 1.1), new MeshBasicMaterial({ map: texture(shadowOf(img)), transparent: true, depthWrite: false, opacity: 0.55 }));
   shadow.position.set((0.5 - p.hx) * gw + 6, -gh / 2 - 8, -70);
-  return { body, shadow };
+  return { body, shadow, cloth };
 }
 
 /* cabide: gancho à volta do varão e, nas camisolas, os ombros escondidos dentro da peça */

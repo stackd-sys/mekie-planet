@@ -501,6 +501,10 @@ const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test
   /* Cabide em 3D: só com WebGL, sem poupança de dados e depois de a página estar pronta */
   const stageEl = document.querySelector<HTMLElement>('[data-stage]');
   if (stageEl) {
+    /* fundo: por agora escolhe-se com ?fundo= (provador, estacao, ericeira) */
+    const fundo = new URLSearchParams(location.search).get('fundo') || sessionStorage.getItem('mekie-fundo') || 'provador';
+    try { sessionStorage.setItem('mekie-fundo', fundo); } catch {}
+    stageEl.parentElement!.dataset.bg = fundo;
     const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
     const gl = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
     if (gl && !nav.connection?.saveData) {
@@ -687,12 +691,33 @@ const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test
   .stage { position: absolute; inset: 0; display: none; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
   .stage.is-drag { cursor: grabbing; }
   .gallery.is-stage .stage { display: block; }
-  .gallery.is-stage .gallery__item--lead {
-    /* estúdio: foco de luz por cima da arara, a apagar-se para os cantos, e o chão um pouco mais escuro */
+  /* fundos do cabide (para escolher): provador, cor da estação e parede da Ericeira */
+  .gallery__item--lead { --rail: #8d8d8a; --rail-metal: .55; }
+  .gallery__item--lead[data-bg='provador'] { --rail: #8a5d3b; --rail-metal: 0; }
+  .gallery__item--lead[data-bg='estacao'] { --rail: #2a2a2a; --rail-metal: .35; }
+  .gallery__item--lead[data-bg='ericeira'] { --rail: #b48a5a; --rail-metal: 0; }
+  .gallery.is-stage .gallery__item--lead[data-bg='provador'] {
+    /* cortina de linho com pregas, luz por cima e chão de madeira */
     background:
-      radial-gradient(ellipse 46% 62% at 50% 30%, rgba(255, 255, 255, 1), rgba(255, 255, 255, 0) 72%),
-      linear-gradient(to bottom, rgba(0, 0, 0, 0) 84%, rgba(0, 0, 0, .05) 84.2%, rgba(0, 0, 0, .02)),
-      #e6e4df;
+      radial-gradient(ellipse 50% 58% at 50% 30%, rgba(255, 250, 240, .9), rgba(255, 250, 240, 0) 72%),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0) 86%, #b48a62 86%, #9c7550 100%),
+      repeating-linear-gradient(90deg, rgba(90, 60, 30, .07) 0 3px, rgba(90, 60, 30, 0) 14px 26px, rgba(255, 255, 255, .22) 34px 40px, rgba(90, 60, 30, 0) 48px 58px),
+      linear-gradient(to bottom, #e6dac8, #ddd0bc);
+  }
+  .gallery.is-stage .gallery__item--lead[data-bg='estacao'] {
+    /* fundo de estúdio sem cantos, na cor da estação (no Natal um rosa avermelhado) */
+    background:
+      radial-gradient(ellipse 55% 55% at 50% 32%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 70%),
+      radial-gradient(ellipse 80% 30% at 50% 100%, rgba(0, 0, 0, .1), rgba(0, 0, 0, 0) 70%),
+      color-mix(in srgb, var(--tone-ink, #c8102e) 22%, #f6efe9);
+  }
+  .gallery.is-stage .gallery__item--lead[data-bg='ericeira'] {
+    /* parede caiada com a barra azul das casas da Ericeira */
+    background:
+      radial-gradient(ellipse 50% 58% at 50% 30%, #fff, rgba(255, 255, 255, 0) 72%),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0) 83%, #1f57a5 83%, #1f57a5 83.6%, #f2f0ea 83.6%, #f2f0ea 85%, #2a63b0 85%, #2459a3 100%),
+      repeating-linear-gradient(0deg, rgba(0, 0, 0, .012) 0 2px, rgba(0, 0, 0, 0) 2px 5px),
+      #f1efe9;
   }
   .gallery.is-stage .gallery__item--lead > img, .gallery.is-stage .gallery__item--lead > picture { opacity: 0; }
   .stage__dots { position: absolute; top: 5%; left: 50%; transform: translateX(-50%); z-index: 1; display: flex; gap: 8px; }
@@ -704,6 +729,7 @@ const isCutout = (src: string) => src.includes('/products/') && /-1\.webp$/.test
   .stage__hint::before { content: '⟵  '; }
   .stage__hint::after { content: '  ⟶'; }
   .stage__hint.is-gone { opacity: 0; }
+  [data-bg='ericeira'] .stage__hint, [data-bg='provador'] .stage__hint { color: rgba(255, 255, 255, .9); }
   .gallery__ref { margin: 20px 0 0; font-size: 10px; color: var(--ink-soft); }
 
   .info { position: sticky; top: 130px; align-self: start; padding: clamp(8px, 2vw, 32px) 0 24px; max-width: 440px; }

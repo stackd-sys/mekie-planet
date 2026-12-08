@@ -7,7 +7,7 @@ import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, MeshStandardMaterial, AmbientLight, DirectionalLight,
   CylinderGeometry, SphereGeometry, SRGBColorSpace,
 } from 'three';
-import { buildPiece, type PieceMeta } from './piece3d';
+import { buildPiece, type PieceMeta, type Cloth } from './piece3d';
 
 type StageData = PieceMeta & { img: string; back: string | null };
 
@@ -48,7 +48,11 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
   fillR.position.set(1, 0.1, 0.25);
   scene.add(fillR);
 
-  const metal = new MeshStandardMaterial({ color: 0x8d8d8a, metalness: 0.55, roughness: 0.32 });
+  /* cor e acabamento da arara vêm do CSS (--rail, --rail-metal), para combinar com o fundo */
+  const cs = getComputedStyle(stage);
+  const railCol = cs.getPropertyValue('--rail').trim() || '#8d8d8a';
+  const railMetal = parseFloat(cs.getPropertyValue('--rail-metal')) || 0;
+  const metal = new MeshStandardMaterial({ color: railCol, metalness: railMetal, roughness: railMetal > 0.3 ? 0.32 : 0.7 });
   const wire = new MeshStandardMaterial({ color: 0x3b3b3b, metalness: 0.5, roughness: 0.38 });
   /* arara: varão em cima e dois prumos até ao chão */
   const frame = new Group();
@@ -65,7 +69,7 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
   const turn = new Group();
   pivot.add(turn);
   scene.add(pivot);
-  let body: Group | null = null, shadow: Mesh | null = null;
+  let body: Group | null = null, shadow: Mesh | null = null, cloth: Cloth | null = null;
 
   let W = 0, H = 0, railY = 0, dirty = true;
   const size = () => {
@@ -98,7 +102,7 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
     if (shadow) { pivot.remove(shadow); dispose(shadow); }
     const R2 = Math.max(2.4, W / 260);
     const built = buildPiece(img, back, d, gw, wire, Lr, R2, d.s < 0.9 ? 96 : 120);
-    body = built.body; shadow = built.shadow;
+    body = built.body; shadow = built.shadow; cloth = built.cloth;
     body.position.y = -Lr;
     shadow.position.y -= Lr;
     turn.add(body);
@@ -112,6 +116,7 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let rot = still ? 0 : -0.9, vel = 0, target = 0, held = false, coast = false;
   let sw = 0, swv = 0; // baloiço (rad)
+  let lag = 0, lagV = 0, flare = 0, dragV = 0; // pano
   let drop = still ? 0 : 1, dropV = 0, leaving = false; // 1 = ainda acima do ecrã
   const TURN = Math.PI;
   let raf = 0;
@@ -127,6 +132,7 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
       }
       rot += vel;
     }
+    dragV *= 0.85;
     swv = (swv - sw * 0.03) * 0.95;
     sw += swv;
     if (leaving) { dropV += 0.006; drop += dropV; }
@@ -134,6 +140,13 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
       dropV = (dropV - drop * 0.09) * 0.78;
       drop = Math.max(-0.06, drop + dropV);
     }
+    /* o pano vai atrás: as mangas ficam para trás quando a peça roda e abrem com a velocidade */
+    const spin = held ? dragV : vel;
+    /* mola com pouco amortecimento: quando a peça para, as mangas ainda passam um pouco e voltam */
+    lagV = (lagV + (Math.max(-0.55, Math.min(0.55, spin * 6)) - lag) * 0.07) * 0.88;
+    lag += lagV;
+    flare += (Math.min(0.14, Math.abs(spin) * 1.8) - flare) * 0.1;
+    if (cloth) { cloth.lag.value = lag; cloth.flare.value = flare; }
     turn.rotation.y = rot;
     pivot.rotation.z = sw;
     turn.position.y = drop * H;
@@ -143,7 +156,7 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
     }
     renderer.render(scene, cam);
     dirty = false;
-    const moving = held || leaving || Math.abs(vel) > 1e-4 || Math.abs(target - rot) > 1e-3 || Math.abs(sw) > 1e-4 || Math.abs(swv) > 1e-4 || Math.abs(drop) > 1e-3 || Math.abs(dropV) > 1e-4;
+    const moving = Math.abs(lag) > 1e-3 || Math.abs(lagV) > 1e-4 || flare > 1e-3 || held || leaving || Math.abs(vel) > 1e-4 || Math.abs(target - rot) > 1e-3 || Math.abs(sw) > 1e-4 || Math.abs(swv) > 1e-4 || Math.abs(drop) > 1e-3 || Math.abs(dropV) > 1e-4;
     if (moving || dirty) raf = requestAnimationFrame(step);
   };
   const run = () => { if (!raf) raf = requestAnimationFrame(step); };
@@ -167,6 +180,7 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
     const k = 2.6 / Math.max(W, 1); // a largura do palco dá mais ou menos uma volta inteira
     rot += dx * k * 1.2;
     vel = (dx * k * 1.2) * Math.min(1.5, 16 / Math.max(now - lastT, 8));
+    dragV = vel;
     swv += -dx * 0.00035;
     lastX = e.clientX; lastT = now;
     hint?.classList.add('is-gone');
