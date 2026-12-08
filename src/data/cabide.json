@@ -5,7 +5,8 @@
   "hx": 0.497,
   "kind": "top",
   "s": 1.0,
-  "t": 0.085
+  "t": 0.085,
+  "back": 1
  },
  "hoodie-cogumelos-yellow-1": {
   "w": 475,
@@ -13,7 +14,8 @@
   "hx": 0.498,
   "kind": "top",
   "s": 1.0,
-  "t": 0.085
+  "t": 0.085,
+  "back": 1
  },
  "hoodie-esqueleto-yellow-1": {
   "w": 480,
@@ -21,7 +23,8 @@
   "hx": 0.498,
   "kind": "top",
   "s": 1.0,
-  "t": 0.085
+  "t": 0.085,
+  "back": 1
  },
  "hoodie-skeleton-1": {
   "w": 474,
@@ -29,7 +32,8 @@
   "hx": 0.496,
   "kind": "top",
   "s": 1.0,
-  "t": 0.085
+  "t": 0.085,
+  "back": 1
  },
  "mala-m-rosa-v3-1": {
   "w": 469,
@@ -125,7 +129,8 @@
   "hx": 0.502,
   "kind": "top",
   "s": 1.0,
-  "t": 0.085
+  "t": 0.085,
+  "back": 1
  },
  "sweat-mekie-cru-1": {
   "w": 560,
@@ -133,7 +138,8 @@
   "hx": 0.499,
   "kind": "top",
   "s": 1.0,
-  "t": 0.085
+  "t": 0.085,
+  "back": 1
  },
  "sweat-planetas-black-1": {
   "w": 515,
@@ -141,7 +147,8 @@
   "hx": 0.502,
   "kind": "top",
   "s": 1.0,
-  "t": 0.085
+  "t": 0.085,
+  "back": 1
  },
  "sweat-planetas-cru-1": {
   "w": 560,
@@ -149,7 +156,8 @@
   "hx": 0.502,
   "kind": "top",
   "s": 1.0,
-  "t": 0.085
+  "t": 0.085,
+  "back": 1
  },
  "tote-cogumelos-beige-1": {
   "w": 450,
@@ -157,7 +165,8 @@
   "hx": 0.498,
   "kind": "hook",
   "s": 0.8,
-  "t": 0.025
+  "t": 0.025,
+  "back": 1
  },
  "tote-cogumelos-black-1": {
   "w": 442,
@@ -165,7 +174,8 @@
   "hx": 0.501,
   "kind": "hook",
   "s": 0.8,
-  "t": 0.025
+  "t": 0.025,
+  "back": 1
  },
  "tote-planetas-beige-1": {
   "w": 467,
@@ -173,7 +183,8 @@
   "hx": 0.511,
   "kind": "hook",
   "s": 0.8,
-  "t": 0.025
+  "t": 0.025,
+  "back": 1
  },
  "tote-planetas-black-1": {
   "w": 442,
@@ -181,7 +192,8 @@
   "hx": 0.501,
   "kind": "hook",
   "s": 0.8,
-  "t": 0.025
+  "t": 0.025,
+  "back": 1
  },
  "tshirt-black-mushrooms-1": {
   "w": 560,
@@ -189,7 +201,8 @@
   "hx": 0.497,
   "kind": "top",
   "s": 1.0,
-  "t": 0.06
+  "t": 0.06,
+  "back": 1
  },
  "tshirt-khaki-mushrooms-1": {
   "w": 560,
@@ -197,6 +210,7 @@
   "hx": 0.497,
   "kind": "top",
   "s": 1.0,
-  "t": 0.06
+  "t": 0.06,
+  "back": 1
  }
 }

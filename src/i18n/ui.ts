@@ -265,6 +265,7 @@ const dict = {
   'p.image': ['{name}, imagem {i} de {n}', '{name}, image {i} of {n}', '{name}, imagen {i} de {n}'],
   'p.ref': ['Ref.', 'Ref.', 'Ref.'],
   'p.handmade': ['Feito à mão · na Ericeira · ', 'Handmade · in Ericeira · ', 'Hecho a mano · en Ericeira · '],
+  'p.stage.hint': ['Arrasta para rodar', 'Drag to spin', 'Arrastra para girar'],
   'p.handmade.alt': ['Feito à mão na Ericeira', 'Handmade in Ericeira', 'Hecho a mano en Ericeira'],
   'p.review1': ['1 opinião', '1 review', '1 opinión'],
   'p.reviews': ['{n} opiniões', '{n} reviews', '{n} opiniones'],
