@@ -692,7 +692,7 @@ export const allProducts: Product[] = [
     regularPrice: 15,
     price: 15,
     stock: 1,
-    images: [img('scrunchie-lilas-v2-1')],
+    images: [img('scrunchie-lilas-v3-1')],
     details: scrunchieLilas,
     description: '',
   },
