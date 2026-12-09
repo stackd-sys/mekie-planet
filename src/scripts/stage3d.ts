@@ -1,13 +1,14 @@
-/* Cabide da página de produto: a peça pendurada numa arara, em 3D (feita como no varão da página
-   inicial, com piece3d.ts). Arrastar para os lados roda a peça e ela baloiça; ao largar, continua a rodar
-   um pouco e assenta de frente ou de costas. Um toque vira-a. As bolinhas por cima mudam de cor:
-   a peça sobe e sai, e a página da outra cor abre com a peça a descer para o cabide.
+/* Peça a flutuar na página de produto, em 3D (feita como no varão da página inicial, com piece3d.ts),
+   com o tecido simulado (cloth.ts): arrastar para os lados roda a peça e as mangas vão atrás; ao largar,
+   continua a rodar um pouco, assenta de frente ou de costas e o pano ainda abana. Um toque vira-a.
+   As bolinhas por cima mudam de cor: a peça sobe e sai, e a página da outra cor abre com a peça a descer.
    Se o WebGL falhar, fica a fotografia de sempre. */
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, MeshStandardMaterial, AmbientLight, DirectionalLight,
-  CylinderGeometry, SphereGeometry, SRGBColorSpace,
+  SRGBColorSpace,
 } from 'three';
-import { buildPiece, type PieceMeta, type Cloth } from './piece3d';
+import { buildPiece, type PieceMeta } from './piece3d';
+import { Cloth } from './cloth';
 
 type StageData = PieceMeta & { img: string; back: string | null };
 
@@ -34,11 +35,12 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
   cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
   cv.setAttribute('aria-hidden', 'true');
   stage.prepend(cv);
+  const floor = stage.querySelector<HTMLElement>('.stage__floor');
 
   const scene = new Scene();
   const cam = new PerspectiveCamera(26, 1, 10, 8000);
-  scene.add(new AmbientLight(0xffffff, 1.5));
-  const key = new DirectionalLight(0xffffff, 1.3);
+  scene.add(new AmbientLight(0xffffff, 1.45));
+  const key = new DirectionalLight(0xffffff, 1.35);
   key.position.set(-0.45, 0.55, 1);
   scene.add(key);
   const fillL = new DirectionalLight(0xffffff, 0.7);
@@ -47,127 +49,83 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
   const fillR = new DirectionalLight(0xffffff, 0.6);
   fillR.position.set(1, 0.1, 0.25);
   scene.add(fillR);
-
-  /* cor e acabamento da arara vêm do CSS (--rail, --rail-metal), para combinar com o fundo */
-  const cs = getComputedStyle(stage);
-  const railCol = cs.getPropertyValue('--rail').trim() || '#8d8d8a';
-  const railMetal = parseFloat(cs.getPropertyValue('--rail-metal')) || 0;
-  const metal = new MeshStandardMaterial({ color: railCol, metalness: railMetal, roughness: railMetal > 0.3 ? 0.32 : 0.7 });
-  const wire = new MeshStandardMaterial({ color: 0x3b3b3b, metalness: 0.5, roughness: 0.38 });
-  /* arara: varão em cima e dois prumos até ao chão */
-  const frame = new Group();
-  const railM = new Mesh(new CylinderGeometry(1, 1, 1, 24), metal);
-  railM.rotation.z = Math.PI / 2;
-  const postL = new Mesh(new CylinderGeometry(1, 1, 1, 16), metal);
-  const postR = postL.clone();
-  const capL = new Mesh(new SphereGeometry(1, 16, 12), metal);
-  const capR = capL.clone();
-  frame.add(railM, postL, postR, capL, capR);
-  scene.add(frame);
+  const wire = new MeshStandardMaterial({ color: 0x3b3b3b });
 
   const pivot = new Group();
-  const turn = new Group();
-  pivot.add(turn);
   scene.add(pivot);
-  let body: Group | null = null, shadow: Mesh | null = null, cloth: Cloth | null = null;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let body: Group | null = null, cloth: Cloth | null = null, gh = 0;
 
-  let W = 0, H = 0, railY = 0, dirty = true;
+  let W = 0, H = 0, top = 0;
   const size = () => {
     const r = stage.getBoundingClientRect();
-    if (!r.width || !r.height) return;
+    if (!r.width || !r.height || (r.width === W && r.height === H)) return;
     W = r.width; H = r.height;
     renderer.setSize(W, H, false);
     cam.aspect = W / H;
     cam.position.set(0, 0, H / 2 / Math.tan((cam.fov * Math.PI) / 360));
     cam.updateProjectionMatrix();
-    railY = H * 0.17;
-    const R = Math.max(2.4, W / 260);
-    const span = Math.min(W * 0.84, W - 40);
-    railM.scale.set(R, span, R);
-    railM.position.set(0, H / 2 - railY, 0);
-    const postH = H - railY + 20;
-    for (const [post, cap, x] of [[postL, capL, -span / 2], [postR, capR, span / 2]] as const) {
-      post.scale.set(R * 1.1, postH, R * 1.1);
-      post.position.set(x, H / 2 - railY - postH / 2, -2);
-      cap.scale.setScalar(R * 1.7);
-      cap.position.set(x, H / 2 - railY, 0);
-    }
-    /* a peça ocupa a arara sem chegar ao chão; as pequenas (scrunchies) ficam mais pequenas */
-    let gw = W * (0.3 + 0.32 * d.s);
-    const free = H - railY - H * 0.1;
-    const L = 36 * Math.max(1, gw / 240);
-    gw = Math.min(gw, ((free - L) * d.w) / d.h, span * 0.86);
-    const Lr = 36 * Math.max(1, gw / 240);
-    if (body) { turn.remove(body); dispose(body); }
-    if (shadow) { pivot.remove(shadow); dispose(shadow); }
-    const R2 = Math.max(2.4, W / 260);
-    const built = buildPiece(img, back, d, gw, wire, Lr, R2, d.s < 0.9 ? 96 : 120);
-    body = built.body; shadow = built.shadow; cloth = built.cloth;
-    body.position.y = -Lr;
-    shadow.position.y -= Lr;
-    turn.add(body);
-    pivot.add(shadow);
-    pivot.position.set((d.hx - 0.5) * gw * 0.2, H / 2 - railY, 0);
-    dirty = true;
+    /* a peça ao centro, abaixo das bolinhas; as pequenas (scrunchies) ficam mais pequenas */
+    const gw = Math.min(W * (0.32 + 0.34 * d.s), (H * 0.7 * d.w) / d.h, W * 0.8);
+    gh = (gw * d.h) / d.w;
+    if (body) { pivot.remove(body); dispose(body); }
+    const built = buildPiece(img, back, d, gw, wire, 0, 0, W < 600 ? 64 : d.s < 0.9 ? 80 : 96, false);
+    body = built.body;
+    cloth = new Cloth(built.sim, still);
+    pivot.add(body);
+    top = Math.min(H * 0.15 + (H * 0.72 - gh) / 2 + 10, H / 2 + gh / 2);
+    pivot.position.x = (d.hx - 0.5) * gw;
+    if (floor) floor.style.setProperty('--fy', `${top + gh + H * 0.035}px`);
     run();
   };
 
   /* ---------- movimento ---------- */
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let rot = still ? 0 : -0.9, vel = 0, target = 0, held = false, coast = false;
-  let sw = 0, swv = 0; // baloiço (rad)
-  let lag = 0, lagV = 0, flare = 0, dragV = 0; // pano
   let drop = still ? 0 : 1, dropV = 0, leaving = false; // 1 = ainda acima do ecrã
   const TURN = Math.PI;
-  let raf = 0;
+  let raf = 0, visible = true, t = 0, quiet = 0;
   const step = () => {
     raf = 0;
+    if (!visible || document.hidden) return;
+    t += 1 / 60;
     if (!held) {
-      if (coast && Math.abs(vel) > 0.025) {
-        vel *= 0.95; // inércia depois de largar: continua a rodar e assenta de frente ou de costas
+      if (coast && Math.abs(vel) > 0.02) {
+        vel *= 0.955; // inércia depois de largar: continua a rodar e assenta de frente ou de costas
         target = Math.round(rot / TURN) * TURN;
       } else {
         coast = false;
-        vel = (vel + (target - rot) * 0.06) * 0.84;
+        vel = (vel + (target - rot) * 0.05) * 0.86;
       }
       rot += vel;
     }
-    dragV *= 0.85;
-    swv = (swv - sw * 0.03) * 0.95;
-    sw += swv;
-    if (leaving) { dropV += 0.006; drop += dropV; }
+    if (leaving) { dropV -= 0.006; drop += dropV; }
     else if (drop > 0 || Math.abs(dropV) > 1e-4) {
-      dropV = (dropV - drop * 0.09) * 0.78;
-      drop = Math.max(-0.06, drop + dropV);
+      dropV = (dropV - drop * 0.08) * 0.8;
+      drop = Math.max(-0.04, drop + dropV);
     }
-    /* o pano vai atrás: as mangas ficam para trás quando a peça roda e abrem com a velocidade */
-    const spin = held ? dragV : vel;
-    /* mola com pouco amortecimento: quando a peça para, as mangas ainda passam um pouco e voltam */
-    lagV = (lagV + (Math.max(-0.55, Math.min(0.55, spin * 6)) - lag) * 0.07) * 0.88;
-    lag += lagV;
-    flare += (Math.min(0.14, Math.abs(spin) * 1.8) - flare) * 0.1;
-    if (cloth) { cloth.lag.value = lag; cloth.flare.value = flare; }
-    turn.rotation.y = rot;
-    pivot.rotation.z = sw;
-    turn.position.y = drop * H;
-    if (shadow) {
-      shadow.scale.x = 0.25 + 0.75 * Math.abs(Math.cos(rot));
-      shadow.visible = drop < 0.3;
+    /* a flutuar: sobe e desce devagar */
+    const bob = still ? 0 : Math.sin(t * 1.25) * H * 0.008;
+    if (cloth) { cloth.step(rot); cloth.apply(rot); }
+    pivot.position.y = H / 2 - top + drop * H * 0.9 + bob;
+    if (floor) {
+      floor.style.setProperty('--fs', (0.55 + 0.45 * Math.abs(Math.cos(rot)) - bob / (H * 0.08) * 0.1).toFixed(3));
+      floor.style.opacity = String(Math.max(0, 1 - Math.abs(drop) * 2.5));
     }
     renderer.render(scene, cam);
-    dirty = false;
-    const moving = Math.abs(lag) > 1e-3 || Math.abs(lagV) > 1e-4 || flare > 1e-3 || held || leaving || Math.abs(vel) > 1e-4 || Math.abs(target - rot) > 1e-3 || Math.abs(sw) > 1e-4 || Math.abs(swv) > 1e-4 || Math.abs(drop) > 1e-3 || Math.abs(dropV) > 1e-4;
-    if (moving || dirty) raf = requestAnimationFrame(step);
+    /* sem brisa (movimento reduzido), para quando tudo assenta */
+    const busy = held || leaving || Math.abs(vel) > 1e-4 || Math.abs(target - rot) > 1e-3 || Math.abs(drop) > 1e-3;
+    quiet = busy ? 0 : quiet + 1;
+    if (!still || quiet < 90) raf = requestAnimationFrame(step);
   };
   const run = () => { if (!raf) raf = requestAnimationFrame(step); };
 
-  /* arrastar: roda e dá balanço; um toque sem arrastar vira a peça */
-  let down: { x: number; t: number; moved: boolean } | null = null, lastX = 0, lastT = 0;
+  /* arrastar: roda; um toque sem arrastar vira a peça */
+  let down: { x: number; moved: boolean } | null = null, lastX = 0, lastT = 0;
   const hint = stage.querySelector<HTMLElement>('.stage__hint');
   stage.addEventListener('pointerdown', (e) => {
     if ((e.target as HTMLElement).closest('a')) return;
-    down = { x: e.clientX, t: performance.now(), moved: false };
-    lastX = e.clientX; lastT = down.t;
+    down = { x: e.clientX, moved: false };
+    lastX = e.clientX; lastT = performance.now();
     held = true; vel = 0;
     stage.setPointerCapture(e.pointerId);
     stage.classList.add('is-drag');
@@ -177,11 +135,9 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
     if (!down) return;
     const dx = e.clientX - lastX, now = performance.now();
     if (Math.abs(e.clientX - down.x) > 6) down.moved = true;
-    const k = 2.6 / Math.max(W, 1); // a largura do palco dá mais ou menos uma volta inteira
-    rot += dx * k * 1.2;
-    vel = (dx * k * 1.2) * Math.min(1.5, 16 / Math.max(now - lastT, 8));
-    dragV = vel;
-    swv += -dx * 0.00035;
+    const k = 3.1 / Math.max(W, 1); // a largura do palco dá mais ou menos uma volta inteira
+    rot += dx * k;
+    vel = dx * k * Math.min(1.5, 16 / Math.max(now - lastT, 8));
     lastX = e.clientX; lastT = now;
     hint?.classList.add('is-gone');
     run();
@@ -193,7 +149,6 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
     if (!down.moved) {
       target = (Math.round(rot / TURN) + 1) * TURN;
       vel = 0.02;
-      swv += 0.01;
       hint?.classList.add('is-gone');
     } else {
       coast = true;
@@ -211,13 +166,16 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
   stage.querySelectorAll<HTMLAnchorElement>('.stage__dot').forEach((a) => a.addEventListener('click', (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button || a.classList.contains('is-on') || still) return;
     e.preventDefault();
-    leaving = true; dropV = 0.01; swv += 0.02;
+    leaving = true; dropV = 0.012;
     run();
-    setTimeout(() => { location.href = a.href; }, 380);
+    setTimeout(() => { location.href = a.href; }, 400);
   }));
-  /* ao voltar atrás (bfcache), a peça volta a estar pendurada */
+  /* ao voltar atrás (bfcache), a peça volta ao sítio */
   addEventListener('pageshow', (e) => { if (e.persisted) { leaving = false; drop = 0; dropV = 0; run(); } });
 
+  /* só anima quando está à vista */
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) run(); }).observe(stage);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
   new ResizeObserver(size).observe(stage);
   size();
   return true;
@@ -229,8 +187,7 @@ function dispose(o: Group | Mesh) {
     if (!m.isMesh) return;
     m.geometry.dispose();
     const mat = m.material as MeshStandardMaterial;
-    if (mat.map) mat.map.dispose();
-    /* o material do arame é partilhado */
-    if (mat.metalness === undefined || mat.color?.getHex() !== 0x3b3b3b) mat.dispose();
+    mat.map?.dispose();
+    mat.dispose();
   });
 }
