@@ -12,7 +12,13 @@ import {
 export type PieceSim = {
   geoms: BufferGeometry[]; inside: Uint8Array; fw: number; fh: number; gw: number; gh: number; hx: number;
   kind: string; s: number; shoulder: number; mid: number; half: number;
+  /* camisolas: o tronco fica entre tl e tr (fração da largura); fora disso são as mangas, que abaixo
+     da axila (armpit, fração da altura) já não estão cosidas ao tronco */
+  tl: number; tr: number; armpit: number;
 };
+/** zona de um ponto da peça: 0 tronco (ou peça inteira), 1 manga esquerda, 2 manga direita */
+export const zoneOf = (sim: Pick<PieceSim, 'kind' | 'tl' | 'tr'>, u: number) =>
+  sim.kind !== 'top' ? 0 : u < sim.tl ? 1 : u > sim.tr ? 2 : 0;
 export type PieceMeta = { w: number; h: number; hx: number; kind: string; s: number; t: number };
 export const WIRE = 1.15;
 
@@ -53,13 +59,6 @@ export function buildPiece(img: HTMLImageElement, back: HTMLImageElement | null,
     dz[j * (cols + 1) + i] = r > 0 ? T * (2 * r - r * r) : 2 * T * r;
   }
   smooth(dz, cols + 1, rows + 1);
-  const idx: number[] = [];
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const a = inside[at(i * 2, j * 2)] | inside[at(i * 2 + 2, j * 2)] | inside[at(i * 2, j * 2 + 2)] | inside[at(i * 2 + 2, j * 2 + 2)] | inside[at(i * 2 + 1, j * 2 + 1)];
-    if (!a) continue;
-    const v0 = j * (cols + 1) + i, v1 = v0 + 1, v2 = v0 + cols + 1, v3 = v2 + 1;
-    idx.push(v0, v2, v1, v1, v2, v3);
-  }
   /* linha dos ombros (nas camisolas): é aí que o pano fica preso quando a peça flutua */
   let shoulder = 0, mid = 0.5, half = 0.5;
   if (p.kind === 'top') {
@@ -68,6 +67,39 @@ export function buildPiece(img: HTMLImageElement, back: HTMLImageElement | null,
       for (let x = 0; x < fw; x++) if (inside[y * fw + x]) { if (a < 0) a = x; b = x; }
       if (a >= 0 && b - a > fw * 0.55) { shoulder = y / fh; mid = (a + b) / 2 / fw; half = (b - a) / 2 / fw; break; }
     }
+  }
+  /* bordas do tronco: nas linhas de baixo em que as mangas já estão separadas (três pedaços) fica o do
+     meio; nas t-shirts, as linhas abaixo das mangas curtas (um só pedaço, mais estreito que os ombros) */
+  let tl = mid - half * 0.62, tr = mid + half * 0.62, armpit = shoulder + 0.14;
+  if (p.kind === 'top') {
+    const L: number[] = [], Rr: number[] = [];
+    let three = 0;
+    for (let y = Math.floor(fh * 0.5); y < Math.floor(fh * 0.97); y++) {
+      const segs: [number, number][] = [];
+      for (let x = 0; x < fw; x++) {
+        if (!inside[y * fw + x]) continue;
+        const s0 = x;
+        while (x < fw && inside[y * fw + x]) x++;
+        if (x - s0 > 2) segs.push([s0, x]);
+      }
+      if (segs.length === 3) { L.push(segs[1][0]); Rr.push(segs[1][1]); three++; }
+      else if (segs.length === 1 && segs[0][1] - segs[0][0] < half * 2 * fw * 0.85) { L.push(segs[0][0]); Rr.push(segs[0][1]); }
+    }
+    if (L.length > 4) {
+      const med = (v: number[]) => v.slice().sort((x, y) => x - y)[v.length >> 1];
+      tl = (med(L) + 1) / fw; tr = (med(Rr) - 1) / fw;
+      armpit = shoulder + (three > 4 ? 0.13 : 0.07); // mangas compridas pendem ao lado do tronco; as curtas, logo abaixo do ombro
+    }
+  }
+  const zone = (i: number) => (p.kind !== 'top' ? 0 : i / cols < tl ? 1 : i / cols > tr ? 2 : 0);
+  const idx: number[] = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const a = inside[at(i * 2, j * 2)] | inside[at(i * 2 + 2, j * 2)] | inside[at(i * 2, j * 2 + 2)] | inside[at(i * 2 + 2, j * 2 + 2)] | inside[at(i * 2 + 1, j * 2 + 1)];
+    if (!a) continue;
+    /* abaixo da axila, a malha corta-se entre a manga e o tronco, para cada um se mexer sozinho */
+    if (!withHanger && p.kind === 'top' && (j + 1) / rows > armpit && zone(i) !== zone(i + 1)) continue;
+    const v0 = j * (cols + 1) + i, v1 = v0 + 1, v2 = v0 + cols + 1, v3 = v2 + 1;
+    idx.push(v0, v2, v1, v1, v2, v3);
   }
   const surface = (sign: number) => {
     const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
@@ -97,7 +129,7 @@ export function buildPiece(img: HTMLImageElement, back: HTMLImageElement | null,
   /* sombra suave na parede, atrás da peça */
   const shadow = new Mesh(new PlaneGeometry(gw * 1.1, gh * 1.1), new MeshBasicMaterial({ map: texture(shadowOf(img)), transparent: true, depthWrite: false, opacity: 0.55 }));
   shadow.position.set((0.5 - p.hx) * gw + 6, -gh / 2 - 8, -70);
-  return { body, shadow, sim: { geoms: [gF, gB], inside, fw, fh, gw, gh, hx: p.hx, kind: p.kind, s: p.s, shoulder, mid, half } };
+  return { body, shadow, sim: { geoms: [gF, gB], inside, fw, fh, gw, gh, hx: p.hx, kind: p.kind, s: p.s, shoulder, mid, half, tl, tr, armpit } };
 }
 
 /* cabide: gancho à volta do varão e, nas camisolas, os ombros escondidos dentro da peça */
