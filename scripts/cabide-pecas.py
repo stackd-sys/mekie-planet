@@ -1,7 +1,8 @@
 """Imagens das peças para o varão da página inicial (public/images/cabide/): só a peça, sem margens
 nem legendas soltas, e os dados de cada uma em src/data/cabide.json:
   w, h   tamanho da imagem
-  back   1 se houver imagem das costas (<nome>-costas.webp, sem bordado)
+  back   1 se houver imagem das costas (<nome>-costas.webp, sem bordado); 2 nas hoodies
+         (<nome>-costas-v2.webp, também sem bolso e com o capuz visto de trás)
   hx     onde fica o gancho (fração da largura, no topo da peça)
   kind   top (cabide de ombros), hook (gancho simples) ou bar (cabide de barra, para as meias)
   s      tamanho no varão em relação a uma hoodie
@@ -68,6 +69,62 @@ def costas(img):
   out=rgb*(1-w)+clean*w
   return Image.fromarray(np.dstack([np.clip(out,0,255),a]).astype(np.uint8),'RGBA')
 
+def capuz(img):
+  """Costas de uma hoodie: o tronco liso (sem bolso) e o capuz visto de trás, fechado, com a costura ao
+  meio, a cair sobre as costas em U com uma sombra suave por baixo. As mangas e o canelado ficam."""
+  G = ndimage.gaussian_filter
+  im = np.asarray(img.convert('RGBA')).astype(float)
+  rgb = im[..., :3]; a = im[..., 3]; ins = a > 128; H, W = ins.shape
+  sh = int(np.argmax(ins.sum(1) > W * 0.55))  # linha dos ombros
+  L, R = [], []
+  for y in range(H // 2, int(H * 0.97)):
+    lab, n = ndimage.label(ins[y])
+    if n == 3:
+      xs = np.where(lab == 2)[0]; L.append(xs[0]); R.append(xs[-1])
+  tl, tr = int(np.median(L)), int(np.median(R))
+  bot = np.where(ins[:, tl + 5:tr - 5].all(1))[0].max()
+  rib = bot - int(0.085 * H)  # o canelado de baixo fica como está
+  mid = (tl + tr) / 2
+  yy, xx = np.mgrid[0:H, 0:W]
+  m = ins.astype(float)
+  lum = rgb.mean(-1)
+  zone = ins & (np.abs(xx - mid) < (tr - tl) * 0.3) & (yy > sh + 40) & (yy < rib - 60)
+  base = np.median(rgb[zone], axis=0)
+  # sombreado largo da fotografia (desfocado o suficiente para o bolso desaparecer)
+  shade = np.clip(G(lum * m, 30) / np.maximum(G(m, 30), 1e-6) / max(base.mean(), 1), 0.85, 1.12)
+  # grão do tecido: ruído fino com a força do grão de uma manga
+  hp = rgb - np.dstack([G(rgb[..., c], 1.5) for c in range(3)])
+  gx0 = max(32, tl - int((tr - tl) * 0.12)); gy0 = int(H * 0.45)
+  nz = G(np.random.default_rng(7).standard_normal((H, W)), 0.8); nz /= nz.std()
+  grain = (nz * float(hp[gy0:gy0 + 64, gx0 - 30:gx0].std()) * 0.9)[..., None]
+  flat = base * shade[..., None] + grain
+  reg = np.zeros_like(ins); reg[sh:rib, tl:tr + 1] = True; reg[:sh + 6] = True; reg &= ins
+  top = int(np.argmax(ins.any(1)))
+  hw = np.ptp(np.where(ins[top + int((sh - top) * 0.6)])[0]) / 2 * 0.98
+  hb = sh + int(0.12 * H)  # até onde o capuz cai nas costas
+  ex = (xx - mid) / hw
+  uy = sh + (hb - sh) * np.sqrt(np.clip(1 - ex ** 2, 0, 1))
+  inhood = ((yy <= uy) & (np.abs(ex) < 1)) | ((yy < sh) & ins)
+  d = np.clip(np.abs(ex), 0, 1)
+  dome = 0.9 + 0.1 * np.cos(d * np.pi / 2) - 0.04 * np.clip((yy - top) / (hb - top), 0, 1) ** 2
+  hood = base * (shade * dome)[..., None] + grain
+  fade = np.clip((1 - np.abs(ex)) / 0.25, 0, 1)
+  below = (yy > uy) & (yy < uy + 24) & (np.abs(ex) < 1) & (yy > sh - 2)
+  sdark = np.where(below, 1 - 0.2 * fade * np.exp(-((yy - uy) / 7.0) ** 2), 1.0)
+  rim = np.where((yy <= uy) & (yy > uy - 10) & (np.abs(ex) < 1) & (yy > sh), 1 + 0.05 * fade * np.exp(-((uy - yy) / 4.0) ** 2), 1.0)
+  line = (yy < uy - 3) & (yy > top + 4)
+  seam = np.exp(-((xx - mid) / 1.1) ** 2) * line
+  hl = np.exp(-((xx - mid - 2.2) / 1.2) ** 2) * line
+  hood = hood * (1 - 0.12 * seam[..., None]) + (base.mean() * 0.04 + 4) * hl[..., None]
+  hm = G(inhood.astype(float), 1.2)[..., None]
+  fill = hood * rim[..., None] * hm + flat * sdark[..., None] * (1 - hm)
+  w = G(reg.astype(float), 2.0)[..., None] * ins[..., None]
+  w = np.where(reg[..., None], np.maximum(w, 0.6), w)
+  out = rgb * (1 - w) + fill * w
+  edge = G((~ins).astype(float), 3)  # o capuz escurece um pouco junto ao contorno
+  out = np.where(((yy < sh) & ins)[..., None], out * (1 - 0.25 * edge[..., None]), out)
+  return Image.fromarray(np.dstack([np.clip(out, 0, 255), a]).astype(np.uint8), 'RGBA')
+
 meta = {}
 for f in sorted(src.iterdir()):
     if not f.name.endswith('-1.webp') or SKIP.search(f.name):
@@ -105,7 +162,12 @@ for f in sorted(src.iterdir()):
     meta[f.name[:-5]] = {'w': im.width, 'h': im.height, 'hx': round(float(hx), 3), 'kind': kind[0], 's': kind[1], 't': kind[2]}
     # hoodies, sweats, t-shirts e totes têm as costas lisas
     if re.match(r'^(hoodie|sweat|tshirt|tote)-', f.name):
-        costas(im).save(out / (f.name[:-5] + '-costas.webp'), quality=86, method=6)
-        meta[f.name[:-5]]['back'] = 1
+        if f.name.startswith('hoodie-'):
+            # versão 2: capuz visto de trás e sem bolso (nome novo por causa da cache das imagens)
+            capuz(costas(im)).save(out / (f.name[:-5] + '-costas-v2.webp'), quality=86, method=6)
+            meta[f.name[:-5]]['back'] = 2
+        else:
+            costas(im).save(out / (f.name[:-5] + '-costas.webp'), quality=86, method=6)
+            meta[f.name[:-5]]['back'] = 1
 (root / 'src' / 'data' / 'cabide.json').write_text(json.dumps(meta, indent=1) + '\n')
 print(f'{len(meta)} peças em public/images/cabide/')

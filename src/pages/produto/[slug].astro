@@ -99,7 +99,7 @@ const cab = cabide as Record<string, { w: number; h: number; hx: number; kind: s
 const pieceOf = (o: typeof p) => {
   const k = o.images[0].split('/').pop()!.replace(/\.webp$/, '');
   const m = cab[k];
-  return m && !o.customizable ? { ...m, img: `/images/cabide/${k}.webp`, back: m.back ? `/images/cabide/${k}-costas.webp` : null } : null;
+  return m && !o.customizable ? { ...m, img: `/images/cabide/${k}.webp`, back: m.back ? `/images/cabide/${k}-costas${m.back > 1 ? `-v${m.back}` : ''}.webp` : null } : null;
 };
 const stage = pieceOf(p);
 const stageDots = stage ? variants.filter((v) => pieceOf(v)) : [];

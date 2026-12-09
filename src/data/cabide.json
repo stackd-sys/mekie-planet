@@ -6,7 +6,7 @@
   "kind": "top",
   "s": 1.0,
   "t": 0.085,
-  "back": 1
+  "back": 2
  },
  "hoodie-cogumelos-yellow-1": {
   "w": 475,
@@ -15,7 +15,7 @@
   "kind": "top",
   "s": 1.0,
   "t": 0.085,
-  "back": 1
+  "back": 2
  },
  "hoodie-esqueleto-yellow-1": {
   "w": 480,
@@ -24,7 +24,7 @@
   "kind": "top",
   "s": 1.0,
   "t": 0.085,
-  "back": 1
+  "back": 2
  },
  "hoodie-skeleton-1": {
   "w": 474,
@@ -33,7 +33,7 @@
   "kind": "top",
   "s": 1.0,
   "t": 0.085,
-  "back": 1
+  "back": 2
  },
  "mala-m-rosa-v3-1": {
   "w": 469,
