@@ -11,10 +11,11 @@ export class Cloth {
   private pos: Float32Array; private prev: Float32Array;
   private pin: Uint8Array; private on: Uint8Array;
   private links: Int32Array; private len: Float32Array; private stiff: Float32Array;
-  private shape: number; private g: number; private wind: number;
+  private shape: Float32Array; private g: number; private wind: number;
   private vRest: Float32Array[]; // posições de repouso das malhas
   private vIdx: Int32Array; private vW: Float32Array; // 4 pontos da rede e pesos, por vértice
   private t = 0;
+  private last: number | null = null;
   private d: Float32Array; // deslocamento de cada ponto em relação à peça rígida
 
   constructor(private sim: PieceSim, calm = false) {
@@ -73,8 +74,14 @@ export class Cloth {
     this.pos = this.rest.slice();
     this.prev = this.rest.slice();
     this.d = new Float32Array(n * 3);
-    /* o crochet é mais firme do que o algodão das camisolas */
-    this.shape = kind === 'top' ? 0.006 : kind === 'bar' ? 0.02 : sim.s < 0.5 ? 0.08 : 0.03;
+    /* quanto cada ponto puxa para a forma da peça: o corpo das camisolas acompanha os ombros e as mangas
+       ficam soltas; o crochet é mais firme do que o algodão */
+    this.shape = new Float32Array(n);
+    for (let k = 0; k < n; k++) {
+      const i = k % nx, w = Math.floor(k / nx) / (ny - 1);
+      if (kind === 'top') this.shape[k] = sleeve(i) && w > shoulder + 0.06 ? 0.012 : 0.07 - 0.03 * w;
+      else this.shape[k] = kind === 'bar' ? 0.03 : sim.s < 0.5 ? 0.1 : 0.05;
+    }
     this.g = gh * 0.0022;
     this.wind = calm ? 0 : gh * (kind === 'top' ? 0.00016 : 0.00007);
 
@@ -93,32 +100,39 @@ export class Cloth {
     }
   }
 
-  /** avança um passo (1/60 s) com a peça rodada `rot` rad à volta do eixo vertical */
+  /** avança um passo (1/60 s) com a peça rodada `rot` rad à volta do eixo vertical. A rotação é
+      repartida pelos subpassos, para os ombros não saltarem de uma vez e o pano não ganhar energia a mais. */
   step(rot: number) {
     const { pos, prev, rest, pin } = this;
-    const c = Math.cos(rot), s = Math.sin(rot);
+    const from = this.last ?? rot;
+    this.last = rot;
     const n = this.nx * this.ny;
     this.t += 1 / 60;
-    const sub = 2;
+    const sub = 4;
+    const vmax = this.sim.gh * 0.02;
     for (let it = 0; it < sub; it++) {
+      const r = from + ((rot - from) * (it + 1)) / sub;
+      const c = Math.cos(r), s = Math.sin(r);
       for (let k = 0; k < n; k++) {
         const o = k * 3;
         const x0 = rest[o], y0 = rest[o + 1];
         const tx = c * x0, ty = y0, tz = -s * x0; // onde estaria o ponto se a peça fosse rígida
         if (pin[k]) { pos[o] = prev[o] = tx; pos[o + 1] = prev[o + 1] = ty; pos[o + 2] = prev[o + 2] = tz; continue; }
         const w = -y0 / this.sim.gh;
-        const vx = (pos[o] - prev[o]) * 0.985, vy = (pos[o + 1] - prev[o + 1]) * 0.985, vz = (pos[o + 2] - prev[o + 2]) * 0.985;
+        let vx = (pos[o] - prev[o]) * 0.985, vy = (pos[o + 1] - prev[o + 1]) * 0.985, vz = (pos[o + 2] - prev[o + 2]) * 0.985;
+        const sp = Math.hypot(vx, vy, vz);
+        if (sp > vmax) { const f = vmax / sp; vx *= f; vy *= f; vz *= f; }
         prev[o] = pos[o]; prev[o + 1] = pos[o + 1]; prev[o + 2] = pos[o + 2];
         /* brisa: ondas lentas que atravessam a peça, mais fortes em baixo */
-        const br = this.wind * w * (Math.sin(this.t * 1.1 + x0 * 0.02 + w * 2.2) + 0.5 * Math.sin(this.t * 2.3 - x0 * 0.035));
-        const sh = this.shape / sub;
+        const br = (this.wind * w * (Math.sin(this.t * 1.1 + x0 * 0.02 + w * 2.2) + 0.5 * Math.sin(this.t * 2.3 - x0 * 0.035))) / sub;
+        const sh = this.shape[k] / sub;
         pos[o] += vx + (tx - pos[o]) * sh + br * s;
         pos[o + 1] += vy - this.g / (sub * sub) + (ty - pos[o + 1]) * sh;
         pos[o + 2] += vz + (tz - pos[o + 2]) * sh + br * c;
       }
       /* fios: cada par volta ao comprimento certo */
       const { links, len, stiff } = this;
-      for (let pass = 0; pass < 5; pass++) {
+      for (let pass = 0; pass < 4; pass++) {
         for (let l = 0; l < len.length; l++) {
           const a = links[l * 2], b = links[l * 2 + 1], oa = a * 3, ob = b * 3;
           const dx = pos[ob] - pos[oa], dy = pos[ob + 1] - pos[oa + 1], dz = pos[ob + 2] - pos[oa + 2];

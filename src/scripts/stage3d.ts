@@ -80,7 +80,7 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
   };
 
   /* ---------- movimento ---------- */
-  let rot = still ? 0 : -0.9, vel = 0, target = 0, held = false, coast = false;
+  let rot = still ? 0 : -0.9, vel = 0, target = 0, held = false, coast = false, want = 0;
   let drop = still ? 0 : 1, dropV = 0, leaving = false; // 1 = ainda acima do ecrã
   const TURN = Math.PI;
   let raf = 0, visible = true, t = 0, quiet = 0;
@@ -88,14 +88,19 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
     raf = 0;
     if (!visible || document.hidden) return;
     t += 1 / 60;
-    if (!held) {
+    if (held) {
+      /* a peça segue o dedo, mas sem saltos: no máximo ~0.1 rad por fotograma */
+      const dr = Math.max(-0.1, Math.min(0.1, want - rot));
+      rot += dr;
+    } else {
       if (coast && Math.abs(vel) > 0.02) {
         vel *= 0.955; // inércia depois de largar: continua a rodar e assenta de frente ou de costas
         target = Math.round(rot / TURN) * TURN;
       } else {
         coast = false;
-        vel = (vel + (target - rot) * 0.05) * 0.86;
+        vel = (vel + (target - rot) * 0.035) * 0.86;
       }
+      vel = Math.max(-0.09, Math.min(0.09, vel));
       rot += vel;
     }
     if (leaving) { dropV -= 0.006; drop += dropV; }
@@ -126,7 +131,7 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
     if ((e.target as HTMLElement).closest('a')) return;
     down = { x: e.clientX, moved: false };
     lastX = e.clientX; lastT = performance.now();
-    held = true; vel = 0;
+    held = true; vel = 0; want = rot;
     stage.setPointerCapture(e.pointerId);
     stage.classList.add('is-drag');
     run();
@@ -135,9 +140,9 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
     if (!down) return;
     const dx = e.clientX - lastX, now = performance.now();
     if (Math.abs(e.clientX - down.x) > 6) down.moved = true;
-    const k = 3.1 / Math.max(W, 1); // a largura do palco dá mais ou menos uma volta inteira
-    rot += dx * k;
-    vel = dx * k * Math.min(1.5, 16 / Math.max(now - lastT, 8));
+    const k = 2.4 / Math.max(W, 1) * Math.min(1.4, Math.max(1, 700 / Math.max(W, 1))); // a largura do palco dá quase uma volta
+    want += dx * k;
+    vel = Math.max(-0.1, Math.min(0.1, dx * k * Math.min(1.5, 16 / Math.max(now - lastT, 8))));
     lastX = e.clientX; lastT = now;
     hint?.classList.add('is-gone');
     run();
