@@ -12,8 +12,9 @@ export class Cloth {
   private pin: Uint8Array; private on: Uint8Array; private zone: Uint8Array;
   private links: Int32Array; private len: Float32Array; private stiff: Float32Array;
   private shape: Float32Array; private g: number; private wind: number;
+  private tie: Int32Array; private tieLen: Float32Array; // cada ponto solto e o ponto preso mais perto (o pano não estica além disso)
   private vRest: Float32Array[]; // posições de repouso das malhas
-  private vIdx: Int32Array; private vW: Float32Array; // 4 pontos da rede e pesos, por vértice
+  private vIdx: Int32Array[]; private vW: Float32Array[]; // 4 pontos da rede e pesos, por vértice de cada malha
   private t = 0;
   private last: number | null = null;
   private d: Float32Array; // deslocamento de cada ponto em relação à peça rígida
@@ -35,11 +36,19 @@ export class Cloth {
       this.rest[k * 3 + 1] = -w * gh;
       /* ponto ativo se houver pano à volta (um pouco além do contorno, para a borda acompanhar) */
       const cx = Math.round(u * (fw - 1)), cy = Math.round(w * (fh - 1));
-      let any = 0;
-      for (let y = Math.max(0, cy - ry); y <= Math.min(fh - 1, cy + ry) && !any; y++)
-        for (let x = Math.max(0, cx - rx); x <= Math.min(fw - 1, cx + rx); x++) if (inside[y * fw + x]) { any = 1; break; }
+      let any = 0, near = -1, nd = 1e9;
+      for (let y = Math.max(0, cy - ry); y <= Math.min(fh - 1, cy + ry); y++)
+        for (let x = Math.max(0, cx - rx); x <= Math.min(fw - 1, cx + rx); x++) {
+          if (!inside[y * fw + x]) continue;
+          any = 1;
+          const dd = (x - cx) ** 2 + (y - cy) ** 2;
+          if (dd < nd) { nd = dd; near = x; }
+        }
       this.on[k] = any;
-      this.zone[k] = zoneOf(sim, u);
+      /* a zona é a do pano mais perto: um ponto encostado ao tronco é do tronco, mesmo que fique do lado
+         de fora da linha (senão ficava uma fila de pontos solta, a abanar sozinha entre a manga e o corpo) */
+      const nu = near < 0 ? u : near / (fw - 1);
+      this.zone[k] = kind === 'top' && nu >= tl - 3 / fw && nu <= tr + 3 / fw ? 0 : zoneOf(sim, nu);
       if (!any) { this.pin[k] = 1; continue; }
       if (kind === 'top') this.pin[k] = w <= shoulder + 0.05 && u >= tl && u <= tr ? 1 : 0;
       else this.pin[k] = w <= (kind === 'hook' && sim.s < 0.5 ? 0.2 : 0.09) ? 1 : 0;
@@ -80,43 +89,79 @@ export class Cloth {
     this.shape = new Float32Array(n);
     for (let k = 0; k < n; k++) {
       const i = k % nx, w = Math.floor(k / nx) / (ny - 1);
-      if (kind === 'top') this.shape[k] = sleeve(i) && w > shoulder + 0.06 ? 0.008 : 0.07 - 0.03 * w;
+      /* o tronco tem um corpo invisível lá dentro: quase não se deforma, só a bainha vai um pouco atrás.
+         As mangas estão vazias: perto do ombro ainda seguem a peça, mais abaixo pendem e balançam */
+      if (kind === 'top') this.shape[k] = sleeve(i) ? (w < shoulder + 0.04 ? 0.2 : Math.max(0.012, 0.2 - (w - shoulder - 0.04) * 4)) : 0.3 - 0.16 * w;
       else this.shape[k] = kind === 'bar' ? 0.03 : sim.s < 0.5 ? 0.1 : 0.05;
     }
-    this.g = gh * 0.0022;
+    /* gravidade à escala da peça (uma camisola tem uns 70 cm): é o peso que faz as mangas cair e não voar */
+    this.g = gh * (kind === 'top' ? 0.0036 : 0.003);
+    const tie: number[] = [], tieLen: number[] = [];
+    for (let k = 0; k < n; k++) {
+      if (!this.on[k] || this.pin[k]) continue;
+      let best = -1, bd = 1e18;
+      for (let q = 0; q < n; q++) {
+        if (!this.on[q] || !this.pin[q]) continue;
+        const dd = (this.rest[k * 3] - this.rest[q * 3]) ** 2 + (this.rest[k * 3 + 1] - this.rest[q * 3 + 1]) ** 2;
+        if (dd < bd) { bd = dd; best = q; }
+      }
+      if (best >= 0) { tie.push(k, best); tieLen.push(Math.sqrt(bd) * 1.02); }
+    }
+    this.tie = Int32Array.from(tie); this.tieLen = Float32Array.from(tieLen);
     this.wind = calm ? 0 : gh * (kind === 'top' ? 0.00016 : 0.00007);
 
     /* cada vértice das malhas segue os 4 pontos da rede à volta (interpolação bilinear) */
     this.vRest = sim.geoms.map((g) => (g.getAttribute('position').array as Float32Array).slice());
-    const uv = sim.geoms[0].getAttribute('uv').array as Float32Array;
-    const nv = uv.length / 2;
-    this.vIdx = new Int32Array(nv * 4);
-    this.vW = new Float32Array(nv * 4);
-    for (let v = 0; v < nv; v++) {
-      const fx = Math.min(uv[v * 2] * (nx - 1), nx - 1.0001), fy = Math.min(uv[v * 2 + 1] * (ny - 1), ny - 1.0001);
-      const i = Math.floor(fx), j = Math.floor(fy), ax = fx - i, ay = fy - j;
-      const k = j * nx + i;
-      const ks = [k, k + 1, k + nx, k + nx + 1];
-      const ws = [(1 - ax) * (1 - ay), ax * (1 - ay), (1 - ax) * ay, ax * ay];
-      /* só conta com os pontos da mesma zona e com pano (a manga não arrasta o tronco nem o contrário) */
-      const z = zoneOf(sim, uv[v * 2]);
-      let tot = 0;
-      for (let q = 0; q < 4; q++) { if (this.zone[ks[q]] !== z || !this.on[ks[q]]) ws[q] = 0; tot += ws[q]; }
-      if (tot > 1e-6) for (let q = 0; q < 4; q++) ws[q] /= tot;
-      else {
-        /* nenhum à volta: o ponto ativo mais perto da mesma zona */
-        let best = k, bd = 1e9;
-        for (let jj = Math.max(0, j - 2); jj <= Math.min(ny - 1, j + 3); jj++) for (let ii = Math.max(0, i - 2); ii <= Math.min(nx - 1, i + 3); ii++) {
-          const kk = jj * nx + ii;
-          if (this.zone[kk] !== z || !this.on[kk]) continue;
-          const dd = (ii - fx) ** 2 + (jj - fy) ** 2;
-          if (dd < bd) { bd = dd; best = kk; }
+    this.vIdx = []; this.vW = [];
+    sim.geoms.forEach((g, gi) => {
+      const uv = g.getAttribute('uv').array as Float32Array;
+      const nv = uv.length / 2;
+      const vIdx = new Int32Array(nv * 4), vW = new Float32Array(nv * 4);
+      const gz = sim.gz[gi];
+      for (let v = 0; v < nv; v++) {
+        const fx = Math.min(uv[v * 2] * (nx - 1), nx - 1.0001), fy = Math.min(uv[v * 2 + 1] * (ny - 1), ny - 1.0001);
+        const i = Math.floor(fx), j = Math.floor(fy), ax = fx - i, ay = fy - j;
+        const k = j * nx + i;
+        const ks = [k, k + 1, k + nx, k + nx + 1];
+        const ws = [(1 - ax) * (1 - ay), ax * (1 - ay), (1 - ax) * ay, ax * ay];
+        /* só conta com os pontos da mesma zona e com pano (a manga não arrasta o tronco nem o contrário).
+           A zona é a da malha; acima da axila, a do sítio */
+        const z = gz > 0 ? gz : gz === 0 && uv[v * 2 + 1] > armpit ? 0 : zoneOf(sim, uv[v * 2]);
+        let tot = 0;
+        for (let q = 0; q < 4; q++) { if (this.zone[ks[q]] !== z || !this.on[ks[q]]) ws[q] = 0; tot += ws[q]; }
+        if (tot > 1e-6) for (let q = 0; q < 4; q++) ws[q] /= tot;
+        else if (z > 0 && this.edgeOf(z, j, ay, ks, ws)) { /* a costura da manga segue a borda da manga */ }
+        else {
+          /* nenhum à volta: o ponto ativo mais perto da mesma zona */
+          let best = k, bd = 1e9;
+          for (let jj = Math.max(0, j - 3); jj <= Math.min(ny - 1, j + 4); jj++) for (let ii = Math.max(0, i - 3); ii <= Math.min(nx - 1, i + 4); ii++) {
+            const kk = jj * nx + ii;
+            if (this.zone[kk] !== z || !this.on[kk]) continue;
+            const dd = (ii - fx) ** 2 + (jj - fy) ** 2;
+            if (dd < bd) { bd = dd; best = kk; }
+          }
+          ks[0] = best; ws[0] = 1; ws[1] = ws[2] = ws[3] = 0;
         }
-        ks[0] = best; ws[0] = 1; ws[1] = ws[2] = ws[3] = 0;
+        vIdx.set(ks, v * 4);
+        vW.set(ws, v * 4);
       }
-      this.vIdx.set(ks, v * 4);
-      this.vW.set(ws, v * 4);
+      this.vIdx.push(vIdx); this.vW.push(vW);
+    });
+  }
+
+  /** a parte da manga que entra no tronco segue a coluna da manga mais perto, interpolada na vertical
+      (com o ponto mais perto de cada vértice, a borda ficava aos degraus) */
+  private edgeOf(z: number, j: number, ay: number, ks: number[], ws: number[]) {
+    const { nx, ny } = this;
+    for (let c = 0; c < nx; c++) {
+      const i = z === 1 ? nx - 1 - c : c; // da manga esquerda procura-se a coluna mais à direita, e vice-versa
+      const a = j * nx + i, b = Math.min(ny - 1, j + 1) * nx + i;
+      if (this.zone[a] !== z || this.zone[b] !== z || !this.on[a] || !this.on[b]) continue;
+      ks[0] = a; ks[1] = b; ks[2] = a; ks[3] = a;
+      ws[0] = 1 - ay; ws[1] = ay; ws[2] = 0; ws[3] = 0;
+      return true;
     }
+    return false;
   }
 
   /** avança um passo (1/60 s) com a peça rodada `rot` rad à volta do eixo vertical. A rotação é
@@ -162,12 +207,22 @@ export class Cloth {
           pos[ob] -= dx * diff * wb; pos[ob + 1] -= dy * diff * wb; pos[ob + 2] -= dz * diff * wb;
         }
       }
+      /* o pano não estica: nenhum ponto fica mais longe do ombro do que o tecido deixa */
+      const { tie, tieLen } = this;
+      for (let q = 0; q < tieLen.length; q++) {
+        const oa = tie[q * 2] * 3, ob = tie[q * 2 + 1] * 3;
+        const dx = pos[oa] - pos[ob], dy = pos[oa + 1] - pos[ob + 1], dz = pos[oa + 2] - pos[ob + 2];
+        const dist = Math.hypot(dx, dy, dz);
+        if (dist <= tieLen[q]) continue;
+        const f = tieLen[q] / dist;
+        pos[oa] = pos[ob] + dx * f; pos[oa + 1] = pos[ob + 1] + dy * f; pos[oa + 2] = pos[ob + 2] + dz * f;
+      }
     }
   }
 
   /** escreve nas malhas: a peça rígida rodada mais o desvio do pano */
   apply(rot: number) {
-    const { pos, rest, d, vIdx, vW } = this;
+    const { pos, rest, d } = this;
     const c = Math.cos(rot), s = Math.sin(rot);
     const n = this.nx * this.ny;
     for (let k = 0; k < n; k++) {
@@ -176,7 +231,7 @@ export class Cloth {
     }
     this.sim.geoms.forEach((g, gi) => {
       const attr = g.getAttribute('position');
-      const out = attr.array as Float32Array, r = this.vRest[gi];
+      const out = attr.array as Float32Array, r = this.vRest[gi], vIdx = this.vIdx[gi], vW = this.vW[gi];
       const nv = out.length / 3;
       for (let v = 0; v < nv; v++) {
         const o = v * 3, x = r[o], y = r[o + 1], z = r[o + 2];

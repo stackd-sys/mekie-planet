@@ -10,10 +10,11 @@ import {
 
 /* o que a simulação do pano (cloth.ts) precisa de saber da peça */
 export type PieceSim = {
-  geoms: BufferGeometry[]; inside: Uint8Array; fw: number; fh: number; gw: number; gh: number; hx: number;
+  geoms: BufferGeometry[]; gz: number[]; inside: Uint8Array; fw: number; fh: number; gw: number; gh: number; hx: number;
   kind: string; s: number; shoulder: number; mid: number; half: number;
   /* camisolas: o tronco fica entre tl e tr (fração da largura); fora disso são as mangas, que abaixo
-     da axila (armpit, fração da altura) já não estão cosidas ao tronco */
+     da axila (armpit, fração da altura) já não estão cosidas ao tronco. gz: zona de cada malha
+     (-1 = toda a peça; 0 = tronco e tudo acima da axila; 1 e 2 = mangas abaixo da axila) */
   tl: number; tr: number; armpit: number;
 };
 /** zona de um ponto da peça: 0 tronco (ou peça inteira), 1 manga esquerda, 2 manga direita */
@@ -43,7 +44,10 @@ export function buildPiece(img: HTMLImageElement, back: HTMLImageElement | null,
   for (let k = 0; k < fw * fh; k++) outside[k] = inside[k] ? 0 : 1;
   const dout = chamfer(outside, fw, fh, true);
   const cell = gw / fw;
-  const T = p.t * gw, R = T * 1.7;
+  /* a flutuar (sem cabide) a peça ganha o volume de quem a veste: o tronco fica com a fundura de um corpo
+     e as mangas com a de um braço, e de lado já não parece um cartão */
+  const deep = withHanger ? 1 : p.kind === 'top' ? 1.8 : 1.3;
+  const T = p.t * gw * deep, R = T * (withHanger ? 1.7 : 1.2);
   const at = (x: number, y: number) => {
     const xi = Math.min(fw - 1, Math.max(0, Math.round(x))), yi = Math.min(fh - 1, Math.max(0, Math.round(y)));
     return yi * fw + xi;
@@ -56,9 +60,12 @@ export function buildPiece(img: HTMLImageElement, back: HTMLImageElement | null,
     /* borda arredondada em parábola: a curva espalha-se por várias linhas da malha (uma raiz quadrada
        punha a borda toda numa só, e de lado via-se a fotografia esticada e serrilhada) */
     const r = Math.max(-1, Math.min((sd * cell) / R, 1));
-    dz[j * (cols + 1) + i] = r > 0 ? T * (2 * r - r * r) : 2 * T * r;
+    /* com volume, a borda é mais redonda (meio caminho entre a parábola e um círculo) */
+    const round = deep > 1 ? 0.5 * (2 * r - r * r) + 0.5 * Math.sqrt(Math.max(0, 1 - (1 - r) * (1 - r))) : 2 * r - r * r;
+    dz[j * (cols + 1) + i] = r > 0 ? T * round : 2 * T * r;
   }
   smooth(dz, cols + 1, rows + 1);
+  if (deep > 1) { smooth(dz, cols + 1, rows + 1); smooth(dz, cols + 1, rows + 1); }
   /* linha dos ombros (nas camisolas): é aí que o pano fica preso quando a peça flutua */
   let shoulder = 0, mid = 0.5, half = 0.5;
   if (p.kind === 'top') {
@@ -92,44 +99,83 @@ export function buildPiece(img: HTMLImageElement, back: HTMLImageElement | null,
     }
   }
   const zone = (i: number) => (p.kind !== 'top' ? 0 : i / cols < tl ? 1 : i / cols > tr ? 2 : 0);
-  const idx: number[] = [];
+  /* com volume, abaixo da axila a frente e as costas fecham-se junto ao corte, para a manga e o tronco
+     serem cada um uma peça fechada (de lado não se vê através deles) */
+  if (deep > 1 && p.kind === 'top') {
+    for (let j = 0; j <= rows; j++) {
+      const b = Math.max(0, Math.min(1, (j / rows - armpit + 0.04) / 0.06));
+      if (!b) continue;
+      for (let i = 0; i <= cols; i++) {
+        const v = j * (cols + 1) + i;
+        if (dz[v] <= 0) continue;
+        const f = Math.min(1, (Math.min(Math.abs(i / cols - tl), Math.abs(i / cols - tr)) * gw) / R);
+        const cap = T * Math.sqrt(Math.max(0, 1 - (1 - f) * (1 - f)));
+        if (dz[v] > cap) dz[v] -= b * (dz[v] - cap);
+      }
+    }
+  }
+  /* a flutuar, as camisolas têm três malhas abaixo da axila: o tronco e cada manga. Cada uma entra
+     um pouco no tronco (como uma costura), para não abrir uma fresta quando a manga balança; o tronco não
+     entra na manga, senão via-se uma tira de manga presa ao corpo */
+  const split = !withHanger && p.kind === 'top';
+  const OV = 0;
+  const lists: number[][] = split ? [[], [], []] : [[]];
+  const zoneAt = (i: number) => zone(Math.max(0, Math.min(cols - 1, i)));
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
     const a = inside[at(i * 2, j * 2)] | inside[at(i * 2 + 2, j * 2)] | inside[at(i * 2, j * 2 + 2)] | inside[at(i * 2 + 2, j * 2 + 2)] | inside[at(i * 2 + 1, j * 2 + 1)];
     if (!a) continue;
-    /* abaixo da axila, a malha corta-se entre a manga e o tronco, para cada um se mexer sozinho */
-    if (!withHanger && p.kind === 'top' && (j + 1) / rows > armpit && zone(i) !== zone(i + 1)) continue;
     const v0 = j * (cols + 1) + i, v1 = v0 + 1, v2 = v0 + cols + 1, v3 = v2 + 1;
-    idx.push(v0, v2, v1, v1, v2, v3);
-  }
-  const surface = (sign: number) => {
-    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
-    for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
-      const v = j * (cols + 1) + i, u = i / cols, w = j / rows;
-      pos[v * 3] = (u - p.hx) * gw;
-      pos[v * 3 + 1] = -w * gh;
-      pos[v * 3 + 2] = sign * dz[v] * (dz[v] > 0 && sign < 0 ? 0.85 : 1);
-      uv[v * 2] = u; uv[v * 2 + 1] = w;
+    const quad = [v0, v2, v1, v1, v2, v3];
+    if (!split || (j + 1) / rows <= armpit) { lists[0].push(...quad); continue; }
+    if (zoneAt(i) === 0 || zoneAt(i + 1) === 0) lists[0].push(...quad);
+    for (let z = 1; z < 3; z++) {
+      let near = false;
+      for (let o = -OV; o <= OV + 1 && !near; o++) near = zoneAt(i + o) === z;
+      if (near) lists[z].push(...quad);
     }
+  }
+  const surface = (sign: number, idx: number[]) => {
+    /* só os vértices usados por esta malha */
+    const map = new Int32Array(nv).fill(-1);
+    let m = 0;
+    for (const v of idx) if (map[v] < 0) map[v] = m++;
+    const pos = new Float32Array(m * 3), uv = new Float32Array(m * 2);
+    for (let v = 0; v < nv; v++) {
+      const o = map[v];
+      if (o < 0) continue;
+      const u = (v % (cols + 1)) / cols, w = Math.floor(v / (cols + 1)) / rows;
+      pos[o * 3] = (u - p.hx) * gw;
+      pos[o * 3 + 1] = -w * gh;
+      pos[o * 3 + 2] = sign * dz[v] * (dz[v] > 0 && sign < 0 ? 0.85 : 1);
+      uv[o * 2] = u; uv[o * 2 + 1] = w;
+    }
+    const local = idx.map((v) => map[v]);
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(pos, 3));
     g.setAttribute('uv', new BufferAttribute(uv, 2));
-    g.setIndex(sign > 0 ? idx : flip(idx));
+    g.setIndex(sign > 0 ? local : flip(local));
     g.computeVertexNormals();
     return g;
   };
   /* sem imagem das costas, a frente serve para os dois lados: na borda juntam-se sem mudar de cor */
   const front = fabric(img);
   const backTex = back ? fabric(back) : front;
+  const matF = new MeshLambertMaterial({ map: front, alphaTest: 0.5, side: DoubleSide });
+  const matB = new MeshLambertMaterial({ map: backTex, alphaTest: 0.5, side: DoubleSide });
   const body = new Group();
-  const gF = surface(1), gB = surface(-1);
-  body.add(new Mesh(gF, new MeshLambertMaterial({ map: front, alphaTest: 0.5, side: DoubleSide })));
-  body.add(new Mesh(gB, new MeshLambertMaterial({ map: backTex, alphaTest: 0.5, side: DoubleSide })));
+  const geoms: BufferGeometry[] = [], gz: number[] = [];
+  lists.forEach((idx, z) => {
+    if (!idx.length) return;
+    const gF = surface(1, idx), gB = surface(-1, idx);
+    body.add(new Mesh(gF, matF), new Mesh(gB, matB));
+    geoms.push(gF, gB); gz.push(split ? z : -1, split ? z : -1);
+  });
   if (withHanger) body.add(hanger(p, inside, fw, fh, gw, gh, wire, rail, railR));
 
   /* sombra suave na parede, atrás da peça */
   const shadow = new Mesh(new PlaneGeometry(gw * 1.1, gh * 1.1), new MeshBasicMaterial({ map: texture(shadowOf(img)), transparent: true, depthWrite: false, opacity: 0.55 }));
   shadow.position.set((0.5 - p.hx) * gw + 6, -gh / 2 - 8, -70);
-  return { body, shadow, sim: { geoms: [gF, gB], inside, fw, fh, gw, gh, hx: p.hx, kind: p.kind, s: p.s, shoulder, mid, half, tl, tr, armpit } };
+  return { body, shadow, sim: { geoms, gz, inside, fw, fh, gw, gh, hx: p.hx, kind: p.kind, s: p.s, shoulder, mid, half, tl, tr, armpit } };
 }
 
 /* cabide: gancho à volta do varão e, nas camisolas, os ombros escondidos dentro da peça */

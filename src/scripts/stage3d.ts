@@ -89,8 +89,8 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
     if (!visible || document.hidden) return;
     t += 1 / 60;
     if (held) {
-      /* a peça segue o dedo, mas sem saltos: no máximo ~0.1 rad por fotograma */
-      const dr = Math.max(-0.1, Math.min(0.1, want - rot));
+      /* a peça segue o dedo, mas sem saltos: no máximo ~0.065 rad por fotograma (mais depressa, as mangas voavam) */
+      const dr = Math.max(-0.065, Math.min(0.065, want - rot));
       rot += dr;
     } else {
       if (coast && Math.abs(vel) > 0.02) {
@@ -100,7 +100,7 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
         coast = false;
         vel = (vel + (target - rot) * 0.035) * 0.86;
       }
-      vel = Math.max(-0.09, Math.min(0.09, vel));
+      vel = Math.max(-0.06, Math.min(0.06, vel));
       rot += vel;
     }
     if (leaving) { dropV -= 0.006; drop += dropV; }
@@ -142,7 +142,7 @@ export async function mountStage(stage: HTMLElement): Promise<boolean> {
     if (Math.abs(e.clientX - down.x) > 6) down.moved = true;
     const k = 2.4 / Math.max(W, 1) * Math.min(1.4, Math.max(1, 700 / Math.max(W, 1))); // a largura do palco dá quase uma volta
     want += dx * k;
-    vel = Math.max(-0.1, Math.min(0.1, dx * k * Math.min(1.5, 16 / Math.max(now - lastT, 8))));
+    vel = Math.max(-0.065, Math.min(0.065, dx * k * Math.min(1.5, 16 / Math.max(now - lastT, 8))));
     lastX = e.clientX; lastT = now;
     hint?.classList.add('is-gone');
     run();
