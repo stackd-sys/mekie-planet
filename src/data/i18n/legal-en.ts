@@ -58,7 +58,7 @@ export const legalPagesEn: LegalPage[] = [
         heading: 'Products and stock',
         body: [
           'We show the real stock of every piece and every size. When a size sells out, it appears crossed out and cannot be ordered.',
-          'Some pieces are handmade to order, such as the scrunchies. In those cases, the production time is shown on the product page and is added to the shipping time.',
+          'Some pieces are handmade to order, such as the scrunchies and the personalised crochet bags. In those cases, the production time is shown on the product page and is added to the shipping time.',
           'The photos are of our own pieces, but colours may look slightly different depending on your screen.',
         ],
       },
@@ -109,7 +109,7 @@ export const legalPagesEn: LegalPage[] = [
         heading: 'Shipping, returns and warranty',
         body: [
           'Shipping destinations, prices and delivery times are set out in the Shipping and Delivery Policy.',
-          'You have 14 days to return a purchase without giving a reason, under the Returns and Refunds Policy. Personalised pieces, such as the scrunchie in the colours you choose, cannot be returned, but they are covered by the warranty.',
+          'You have 14 days to return a purchase without giving a reason, under the Returns and Refunds Policy. Personalised pieces, such as the scrunchie or the crochet bag in the colours you choose, cannot be returned, but they are covered by the warranty.',
           'All pieces come with the 3-year legal guarantee of conformity from delivery, under Decree-Law No. 84/2021. If a piece is faulty, contact us and we will sort it out by repair, replacement, price reduction or refund, as provided by law.',
         ],
       },
@@ -228,7 +228,7 @@ export const legalPagesEn: LegalPage[] = [
       {
         heading: 'Personalised pieces',
         body: [
-          'Personalised scrunchies are made in the colours you choose, so they are not covered by the right of withdrawal (Article 17 of Decree-Law No. 24/2014). They are still covered by the legal guarantee if they are faulty.',
+          'Personalised scrunchies and crochet bags are made in the colours you choose, so they are not covered by the right of withdrawal (Article 17 of Decree-Law No. 24/2014). They are still covered by the legal guarantee if they are faulty.',
         ],
       },
       {

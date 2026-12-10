@@ -49,7 +49,7 @@ export const legalPages: LegalPage[] = [
         heading: 'Produtos e stock',
         body: [
           'Mostramos o stock real de cada peça e de cada tamanho. Quando um tamanho esgota, aparece riscado e não é possível encomendá-lo.',
-          'Algumas peças são feitas à mão por encomenda, como os scrunchies. Nesses casos, o prazo de produção aparece na página do produto e soma-se ao prazo de envio.',
+          'Algumas peças são feitas à mão por encomenda, como os scrunchies e as malas de crochet personalizadas. Nesses casos, o prazo de produção aparece na página do produto e soma-se ao prazo de envio.',
           'As fotografias são das nossas peças, mas a cor pode variar ligeiramente consoante o ecrã.',
         ],
       },
@@ -100,7 +100,7 @@ export const legalPages: LegalPage[] = [
         heading: 'Envios, devoluções e garantia',
         body: [
           'Os destinos, preços e prazos de envio estão na Política de Envios e Entregas.',
-          'Tens 14 dias para devolver uma compra sem indicar o motivo, nos termos da Política de Devoluções e Reembolsos. As peças personalizadas, como o scrunchie com as cores que escolhes, não têm devolução, mas estão cobertas pela garantia.',
+          'Tens 14 dias para devolver uma compra sem indicar o motivo, nos termos da Política de Devoluções e Reembolsos. As peças personalizadas, como o scrunchie ou a mala de crochet com as cores que escolhes, não têm devolução, mas estão cobertas pela garantia.',
           'Todas as peças têm a garantia legal de conformidade de 3 anos a contar da entrega, prevista no Decreto-Lei n.º 84/2021. Se uma peça tiver um defeito, fala connosco e resolvemos por reparação, substituição, redução do preço ou reembolso, conforme a lei.',
         ],
       },
@@ -219,7 +219,7 @@ export const legalPages: LegalPage[] = [
       {
         heading: 'Peças personalizadas',
         body: [
-          'Os scrunchies personalizados são feitos com as cores que escolhes e, por isso, não têm direito de livre resolução (artigo 17.º do Decreto-Lei n.º 24/2014). Continuam cobertos pela garantia legal se tiverem algum defeito.',
+          'Os scrunchies e as malas de crochet personalizados são feitos com as cores que escolhes e, por isso, não têm direito de livre resolução (artigo 17.º do Decreto-Lei n.º 24/2014). Continuam cobertos pela garantia legal se tiverem algum defeito.',
         ],
       },
       {

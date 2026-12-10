@@ -58,7 +58,7 @@ export const legalPagesEs: LegalPage[] = [
         heading: 'Productos y stock',
         body: [
           'Mostramos el stock real de cada pieza y de cada talla. Cuando una talla se agota, aparece tachada y no se puede pedir.',
-          'Algunas piezas se hacen a mano por encargo, como los scrunchies. En esos casos, el plazo de producción aparece en la página del producto y se suma al plazo de envío.',
+          'Algunas piezas se hacen a mano por encargo, como los scrunchies y los bolsos de ganchillo personalizados. En esos casos, el plazo de producción aparece en la página del producto y se suma al plazo de envío.',
           'Las fotos son de nuestras piezas, pero el color puede variar ligeramente según la pantalla.',
         ],
       },
@@ -109,7 +109,7 @@ export const legalPagesEs: LegalPage[] = [
         heading: 'Envíos, devoluciones y garantía',
         body: [
           'Los destinos, precios y plazos de envío están en la Política de Envíos y Entregas.',
-          'Tienes 14 días para devolver una compra sin indicar el motivo, en los términos de la Política de Devoluciones y Reembolsos. Las piezas personalizadas, como el scrunchie con los colores que eliges, no admiten devolución, pero están cubiertas por la garantía.',
+          'Tienes 14 días para devolver una compra sin indicar el motivo, en los términos de la Política de Devoluciones y Reembolsos. Las piezas personalizadas, como el scrunchie o el bolso de ganchillo con los colores que eliges, no admiten devolución, pero están cubiertas por la garantía.',
           'Todas las piezas tienen la garantía legal de conformidad de 3 años desde la entrega, prevista en el Decreto-Ley n.º 84/2021. Si una pieza tiene un defecto, escríbenos y lo resolvemos mediante reparación, sustitución, reducción del precio o reembolso, según la ley.',
         ],
       },
@@ -228,7 +228,7 @@ export const legalPagesEs: LegalPage[] = [
       {
         heading: 'Piezas personalizadas',
         body: [
-          'Los scrunchies personalizados se hacen con los colores que eliges y, por eso, no tienen derecho de desistimiento (artículo 17 del Decreto-Ley n.º 24/2014). Siguen cubiertos por la garantía legal si tienen algún defecto.',
+          'Los scrunchies y los bolsos de ganchillo personalizados se hacen con los colores que eliges y, por eso, no tienen derecho de desistimiento (artículo 17 del Decreto-Ley n.º 24/2014). Siguen cubiertos por la garantía legal si tienen algún defecto.',
         ],
       },
       {
