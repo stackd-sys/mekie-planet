@@ -95,11 +95,11 @@ export const socialPosts: SocialPost[] = [
     files: ['sp18-1.jpg', 'sp18-2.jpg', 'sp18-3.jpg'],
   },
   {
-    id: 'sp17', date: '2026-12-15', time: '12:30', format: 'reel', title: 'Cada momento tem a sua cor', pillar: 'Pessoas a usar',
-    why: 'Vídeos de banco de imagens com o mesmo tom das nossas peças e, logo a seguir, a peça Mekie dessa cor: um casal de costas ao fim da tarde passa para o casal de preto, o pôr do sol para o hoodie amarelo, a neve para a crewneck crua. A pergunta no fim puxa comentários.',
-    caption: `Cada momento tem a sua cor. Preto, amarelo ou cru: qual é a tua?\n\nDiz nos comentários.\n\n${HT} #streetwearportugal #hoodie #bordado`,
-    notes: [['Som', 'O vídeo vem sem música: escolham um som em tendência a 120 bpm, os cortes caem na batida'], ['Responder', 'A cada cor com o link da peça certa'], ['Medir', 'Visualizações até ao fim e comentários']],
-    files: ['sp17-video-v2.mp4', 'sp17-capa-v2.jpg'],
+    id: 'sp17', date: '2026-12-15', time: '12:30', format: 'reel', title: 'Preto, amarelo ou cru?', pillar: 'Pessoas a usar',
+    why: 'Só material Mekie: cada peça cai num fundo de cor e logo a seguir aparece vestida (hoodie preto, hoodie amarelo, crewneck crua). Acaba com o guarda-roupa todo a aparecer e uma pergunta que puxa comentários.',
+    caption: `Preto, amarelo ou cru. Qual é a tua cor?\n\nDiz nos comentários.\n\n${HT} #streetwearportugal #hoodie #bordado`,
+    notes: [['Som', 'O vídeo vem sem música: escolham um som em tendência com batida marcada'], ['Responder', 'A cada cor com o link da peça certa'], ['Medir', 'Visualizações até ao fim e comentários']],
+    files: ['sp17-video-v3.mp4', 'sp17-capa-v3.jpg'],
   },
   {
     id: 'sp11', date: '2026-12-16', time: '19:30', format: 'carrossel', title: 'Não sabes o tamanho? Oferece a escolha', pillar: 'Venda',
@@ -117,10 +117,10 @@ export const socialPosts: SocialPost[] = [
   },
   {
     id: 'sp19', date: '2026-12-17', time: '19:30', format: 'reel', title: 'Como chega a tua encomenda', pillar: 'Confiança',
-    why: 'Mostra o caminho da encomenda em quatro passos com vídeos de banco de imagens (fechar a caixa, correio, estafeta, porta) e acaba nas nossas peças a sair da caixa. Tira a dúvida de quem nunca comprou na loja.',
-    caption: `Fechamos a caixa, segue pelo correio e chega à tua porta. Depois é só abrir.\n\nDo nosso lado até à tua porta.\n\n${HT} #streetwearportugal #lojaonline #bordado`,
+    why: 'Mostra o caminho real de uma encomenda com o site verdadeiro no telemóvel e uma caixa Mekie animada: escolhes, preparamos, segue por correio registado, chega. Fecha com os portes grátis a partir de 65€, que é o que tira a dúvida a quem nunca comprou.',
+    caption: `Escolhes no site, preparamos a tua caixa e segue por correio registado até à tua porta.\n\nPortes grátis em Portugal a partir de 65€.\n\n${HT} #streetwearportugal #lojaonline #bordado`,
     notes: [['Som', 'Um som calmo em tendência'], ['Stories', 'Partilhar com a pergunta "Já recebeste a tua?"'], ['Medir', 'Guardados e partilhas']],
-    files: ['sp19-video-v2.mp4', 'sp19-capa-v2.jpg'],
+    files: ['sp19-video-v3.mp4', 'sp19-capa-v3.jpg'],
   },
   {
     id: 'sp20', date: '2026-12-21', time: '12:30', format: 'carrossel', title: 'O inverno resolve-se por camadas', pillar: 'Útil',
@@ -145,10 +145,10 @@ export const socialPosts: SocialPost[] = [
   },
   {
     id: 'sp22', date: '2026-12-27', time: '19:30', format: 'reel', title: 'Previsão: frio até janeiro', pillar: 'Pessoas a usar',
-    why: 'Humor com o frio: chuva, neve e alguém a tremer em vídeos de banco de imagens, e depois o plano, que é não tirar o hoodie, com cortes rápidos dos nossos hoodies. Entre o Natal e o ano novo as pessoas estão em casa no telemóvel.',
-    caption: `Previsão para os próximos dias: frio.\nPlano: não tirar o hoodie.\n\nHoodies bordados em mekie-planet.com\n\n${HT} #inverno #hoodie #streetwearportugal`,
+    why: 'Humor com o frio em forma de app do tempo: a temperatura desce, os dias da semana entram e o plano é não tirar o hoodie, com um hoodie para cada dia até à passagem de ano. Só material Mekie.',
+    caption: `Previsão para esta semana: frio.\nPlano: não tirar o hoodie. Nem na passagem de ano.\n\nHoodies bordados em mekie-planet.com\n\n${HT} #inverno #hoodie #streetwearportugal`,
     notes: [['Som', 'Um som de humor em tendência, com uma pausa antes do "Plano"'], ['Partilhar', 'Nas stories com a pergunta "Já estás de hoodie?"'], ['Medir', 'Partilhas e visualizações até ao fim']],
-    files: ['sp22-video-v2.mp4', 'sp22-capa-v2.jpg'],
+    files: ['sp22-video-v3.mp4', 'sp22-capa-v3.jpg'],
   },
   {
     id: 'sp23', date: '2026-12-28', time: '12:30', format: 'imagem', title: 'Passagem de ano descontraída', pillar: 'Útil',
