@@ -98,8 +98,8 @@ export const socialPosts: SocialPost[] = [
     id: 'sp17', date: '2026-12-15', time: '12:30', format: 'reel', title: 'Cada momento tem a sua cor', pillar: 'Pessoas a usar',
     why: 'Vídeos de banco de imagens com o mesmo tom das nossas peças e, logo a seguir, a peça Mekie dessa cor: um casal de costas ao fim da tarde passa para o casal de preto, o pôr do sol para o hoodie amarelo, a neve para a crewneck crua. A pergunta no fim puxa comentários.',
     caption: `Cada momento tem a sua cor. Preto, amarelo ou cru: qual é a tua?\n\nDiz nos comentários.\n\n${HT} #streetwearportugal #hoodie #bordado`,
-    notes: [['Som', 'O vídeo vem sem música: escolham um som em tendência com batida marcada, os cortes estão feitos para isso'], ['Responder', 'A cada cor com o link da peça certa'], ['Medir', 'Visualizações até ao fim e comentários']],
-    files: ['sp17-video.mp4', 'sp17-capa.jpg'],
+    notes: [['Som', 'O vídeo vem sem música: escolham um som em tendência a 120 bpm, os cortes caem na batida'], ['Responder', 'A cada cor com o link da peça certa'], ['Medir', 'Visualizações até ao fim e comentários']],
+    files: ['sp17-video-v2.mp4', 'sp17-capa-v2.jpg'],
   },
   {
     id: 'sp11', date: '2026-12-16', time: '19:30', format: 'carrossel', title: 'Não sabes o tamanho? Oferece a escolha', pillar: 'Venda',
@@ -120,7 +120,7 @@ export const socialPosts: SocialPost[] = [
     why: 'Mostra o caminho da encomenda em quatro passos com vídeos de banco de imagens (fechar a caixa, correio, estafeta, porta) e acaba nas nossas peças a sair da caixa. Tira a dúvida de quem nunca comprou na loja.',
     caption: `Fechamos a caixa, segue pelo correio e chega à tua porta. Depois é só abrir.\n\nDo nosso lado até à tua porta.\n\n${HT} #streetwearportugal #lojaonline #bordado`,
     notes: [['Som', 'Um som calmo em tendência'], ['Stories', 'Partilhar com a pergunta "Já recebeste a tua?"'], ['Medir', 'Guardados e partilhas']],
-    files: ['sp19-video.mp4', 'sp19-capa.jpg'],
+    files: ['sp19-video-v2.mp4', 'sp19-capa-v2.jpg'],
   },
   {
     id: 'sp20', date: '2026-12-21', time: '12:30', format: 'carrossel', title: 'O inverno resolve-se por camadas', pillar: 'Útil',
@@ -148,7 +148,7 @@ export const socialPosts: SocialPost[] = [
     why: 'Humor com o frio: chuva, neve e alguém a tremer em vídeos de banco de imagens, e depois o plano, que é não tirar o hoodie, com cortes rápidos dos nossos hoodies. Entre o Natal e o ano novo as pessoas estão em casa no telemóvel.',
     caption: `Previsão para os próximos dias: frio.\nPlano: não tirar o hoodie.\n\nHoodies bordados em mekie-planet.com\n\n${HT} #inverno #hoodie #streetwearportugal`,
     notes: [['Som', 'Um som de humor em tendência, com uma pausa antes do "Plano"'], ['Partilhar', 'Nas stories com a pergunta "Já estás de hoodie?"'], ['Medir', 'Partilhas e visualizações até ao fim']],
-    files: ['sp22-video.mp4', 'sp22-capa.jpg'],
+    files: ['sp22-video-v2.mp4', 'sp22-capa-v2.jpg'],
   },
   {
     id: 'sp23', date: '2026-12-28', time: '12:30', format: 'imagem', title: 'Passagem de ano descontraída', pillar: 'Útil',
@@ -162,7 +162,7 @@ export const socialPosts: SocialPost[] = [
     why: 'Story em vídeo com fogo de artifício e o logótipo, para fechar o ano.',
     caption: 'Sem autocolantes de link. Podem juntar o autocolante de música.',
     notes: [['Responder', 'A todas as mensagens'], ['Medir', 'Respostas']],
-    files: ['sp24-video.mp4', 'sp24-capa.jpg'],
+    files: ['sp24-video-v2.mp4', 'sp24-capa-v2.jpg'],
   },
   {
     id: 'sp16', date: '2027-01-04', time: '12:30', format: 'imagem', title: 'Ano novo, os mesmos básicos', pillar: 'Pessoas a usar',
