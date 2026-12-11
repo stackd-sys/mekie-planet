@@ -42,29 +42,9 @@ const base: PlanItem[] = [
     creative: '2 stories: a pré-visualização de cores do site (gravação de ecrã) e uma mala pronta. Sticker de link para a mala personalizada.',
     copy: 'Hoje é o último dia para o scrunchie e a mala personalizados chegarem antes do Natal.', goal: 'Vendas de personalizados', kpi: 'Toques no link' },
 
-  { id: 'd1211', date: '2026-12-11', time: '12:30', channel: 'stories', title: 'Caixa de perguntas',
-    creative: 'Sticker de perguntas "Pergunta-nos tudo sobre tamanhos, prazos e prendas". Respondam com vídeo curto ou print.',
-    copy: 'Respondemos a tudo hoje.', goal: 'Proximidade e dúvidas que travam compras', kpi: 'Número de perguntas' },
-
-  { id: 'd1214a', date: '2026-12-14', time: '12:30', channel: 'stories', title: 'Hoje é o último dia',
-    creative: '3 stories com contagem decrescente até às 23:59, uma peça por story, link em todas.',
-    copy: 'Último dia para receberes antes do Natal em Portugal.', goal: 'Vendas', kpi: 'Toques no link' },
   { id: 'd1214b', date: '2026-12-14', time: '23:59', channel: 'anuncios', title: 'Trocar os anúncios para o cartão presente',
     creative: 'Imagem 4:5 do cartão presente com o texto "Chega por email em minutos".',
     copy: 'Desliguem a campanha de vendas de Natal e criem uma de 3€/dia (15 a 24 de dezembro) só com o cartão presente, para quem já conhece a marca.', goal: 'Vendas depois do prazo de envio', kpi: 'Cartões vendidos' },
-  { id: 'd1217', date: '2026-12-17', time: '19:30', channel: 'reel', title: 'Como chega a tua encomenda',
-    creative: 'Vídeo 9:16 de embrulho: dobrar o hoodie, papel de seda, nota escrita à mão, fechar a caixa. 12 a 15 segundos, plano de cima.',
-    copy: 'Cada encomenda sai daqui embrulhada à mão.', goal: 'Confiança e desejo', kpi: 'Guardados e partilhas' },
-  { id: 'd1221', date: '2026-12-21', time: '12:30', channel: 'carrossel', title: 'Como vestir por camadas (artigo novo no blog)',
-    creative: 'Usem a foto da pilha de roupa (bucket hat, t-shirts, crewneck, hoodie) e 3 looks de camadas, um por imagem.',
-    copy: 'T-shirt, crewneck e hoodie: o inverno resolve-se por camadas. Guia completo no blog (link na bio).', goal: 'Tráfego para o blog e SEO', kpi: 'Guardados e visitas ao artigo' },
-
-  { id: 'd1228', date: '2026-12-28', time: '12:30', channel: 'post', title: 'Look para a passagem de ano (artigo novo no blog)',
-    creative: 'Foto de um look Mekie à noite (hoodie ou crewneck com casaco por cima), luzes ao fundo.',
-    copy: 'Passagem de ano descontraída: o guia está no blog.', goal: 'Tráfego para o blog', kpi: 'Visitas ao artigo' },
-  { id: 'd1231', date: '2026-12-31', time: '18:00', channel: 'stories', title: 'Bom ano, bro',
-    creative: 'Story simples com o logótipo e fogo de artifício, ou um vídeo vosso.',
-    copy: 'Bom ano. O básico nunca falha.', goal: 'Presença', kpi: 'Respostas' },
 
   /* ---------------- Janeiro: contactos baratos e conteúdo de marca ---------------- */
   { id: 'j0104b', date: '2027-01-04', time: '09:00', channel: 'anuncios', title: 'Janeiro: o mês mais barato para anunciar',
