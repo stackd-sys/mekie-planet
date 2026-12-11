@@ -96,10 +96,10 @@ export const socialPosts: SocialPost[] = [
   },
   {
     id: 'sp17', date: '2026-12-15', time: '12:30', format: 'reel', title: 'Preto, amarelo ou bege?', pillar: 'Pessoas a usar',
-    why: 'Só material Mekie: cada peça cai num fundo de cor e logo a seguir aparece vestida (hoodie preto, hoodie amarelo, t-shirt bege), só com peças e cores em stock. Acaba com o guarda-roupa todo a aparecer e uma pergunta que puxa comentários.',
+    why: 'Só material Mekie, com fotos da sessão na lagoa: cada peça cai num fundo de cor e logo a seguir aparece vestida (crewneck preta, hoodie amarelo, t-shirt bege), só com peças e cores em stock. Acaba com o guarda-roupa todo a aparecer e uma pergunta que puxa comentários.',
     caption: `Preto, amarelo ou bege. Qual é a tua cor?\n\nDiz nos comentários.\n\n${HT} #streetwearportugal #hoodie #bordado`,
     notes: [['Som', 'O vídeo vem sem música: escolham um som em tendência com batida marcada'], ['Responder', 'A cada cor com o link da peça certa'], ['Medir', 'Visualizações até ao fim e comentários']],
-    files: ['sp17-video-v4.mp4', 'sp17-capa-v4.jpg'],
+    files: ['sp17-video-v5.mp4', 'sp17-capa-v5.jpg'],
   },
   {
     id: 'sp11', date: '2026-12-16', time: '19:30', format: 'carrossel', title: 'Não sabes o tamanho? Oferece a escolha', pillar: 'Venda',
@@ -120,7 +120,7 @@ export const socialPosts: SocialPost[] = [
     why: 'Mostra o caminho real de uma encomenda com o site verdadeiro no telemóvel e uma caixa Mekie animada: escolhes, preparamos, segue por correio registado, chega. Fecha com os portes grátis a partir de 65€, que é o que tira a dúvida a quem nunca comprou.',
     caption: `Escolhes no site, preparamos a tua caixa e segue por correio registado até à tua porta.\n\nPortes grátis em Portugal a partir de 65€.\n\n${HT} #streetwearportugal #lojaonline #bordado`,
     notes: [['Som', 'Um som calmo em tendência'], ['Stories', 'Partilhar com a pergunta "Já recebeste a tua?"'], ['Medir', 'Guardados e partilhas']],
-    files: ['sp19-video-v4.mp4', 'sp19-capa-v4.jpg'],
+    files: ['sp19-video-v5.mp4', 'sp19-capa-v5.jpg'],
   },
   {
     id: 'sp20', date: '2026-12-21', time: '12:30', format: 'carrossel', title: 'O inverno resolve-se por camadas', pillar: 'Útil',
@@ -148,7 +148,7 @@ export const socialPosts: SocialPost[] = [
     why: 'Humor com o frio em forma de app do tempo: a temperatura desce, os dias da semana entram e o plano é não tirar o hoodie, com um hoodie para cada dia até à passagem de ano. Só material Mekie.',
     caption: `Previsão para esta semana: frio.\nPlano: não tirar o hoodie. Nem na passagem de ano.\n\nHoodies bordados em mekie-planet.com\n\n${HT} #inverno #hoodie #streetwearportugal`,
     notes: [['Som', 'Um som de humor em tendência, com uma pausa antes do "Plano"'], ['Partilhar', 'Nas stories com a pergunta "Já estás de hoodie?"'], ['Medir', 'Partilhas e visualizações até ao fim']],
-    files: ['sp22-video-v3.mp4', 'sp22-capa-v3.jpg'],
+    files: ['sp22-video-v5.mp4', 'sp22-capa-v5.jpg'],
   },
   {
     id: 'sp23', date: '2026-12-28', time: '12:30', format: 'imagem', title: 'Passagem de ano descontraída', pillar: 'Útil',
