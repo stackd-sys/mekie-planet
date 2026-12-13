@@ -31,7 +31,7 @@ type Campaign = {
   /* hora prevista de envio (Lisboa), para o calendário; sem ela, 11:00 */
   time?: string;
   /* carta simples, sem promoção: parágrafos, uma caixa em destaque, algumas peças e o botão para uma página */
-  letter?: { paras: Text[]; box?: Text; picks?: string[]; picksTitle?: Text; url?: string; reply?: Text;
+  letter?: { paras: Text[]; box?: Text; picks?: string[]; picksTitle?: Text; picks2?: string[]; picksTitle2?: Text; url?: string; reply?: Text;
     /* votação por email: cada botão abre um email já escrito para a caixa da Mekie */
     vote?: { subject: Text; options: { name: Text; hex: string }[] } };
   /* nota interna para o calendário (o que rever antes de enviar) */
@@ -309,14 +309,14 @@ export const campaigns: Campaign[] = [
     letter: {
       paras: [
         [
-          'Se queres oferecer uma mala de crochet ou um scrunchie personalizado neste Natal, hoje é o último dia para encomendar. São feitos à mão, um a um, e precisam de tempo para ficarem prontos.',
-          'If you want to give a personalised crochet bag or scrunchie this Christmas, today is the last day to order. They are handmade, one by one, and need time to be ready.',
-          'Si quieres regalar un bolso de crochet o un scrunchie personalizado esta Navidad, hoy es el último día para pedirlo. Se hacen a mano, uno a uno, y necesitan tiempo para estar listos.',
+          'As malas de crochet e os scrunchies personalizados são feitos à mão, um a um, com as cores que escolheres. Para chegarem a tempo do Natal, a encomenda tem de entrar hoje.',
+          'Personalised crochet bags and scrunchies are handmade, one by one, in the colours you choose. To arrive in time for Christmas, the order has to come in today.',
+          'Los bolsos de crochet y los scrunchies personalizados se hacen a mano, uno a uno, con los colores que elijas. Para que lleguen a tiempo para Navidad, el pedido tiene que entrar hoy.',
         ],
         [
-          'As peças em stock têm mais folga: conseguimos enviá-las até dia 20 de dezembro. Seguem pelos CTT e, se o tamanho não servir, tens 14 dias para trocar.',
-          'In-stock pieces have more time: we can ship them until 20 December. They go with CTT and, if the size is not right, you have 14 days to exchange it.',
-          'Las piezas en stock tienen más margen: podemos enviarlas hasta el 20 de diciembre. Se envían por CTT y, si la talla no es la tuya, tienes 14 días para cambiarla.',
+          'Para as peças em stock há mais tempo: enviamos até dia 20 de dezembro, pelos CTT. Se o tamanho não servir, tens 14 dias para trocar.',
+          'In-stock pieces have more time: we ship until 20 December, with CTT. If the size is not right, you have 14 days to exchange it.',
+          'Las piezas en stock tienen más margen: enviamos hasta el 20 de diciembre, por CTT. Si la talla no es la tuya, tienes 14 días para cambiarla.',
         ],
         [
           'Se for para oferecer, marca a opção no checkout: embrulhamos sem custo e juntamos um cartão escrito à mão.',
@@ -324,8 +324,15 @@ export const campaigns: Campaign[] = [
           'Si es para regalar, marca la opción en el checkout: lo envolvemos gratis y añadimos una tarjeta escrita a mano.',
         ],
       ],
+      box: [
+        'Personalizados: até hoje, 13 de dezembro\nPeças em stock: até 20 de dezembro\nCartão presente: até dia 24, chega por email',
+        'Personalised pieces: until today, 13 December\nIn-stock pieces: until 20 December\nGift card: until the 24th, it arrives by email',
+        'Personalizados: hasta hoy, 13 de diciembre\nPiezas en stock: hasta el 20 de diciembre\nTarjeta regalo: hasta el día 24, llega por email',
+      ],
       picksTitle: ['Personalizados, só até hoje', 'Personalised, only until today', 'Personalizados, solo hasta hoy'],
-      picks: ['mala-crochet-personalizada', 'mala-crochet-m-personalizada', 'scrunchie-personalizado', 'hoodie-cogumelos'],
+      picks: ['mala-crochet-personalizada', 'scrunchie-personalizado'],
+      picksTitle2: ['Em stock, enviamos até dia 20', 'In stock, we ship until the 20th', 'En stock, enviamos hasta el día 20'],
+      picks2: ['hoodie-amarelo-pastel-cogumelos', 'crewneck-mekie-preta', 'tshirt-khaki-cogumelos', 'cap-mekie-black'],
       url: '/loja/',
     },
     giftCard: [
@@ -619,12 +626,13 @@ function letterHtml(c: Campaign, lang: Lang, leave: string, shopBtn: (label: str
         </span>
       </a></td>`;
   };
-  const items = L.picks ? pickProducts(L.picks) : [];
-  const grid = [items.slice(0, 2), items.slice(2, 4)].filter((r) => r.length).map((r) => `<tr>${r.map(card).join('')}${r.length === 1 ? '<td width="50%"></td>' : ''}</tr>`).join('');
+  const gridOf = (slugs?: string[]) => { const it = slugs ? pickProducts(slugs) : []; return [it.slice(0, 2), it.slice(2, 4)].filter((r) => r.length).map((r) => `<tr>${r.map(card).join('')}${r.length === 1 ? '<td width="50%"></td>' : ''}</tr>`).join(''); };
+  const grid = gridOf(L.picks);
+  const grid2 = gridOf(L.picks2);
   const giftBtn = ['Oferecer um cartão', 'Give a gift card', 'Regalar una tarjeta'][i];
   const body = `
     ${L.paras.map((p, n) => `<p style="margin:0 0 16px;${n === 0 ? 'font-size:17px;' : ''}line-height:1.6">${escapeHtml(p[i])}</p>`).join('')}
-    ${L.box ? `<p style="margin:22px 0;padding:14px 16px;border-left:3px solid ${ink};background:#fbf0d9;font-size:15px;line-height:1.55;font-weight:bold">${escapeHtml(L.box[i])}</p>` : ''}
+    ${L.box ? `<p style="margin:22px 0;padding:14px 16px;border-left:3px solid ${ink};background:#fbf0d9;font-size:15px;line-height:1.55;font-weight:bold">${escapeHtml(L.box[i]).replace(/\n/g, '<br>')}</p>` : ''}
     ${L.reply ? `<p style="margin:22px 0;padding:18px;border:2px dashed ${ink};border-radius:8px;font-size:16px;line-height:1.55;text-align:center">${escapeHtml(L.reply[i])}</p>` : ''}
     ${L.vote ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr>${L.vote.options.map((o) => {
       const mail = `mailto:${site.inbox}?subject=${encodeURIComponent(L.vote!.subject[i].replace('{c}', o.name[i]))}`;
@@ -634,6 +642,7 @@ function letterHtml(c: Campaign, lang: Lang, leave: string, shopBtn: (label: str
     }).join('')}</tr></table>` : ''}
     ${shopBtn(c.button[i], url, ink)}
     ${grid ? `${L.picksTitle ? `<p style="margin:28px 0 8px;font-size:16px;font-weight:bold">${escapeHtml(L.picksTitle[i])}</p>` : ''}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${grid}</table>` : ''}
+    ${grid2 ? `${L.picksTitle2 ? `<p style="margin:28px 0 8px;font-size:16px;font-weight:bold">${escapeHtml(L.picksTitle2[i])}</p>` : ''}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${grid2}</table>` : ''}
     ${c.giftCard ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;background:#f2f1ed;border-radius:8px"><tr><td align="center" style="padding:20px 18px 22px">
       <p style="margin:0 0 14px;font-size:14.5px;line-height:1.55">${escapeHtml(c.giftCard[i])}</p>
       <a href="${site.url}${href(lang, '/cartao-presente/')}?${utm(c.id)}" style="display:inline-block;background:${ink};color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:999px;font-size:12px;letter-spacing:1.5px;font-weight:bold">${giftBtn.toUpperCase()}</a>
