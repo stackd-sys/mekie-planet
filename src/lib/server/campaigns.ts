@@ -304,7 +304,7 @@ export const campaigns: Campaign[] = [
       'Bolsos de crochet y scrunchies personalizados solo hasta hoy. Las piezas en stock todavía se envían hasta el 20 de diciembre.',
     ],
     title: ['Hoje é o último dia para personalizados', 'Today is the last day for personalised pieces', 'Hoy es el último día para piezas personalizadas'],
-    hero: '/images/email/personalizados-{lang}.jpg',
+    hero: '/images/email/personalizados-v2-{lang}.jpg',
     body: ['', '', ''],
     button: ['Ver a loja', 'Go to the shop', 'Ver la tienda'],
     letter: {
