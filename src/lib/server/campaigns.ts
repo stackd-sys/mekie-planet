@@ -31,7 +31,7 @@ type Campaign = {
   /* hora prevista de envio (Lisboa), para o calendário; sem ela, 11:00 */
   time?: string;
   /* carta simples, sem promoção: parágrafos, uma caixa em destaque, algumas peças e o botão para uma página */
-  letter?: { paras: Text[]; box?: Text; picks?: string[]; picksTitle?: Text; picks2?: string[]; picksTitle2?: Text; url?: string; reply?: Text;
+  letter?: { paras: Text[]; box?: Text; picks?: string[]; picksTitle?: Text; picks2?: string[]; picksTitle2?: Text; photos?: string[]; url?: string; reply?: Text;
     /* votação por email: cada botão abre um email já escrito para a caixa da Mekie */
     vote?: { subject: Text; options: { name: Text; hex: string }[] } };
   /* nota interna para o calendário (o que rever antes de enviar) */
@@ -304,6 +304,7 @@ export const campaigns: Campaign[] = [
       'Bolsos de crochet y scrunchies personalizados solo hasta hoy. Las piezas en stock todavía se envían hasta el 20 de diciembre.',
     ],
     title: ['Hoje é o último dia para personalizados', 'Today is the last day for personalised pieces', 'Hoy es el último día para piezas personalizadas'],
+    hero: '/images/email/personalizados-{lang}.jpg',
     body: ['', '', ''],
     button: ['Ver a loja', 'Go to the shop', 'Ver la tienda'],
     letter: {
@@ -333,6 +334,7 @@ export const campaigns: Campaign[] = [
       picks: ['mala-crochet-personalizada', 'scrunchie-personalizado'],
       picksTitle2: ['Em stock, enviamos até dia 20', 'In stock, we ship until the 20th', 'En stock, enviamos hasta el día 20'],
       picks2: ['hoodie-amarelo-pastel-cogumelos', 'crewneck-mekie-preta', 'tshirt-khaki-cogumelos', 'cap-mekie-black'],
+      photos: ['/images/email/natal-13-hoodie.jpg', '/images/email/natal-13-cap.jpg'],
       url: '/loja/',
     },
     giftCard: [
@@ -630,7 +632,9 @@ function letterHtml(c: Campaign, lang: Lang, leave: string, shopBtn: (label: str
   const grid = gridOf(L.picks);
   const grid2 = gridOf(L.picks2);
   const giftBtn = ['Oferecer um cartão', 'Give a gift card', 'Regalar una tarjeta'][i];
+  const photos = L.photos?.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 4px"><tr>${L.photos.map((src) => `<td width="${Math.floor(100 / L.photos!.length)}%" style="padding:0 4px;vertical-align:top"><a href="${url}"><img src="${site.url}${src}" width="256" alt="" style="display:block;width:100%;height:auto;border:0;border-radius:6px"></a></td>`).join('')}</tr></table>` : '';
   const body = `
+    ${c.hero ? `<a href="${url}"><img src="${site.url}${c.hero.replace('{lang}', lang)}" width="520" alt="" style="display:block;width:100%;height:auto;border:0;border-radius:6px;margin:0 0 20px"></a>` : ''}
     ${L.paras.map((p, n) => `<p style="margin:0 0 16px;${n === 0 ? 'font-size:17px;' : ''}line-height:1.6">${escapeHtml(p[i])}</p>`).join('')}
     ${L.box ? `<p style="margin:22px 0;padding:14px 16px;border-left:3px solid ${ink};background:#fbf0d9;font-size:15px;line-height:1.55;font-weight:bold">${escapeHtml(L.box[i]).replace(/\n/g, '<br>')}</p>` : ''}
     ${L.reply ? `<p style="margin:22px 0;padding:18px;border:2px dashed ${ink};border-radius:8px;font-size:16px;line-height:1.55;text-align:center">${escapeHtml(L.reply[i])}</p>` : ''}
@@ -642,7 +646,7 @@ function letterHtml(c: Campaign, lang: Lang, leave: string, shopBtn: (label: str
     }).join('')}</tr></table>` : ''}
     ${shopBtn(c.button[i], url, ink)}
     ${grid ? `${L.picksTitle ? `<p style="margin:28px 0 8px;font-size:16px;font-weight:bold">${escapeHtml(L.picksTitle[i])}</p>` : ''}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${grid}</table>` : ''}
-    ${grid2 ? `${L.picksTitle2 ? `<p style="margin:28px 0 8px;font-size:16px;font-weight:bold">${escapeHtml(L.picksTitle2[i])}</p>` : ''}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${grid2}</table>` : ''}
+    ${grid2 ? `${L.picksTitle2 ? `<p style="margin:28px 0 8px;font-size:16px;font-weight:bold">${escapeHtml(L.picksTitle2[i])}</p>` : ''}${photos}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${grid2}</table>` : ''}
     ${c.giftCard ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;background:#f2f1ed;border-radius:8px"><tr><td align="center" style="padding:20px 18px 22px">
       <p style="margin:0 0 14px;font-size:14.5px;line-height:1.55">${escapeHtml(c.giftCard[i])}</p>
       <a href="${site.url}${href(lang, '/cartao-presente/')}?${utm(c.id)}" style="display:inline-block;background:${ink};color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:999px;font-size:12px;letter-spacing:1.5px;font-weight:bold">${giftBtn.toUpperCase()}</a>
