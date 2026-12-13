@@ -13,13 +13,13 @@ export const halloweenActive = (now = new Date()) => {
   return now >= new Date(halloween.start) && now < new Date(halloween.end);
 };
 
-/* Natal (sem descontos): até 14 de dezembro, a barra do topo diz até quando encomendar para chegar a tempo;
-   de 15 a 24, sugere o cartão presente, que chega por email. Muda sozinho (o site é reconstruído nesses dias).
+/* Natal (sem descontos): até 20 de dezembro, a barra do topo diz até quando encomendar para chegar a tempo;
+   de 21 a 24, sugere o cartão presente, que chega por email. Muda sozinho (o site é reconstruído nesses dias).
    Para ver antes do tempo: SEASON_PREVIEW=natal ou SEASON_PREVIEW=natal-cartao. */
 export const natal = {
   /* hora de Lisboa (em dezembro é igual a UTC) */
   start: '2026-12-01T00:00:00Z',
-  lastOrder: '2026-12-15T00:00:00Z',
+  lastOrder: '2026-12-21T00:00:00Z',
   end: '2026-12-25T00:00:00Z',
 };
 

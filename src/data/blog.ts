@@ -91,9 +91,9 @@ const posts: Post[] = [
       'Os envios são feitos pelos CTT. Contando com o feriado de 8 de dezembro, estas são as datas que recomendamos para a encomenda chegar antes do Natal:',
       {
         list: [
-          'Portugal: até 14 de dezembro.',
+          'Portugal: até 20 de dezembro.',
           'Resto da União Europeia: até 1 de dezembro.',
-          'Scrunchie personalizado: até 4 de dezembro, porque é feito à mão e a entrega demora cerca de 10 dias úteis.',
+          'Malas e scrunchies personalizados: até 13 de dezembro, porque são feitos à mão.',
           'Cartão presente: até dia 24, porque chega por email.',
         ],
       },

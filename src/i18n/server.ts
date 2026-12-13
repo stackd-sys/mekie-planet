@@ -45,7 +45,7 @@ const dict = {
   'm.reviewBtn': ['DEIXAR A MINHA OPINIÃO', 'LEAVE MY REVIEW', 'DEJAR MI OPINIÓN'],
   'm.reviewPhoto': ['Se quiseres, junta uma foto com a peça vestida. Adoramos ver.', 'If you like, add a photo wearing it. We love seeing them.', 'Si quieres, añade una foto con la prenda puesta. Nos encanta verlas.'],
   'm.reviewNote': ['Se alguma coisa não correu bem, responde a este email e tratamos disso.', 'If anything went wrong, reply to this email and we will sort it out.', 'Si algo no ha ido bien, responde a este email y lo solucionamos.'],
-  'm.abandonXmas': ['Para chegar antes do Natal em Portugal, conclui a encomenda até 14 de dezembro.', 'To arrive in Portugal before Christmas, complete your order by 14 December.', 'Para que llegue a Portugal antes de Navidad, completa tu pedido antes del 14 de diciembre.'],
+  'm.abandonXmas': ['Para chegar antes do Natal em Portugal, conclui a encomenda até 20 de dezembro.', 'To arrive in Portugal before Christmas, complete your order by 20 December.', 'Para que llegue a Portugal antes de Navidad, completa tu pedido hasta el 20 de diciembre.'],
   'm.wrap': ['Vai embrulhado para oferta, com um cartão escrito à mão.', 'It will be gift wrapped, with a handwritten card.', 'Irá envuelto para regalo, con una tarjeta escrita a mano.'],
   'm.wrapNote': ['Mensagem do cartão: «{note}»', 'Card message: "{note}"', 'Mensaje de la tarjeta: «{note}»'],
   'm.shipTo': ['Envio para: {address}', 'Shipping to: {address}', 'Envío a: {address}'],
