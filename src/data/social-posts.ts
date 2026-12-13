@@ -88,8 +88,8 @@ export const socialPosts: SocialPost[] = [
     files: ['sp09-1.jpg'],
   },
   {
-    id: 'sp18', date: '2026-12-14', time: '12:30', format: 'stories', title: 'Hoje é o último dia', pillar: 'Venda',
-    why: 'Último dia para encomendar peças em stock e receber em Portugal antes do Natal. Três stories seguidas, uma peça em cada, a terceira já a apontar para o cartão presente. As peças personalizadas (malas e scrunchies) não entram: o prazo delas acabou a 4 de dezembro.',
+    id: 'sp25', date: '2026-12-20', time: '12:30', format: 'stories', title: 'Hoje é o último dia', pillar: 'Venda',
+    why: 'Último dia para encomendar peças em stock e receber em Portugal antes do Natal (enviamos até dia 20). Três stories seguidas, uma peça em cada, a terceira já a apontar para o cartão presente. As peças personalizadas (malas e scrunchies) não entram: o prazo delas acabou a 13 de dezembro.',
     caption: 'Em cada uma, juntar um autocolante "Link" para mekie-planet.com/loja com o texto "Ir à loja", em baixo, por cima do espaço livre. Na 3, o link vai para a página do cartão presente. Na 1, podem juntar o autocolante de contagem decrescente até às 23:59.',
     notes: [['Ordem', '1, 2 e 3, publicadas seguidas'], ['Repetir', 'A 2 outra vez às 20:00'], ['Medir', 'Toques no link']],
     files: ['sp18-1.jpg', 'sp18-v2-2.jpg', 'sp18-3.jpg'],
@@ -103,7 +103,7 @@ export const socialPosts: SocialPost[] = [
   },
   {
     id: 'sp11', date: '2026-12-16', time: '19:30', format: 'carrossel', title: 'Não sabes o tamanho? Oferece a escolha', pillar: 'Venda',
-    why: 'Depois do dia 14 as encomendas podem já não chegar a tempo, mas o cartão presente chega por email na hora. Os nomes dos cartões têm o humor da marca e dão vontade de partilhar.',
+    why: 'Para quem não sabe o tamanho, e a partir de dia 21 a única prenda que ainda chega a tempo: o cartão presente chega por email na hora. Os nomes dos cartões têm o humor da marca e dão vontade de partilhar.',
     caption: `Não sabes o tamanho? Oferece a escolha.\n\nO cartão presente Mekie chega por email na hora, com a tua mensagem, e quem o recebe escolhe a peça e o tamanho. Dá até à noite de dia 24.\n\nLink na bio.\n\n${HT} #cartaopresente #prendasdenatal #prendadeultimahora`,
     notes: [['Stories', 'De 17 a 24, um slide de cartão por dia, com link'], ['Link', 'Para a página do cartão presente'], ['Medir', 'Toques no link e cartões vendidos']],
     files: ['sp11-1.jpg', 'sp11-2.jpg', 'sp11-3.jpg', 'sp11-4.jpg', 'sp11-5.jpg', 'sp11-6.jpg'],

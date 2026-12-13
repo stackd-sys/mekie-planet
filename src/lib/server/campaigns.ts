@@ -344,12 +344,12 @@ export const campaigns: Campaign[] = [
     id: 'natal-cartao',
     date: '2026-12-20',
     time: '11:00',
-    label: 'Natal: ainda vais a tempo com o cartão presente',
+    label: 'Natal: último dia para peças em stock e cartão presente',
     subject: ['Ainda vais a tempo', 'You still have time', 'Todavía estás a tiempo'],
     preheader: [
-      'O cartão presente chega por email. Escolhes o valor e quem o recebe escolhe a peça.',
-      'The gift card arrives by email. You choose the amount and they choose the piece.',
-      'La tarjeta regalo llega por email. Tú eliges el importe y quien la recibe elige la prenda.',
+      'Hoje é o último dia para as peças em stock. Depois, há o cartão presente: chega por email e quem o recebe escolhe a peça.',
+      'Today is the last day for in-stock pieces. After that, there is the gift card: it arrives by email and they choose the piece.',
+      'Hoy es el último día para las piezas en stock. Después, está la tarjeta regalo: llega por email y quien la recibe elige la prenda.',
     ],
     title: ['Ainda vais a tempo', 'You still have time', 'Todavía estás a tiempo'],
     body: ['', '', ''],
@@ -357,9 +357,9 @@ export const campaigns: Campaign[] = [
     letter: {
       paras: [
         [
-          'A esta distância do Natal já não conseguimos garantir que uma encomenda chega antes do dia 25. Mas ainda dá para acertar na prenda.',
-          'This close to Christmas we can no longer promise an order will arrive before the 25th. But you can still get the present right.',
-          'A estas alturas ya no podemos garantizar que un pedido llegue antes del día 25. Pero todavía puedes acertar con el regalo.',
+          'Hoje é o último dia para encomendar peças em stock a tempo do Natal. Se já não der para escolher o tamanho ou a cor, ainda dá para acertar na prenda.',
+          'Today is the last day to order in-stock pieces in time for Christmas. If you are not sure about the size or colour, you can still get the present right.',
+          'Hoy es el último día para pedir piezas en stock a tiempo para Navidad. Si no tienes clara la talla o el color, todavía puedes acertar con el regalo.',
         ],
         [
           'O cartão presente chega por email. Escolhes o valor (25€, 50€, 75€, 100€ ou outro), escreves uma mensagem e a pessoa escolhe o que quiser na loja. É válido durante 12 meses.',

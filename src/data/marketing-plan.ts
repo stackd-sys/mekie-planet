@@ -42,9 +42,9 @@ const base: PlanItem[] = [
     creative: '2 stories: a pré-visualização de cores do site (gravação de ecrã) e uma mala pronta. Sticker de link para a mala personalizada.',
     copy: 'Hoje é o último dia para o scrunchie e a mala personalizados chegarem antes do Natal.', goal: 'Vendas de personalizados', kpi: 'Toques no link' },
 
-  { id: 'd1214b', date: '2026-12-14', time: '23:59', channel: 'anuncios', title: 'Trocar os anúncios para o cartão presente',
+  { id: 'd1220b', date: '2026-12-20', time: '23:59', channel: 'anuncios', title: 'Trocar os anúncios para o cartão presente',
     creative: 'Imagem 4:5 do cartão presente com o texto "Chega por email em minutos".',
-    copy: 'Desliguem a campanha de vendas de Natal e criem uma de 3€/dia (15 a 24 de dezembro) só com o cartão presente, para quem já conhece a marca.', goal: 'Vendas depois do prazo de envio', kpi: 'Cartões vendidos' },
+    copy: 'Desliguem a campanha de vendas de Natal e criem uma de 3€/dia (21 a 24 de dezembro) só com o cartão presente, para quem já conhece a marca.', goal: 'Vendas depois do prazo de envio', kpi: 'Cartões vendidos' },
 
   /* ---------------- Janeiro: contactos baratos e conteúdo de marca ---------------- */
   { id: 'j0104b', date: '2027-01-04', time: '09:00', channel: 'anuncios', title: 'Janeiro: o mês mais barato para anunciar',
