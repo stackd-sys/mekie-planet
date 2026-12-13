@@ -78,7 +78,7 @@ export const socialPosts: SocialPost[] = [
     why: 'Não vende diretamente, mas é dos posts mais fáceis de guardar e partilhar. As instruções são as das fichas das peças no site, e o bordado aparece de perto.',
     caption: `4 regras para o teu hoodie Mekie durar anos, e o bordado ficar como no primeiro dia.\n\nGuarda para a próxima lavagem e manda a quem lava a roupa lá em casa.\n\n${HT} #bordado #streetwearportugal #cuidadoscomaroupa`,
     notes: [['Fixar', 'No topo do perfil durante janeiro'], ['Reaproveitar', 'O mesmo texto pode ir no email depois da compra'], ['Medir', 'Guardados a dividir pelo alcance']],
-    files: ['sp08-1.jpg', 'sp08-2.jpg', 'sp08-3.jpg', 'sp08-4.jpg', 'sp08-5.jpg', 'sp08-6.jpg'],
+    files: ['sp08-1.jpg', 'sp08-2.jpg', 'sp08-v2-3.jpg', 'sp08-v2-4.jpg', 'sp08-5.jpg', 'sp08-6.jpg'],
   },
   {
     id: 'sp09', date: '2026-12-13', time: '18:00', format: 'stories', title: 'De que cor queres o próximo hoodie?', pillar: 'Comunidade',
