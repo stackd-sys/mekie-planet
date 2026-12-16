@@ -95,6 +95,13 @@ export const socialPosts: SocialPost[] = [
     files: ['sp18-1.jpg', 'sp18-v2-2.jpg', 'sp18-3.jpg'],
   },
   {
+    id: 'sp26', date: '2026-12-16', time: '13:00', format: 'stories', title: 'Prontas a sair', pillar: 'Feito à mão',
+    why: 'Mostrar encomendas reais a sair dá confiança: as malas existem, são feitas à mão e chegam bem embaladas. As duas da caixa são a Mala S Verde e a Mala S Castanha, que estão em stock, por isso a segunda story aproveita para lembrar que ainda enviamos até dia 20.',
+    caption: 'Na 2, juntar um autocolante "Link" para mekie-planet.com/loja/malas/ com o texto "Ver as malas", no espaço livre por baixo das malas. Na 1, podem juntar o autocolante de menção a quem encomendou, se a pessoa autorizar.',
+    notes: [['Ordem', '1 e 2, publicadas seguidas'], ['Guardar', 'Nos destaques, em "Encomendas"'], ['Medir', 'Toques no link e respostas']],
+    files: ['sp26-1.jpg', 'sp26-2.jpg'],
+  },
+  {
     id: 'sp17', date: '2026-12-15', time: '12:30', format: 'reel', title: 'Preto, amarelo ou bege?', pillar: 'Pessoas a usar',
     why: 'Só material Mekie, com fotos da sessão na lagoa: cada peça cai num fundo de cor e logo a seguir aparece vestida (crewneck preta, hoodie amarelo, t-shirt bege), só com peças e cores em stock. Acaba com o guarda-roupa todo a aparecer e uma pergunta que puxa comentários.',
     caption: `Preto, amarelo ou bege. Qual é a tua cor?\n\nDiz nos comentários.\n\n${HT} #streetwearportugal #hoodie #bordado`,
