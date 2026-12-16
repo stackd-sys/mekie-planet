@@ -99,7 +99,7 @@ export const socialPosts: SocialPost[] = [
     why: 'Mostrar encomendas reais a sair dá confiança: as malas existem, são feitas à mão e chegam bem embaladas. As duas da caixa são a Mala S Verde e a Mala S Castanha, que estão em stock, por isso a segunda story aproveita para lembrar que ainda enviamos até dia 20.',
     caption: 'Na 2, juntar um autocolante "Link" para mekie-planet.com/loja/malas/ com o texto "Ver as malas", no espaço livre por baixo das malas. Na 1, podem juntar o autocolante de menção a quem encomendou, se a pessoa autorizar.',
     notes: [['Ordem', '1 e 2, publicadas seguidas'], ['Guardar', 'Nos destaques, em "Encomendas"'], ['Medir', 'Toques no link e respostas']],
-    files: ['sp26-1.jpg', 'sp26-2.jpg'],
+    files: ['sp26-v2-1.jpg', 'sp26-2.jpg'],
   },
   {
     id: 'sp17', date: '2026-12-15', time: '12:30', format: 'reel', title: 'Preto, amarelo ou bege?', pillar: 'Pessoas a usar',
