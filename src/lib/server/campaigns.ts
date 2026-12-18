@@ -31,7 +31,8 @@ type Campaign = {
   /* hora prevista de envio (Lisboa), para o calendário; sem ela, 11:00 */
   time?: string;
   /* carta simples, sem promoção: parágrafos, uma caixa em destaque, algumas peças e o botão para uma página */
-  letter?: { paras: Text[]; box?: Text; picks?: string[]; picksTitle?: Text; picks2?: string[]; picksTitle2?: Text; photos?: string[]; url?: string; reply?: Text;
+  /* photosAt: as fotos entram depois desse parágrafo (sem ele, junto das segundas peças); giftCards: os 4 cartões presente em grelha */
+  letter?: { paras: Text[]; box?: Text; photosAt?: number; giftCards?: boolean; picks?: string[]; picksTitle?: Text; picks2?: string[]; picksTitle2?: Text; photos?: string[]; url?: string; reply?: Text;
     /* votação por email: cada botão abre um email já escrito para a caixa da Mekie */
     vote?: { subject: Text; options: { name: Text; hex: string }[] } };
   /* nota interna para o calendário (o que rever antes de enviar) */
@@ -381,8 +382,17 @@ export const campaigns: Campaign[] = [
         'It works even at the last minute: you can buy it until the 24th.',
         'Sirve incluso a última hora: puedes comprarla hasta el día 24.',
       ],
+      giftCards: true,
+      picksTitle2: ['Em stock, ainda saem hoje', 'In stock, still shipping today', 'En stock, todavía salen hoy'],
+      picks2: ['hoodie-amarelo-pastel-cogumelos', 'crewneck-mekie-cru', 'cap-mekie-black', 'meias-esqueleto', 'tshirt-khaki-cogumelos', 'scrunchie-dourado'],
+      photos: ['/images/email/natal-20-hoodie.jpg', '/images/email/natal-20-crewneck.jpg'],
       url: '/cartao-presente/',
     },
+    ps: [
+      'P.S. Se for para oferecer, marca a opção no checkout: embrulhamos sem custo e juntamos um cartão escrito à mão.',
+      'P.S. If it is a present, tick the option at checkout: we gift wrap it for free and add a handwritten card.',
+      'P.D. Si es para regalar, marca la opción en el checkout: lo envolvemos gratis y añadimos una tarjeta escrita a mano.',
+    ],
     sign: ['Boas festas,<br><strong>Rita e Rafael, da Mekie</strong>', 'Happy holidays,<br><strong>Rita and Rafael, from Mekie</strong>', 'Felices fiestas,<br><strong>Rita y Rafael, de Mekie</strong>'],
   },
   {
@@ -403,9 +413,9 @@ export const campaigns: Campaign[] = [
     letter: {
       paras: [
         [
-          'Este email não te vai mostrar descontos nem uma lista de produtos. Vai contar-te uma coisa. E pedir-te outra.',
-          'This email will not show you deals or a list of products. It will tell you one thing. And ask you another.',
-          'Este email no te va a enseñar descuentos ni una lista de productos. Te va a contar una cosa. Y a pedirte otra.',
+          'Este email não te vai mostrar descontos. Vai contar-te uma coisa. E pedir-te outra.',
+          'This email will not show you any deals. It will tell you one thing. And ask you another.',
+          'Este email no te va a enseñar descuentos. Te va a contar una cosa. Y a pedirte otra.',
         ],
         [
           'Não há atalhos para fazer bem. Cada bordado é pensado para durar mais do que uma estação. Cada mala de crochet é feita à mão, ponto a ponto, uma de cada vez: primeiro a base, depois o corpo, depois a alça e, no fim, o anel. É por isso que, quando chegam muitas encomendas, o prazo cresce. Preferimos dizer-te a verdade a apressar uma peça que vais usar durante anos.',
@@ -423,6 +433,10 @@ export const campaigns: Campaign[] = [
         'Thank you for being here from the start. If you reply to this email, it is us who read it: tell us what you would like to see from Mekie in 2027.',
         'Gracias por estar aquí desde el principio. Si respondes a este email, quienes lo leemos somos nosotros: cuéntanos qué te gustaría ver en Mekie en 2027.',
       ],
+      photosAt: 1,
+      photos: ['/images/email/carta-bordado.jpg', '/images/meta/products/mala-s-verde-v3-1.jpg'],
+      picksTitle: ['Feitas por nós este ano', 'Made by us this year', 'Hechas por nosotros este año'],
+      picks: ['hoodie-amarelo-pastel-cogumelos', 'mala-crochet-m-rosa', 'crewneck-mekie-cru', 'scrunchie-dourado'],
       url: '/',
     },
     sign: ['Bom ano,<br><strong>Rita e Rafael, da Mekie</strong>', 'Happy new year,<br><strong>Rita and Rafael, from Mekie</strong>', 'Feliz año,<br><strong>Rita y Rafael, de Mekie</strong>'],
@@ -465,7 +479,7 @@ export const campaigns: Campaign[] = [
         ],
       },
       picksTitle: ['As cores que já existem. Falta a tua.', 'The colours we already have. Yours is missing.', 'Los colores que ya existen. Falta el tuyo.'],
-      picks: ['mala-crochet-s-verde', 'mala-crochet-m-rosa'],
+      picks: ['mala-crochet-s-verde', 'mala-crochet-m-rosa', 'mala-crochet-s-azul', 'mala-crochet-s-castanha'],
       url: '/loja/malas/',
     },
     sign: ['Até já,<br><strong>Rita e Rafael, da Mekie</strong>', 'Speak soon,<br><strong>Rita and Rafael, from Mekie</strong>', 'Hasta pronto,<br><strong>Rita y Rafael, de Mekie</strong>'],
@@ -632,10 +646,14 @@ function letterHtml(c: Campaign, lang: Lang, leave: string, shopBtn: (label: str
   const grid = gridOf(L.picks);
   const grid2 = gridOf(L.picks2);
   const giftBtn = ['Oferecer um cartão', 'Give a gift card', 'Regalar una tarjeta'][i];
-  const photos = L.photos?.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 4px"><tr>${L.photos.map((src) => `<td width="${Math.floor(100 / L.photos!.length)}%" style="padding:0 4px;vertical-align:top"><a href="${url}"><img src="${site.url}${src}" width="256" alt="" style="display:block;width:100%;height:auto;border:0;border-radius:6px"></a></td>`).join('')}</tr></table>` : '';
+  const giftUrl = `${site.url}${href(lang, '/cartao-presente/')}?${utm(c.id)}`;
+  const giftCell = (v: number) => `<td width="50%" style="padding:5px;vertical-align:top"><a href="${giftUrl}" style="display:block;text-decoration:none"><img src="${site.url}/images/email/cartao-${v}-${lang}.jpg" width="250" alt="${escapeHtml(`${['Cartão presente', 'Gift card', 'Tarjeta regalo'][i]} ${amount(v, lang)}`)}" style="display:block;width:100%;height:auto;border:0;border-radius:8px"></a></td>`;
+  const giftGrid = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 4px"><tr>${giftCell(25)}${giftCell(50)}</tr><tr>${giftCell(75)}${giftCell(100)}</tr></table>
+    <p style="margin:6px 0 0;font-size:13px;color:#5c5c5c;text-align:center">${['Ou outro valor, à tua medida.', 'Or any other amount you like.', 'O cualquier otro importe, a tu medida.'][i]}</p>`;
+  const photos = L.photos?.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px"><tr>${L.photos.map((src) => `<td width="${Math.floor(100 / L.photos!.length)}%" style="padding:0 4px;vertical-align:top"><a href="${url}"><img src="${site.url}${src}" width="256" alt="" style="display:block;width:100%;height:auto;border:0;border-radius:6px"></a></td>`).join('')}</tr></table>` : '';
   const body = `
     ${c.hero ? `<a href="${url}"><img src="${site.url}${c.hero.replace('{lang}', lang)}" width="520" alt="" style="display:block;width:100%;height:auto;border:0;border-radius:6px;margin:0 0 20px"></a>` : ''}
-    ${L.paras.map((p, n) => `<p style="margin:0 0 16px;${n === 0 ? 'font-size:17px;' : ''}line-height:1.6">${escapeHtml(p[i])}</p>`).join('')}
+    ${L.paras.map((p, n) => `<p style="margin:0 0 16px;${n === 0 ? 'font-size:17px;' : ''}line-height:1.6">${escapeHtml(p[i])}</p>${L.photosAt === n ? photos : ''}`).join('')}
     ${L.box ? `<p style="margin:22px 0;padding:14px 16px;border-left:3px solid ${ink};background:#fbf0d9;font-size:15px;line-height:1.55;font-weight:bold">${escapeHtml(L.box[i]).replace(/\n/g, '<br>')}</p>` : ''}
     ${L.reply ? `<p style="margin:22px 0;padding:18px;border:2px dashed ${ink};border-radius:8px;font-size:16px;line-height:1.55;text-align:center">${escapeHtml(L.reply[i])}</p>` : ''}
     ${L.vote ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr>${L.vote.options.map((o) => {
@@ -644,9 +662,10 @@ function letterHtml(c: Campaign, lang: Lang, leave: string, shopBtn: (label: str
         <span style="display:inline-block;width:44px;height:44px;border-radius:50%;background:${o.hex}"></span>
         <span style="display:block;margin-top:8px;font-size:12.5px;font-weight:bold">${escapeHtml(o.name[i])}</span></a></td>`;
     }).join('')}</tr></table>` : ''}
+    ${L.giftCards ? giftGrid : ''}
     ${shopBtn(c.button[i], url, ink)}
     ${grid ? `${L.picksTitle ? `<p style="margin:28px 0 8px;font-size:16px;font-weight:bold">${escapeHtml(L.picksTitle[i])}</p>` : ''}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${grid}</table>` : ''}
-    ${grid2 ? `${L.picksTitle2 ? `<p style="margin:28px 0 8px;font-size:16px;font-weight:bold">${escapeHtml(L.picksTitle2[i])}</p>` : ''}${photos}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${grid2}</table>` : ''}
+    ${grid2 ? `${L.picksTitle2 ? `<p style="margin:28px 0 8px;font-size:16px;font-weight:bold">${escapeHtml(L.picksTitle2[i])}</p>` : ''}${L.photosAt === undefined ? photos : ''}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${grid2}</table>` : ''}
     ${c.giftCard ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;background:#f2f1ed;border-radius:8px"><tr><td align="center" style="padding:20px 18px 22px">
       <p style="margin:0 0 14px;font-size:14.5px;line-height:1.55">${escapeHtml(c.giftCard[i])}</p>
       <a href="${site.url}${href(lang, '/cartao-presente/')}?${utm(c.id)}" style="display:inline-block;background:${ink};color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:999px;font-size:12px;letter-spacing:1.5px;font-weight:bold">${giftBtn.toUpperCase()}</a>
