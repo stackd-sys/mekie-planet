@@ -5,8 +5,11 @@ import { CHANNEL, type PlanItem } from '../../data/marketing-plan';
 import { FORMAT_LABEL, type SocialPost } from '../../data/social-posts';
 
 type Camp = { id: string; subject: string; preheader: string; state: 'enviada' | 'agendada' | 'por-agendar' | 'passou'; sent: number; check: string; planned: string };
-type Props = { r: PlanItem & { done: boolean; auto?: boolean; from?: string }; sp?: SocialPost; camp?: Camp; today: string; swap?: { id: string; label: string }[] };
-const { r, sp, camp, today, swap = [] } = Astro.props;
+type Appr = { list: { email: string; name: string; state: 'ok' | 'old' | 'no' }[]; complete: boolean; mine: boolean; canApprove: boolean };
+type Props = { r: PlanItem & { done: boolean; auto?: boolean; from?: string }; sp?: SocialPost; camp?: Camp; appr?: Appr; today: string; swap?: { id: string; label: string }[] };
+const { r, sp, camp, appr, today, swap = [] } = Astro.props;
+const blocked = !!appr && !appr.complete;
+const missingNames = appr ? appr.list.filter((a) => a.state !== 'ok').map((a) => a.name).join(' e ') : '';
 const CAMP_STATE = { enviada: ['ok', 'Enviada'], agendada: ['info', 'Agendada'], 'por-agendar': ['warn', 'Por agendar'], passou: ['off', 'Não foi enviada'] } as const;
 const fromLabel = r.from ? new Date(`${r.from.slice(0, 10)}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + ` ${r.from.slice(11)}` : '';
 const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(/^./, (c) => c.toUpperCase());
@@ -17,7 +20,8 @@ const video = !!sp?.files[0]?.endsWith('.mp4');
   <header class="ci__head">
     <span class="ci__chip" style={`background:${CHANNEL[r.channel].color}`}>{sp ? FORMAT_LABEL[sp.format] : CHANNEL[r.channel].label}{sp && sp.files.length > 1 && !video ? ` · ${sp.files.length}` : ''}</span>
     <strong>{fmtDay(r.date)}, {r.time}</strong>
-    {sp && <span class="ci__ready">Pronto a publicar</span>}
+    {sp && !r.done && (blocked ? <span class="ci__pend">Por aprovar</span> : <span class="ci__ready">Aprovado, pronto a publicar</span>)}
+    {sp && r.done && <span class="ci__ready">Publicado</span>}
     {r.from && <span class="ci__moved">Mudado (era {fromLabel})</span>}
   </header>
   <h3>{r.title}</h3>
@@ -85,6 +89,24 @@ const video = !!sp?.files[0]?.endsWith('.mp4');
       {video ? 'Guardar vídeo e capa nas Fotos' : sp.files.length > 1 ? `Guardar as ${sp.files.length} imagens nas Fotos` : 'Guardar nas Fotos'}
     </button>
   )}
+  {appr && !r.done && (
+    <div class:list={['ci__appr', { 'is-ok': appr.complete }]}>
+      <div class="ci__appr-list">
+        <b>Aprovação</b>
+        {appr.list.map((a) => (
+          <span class:list={['ci__who', a.state]}>{a.state === 'ok' ? '✓' : '○'} {a.name}{a.state === 'ok' ? ' aprovou' : a.state === 'old' ? ': aprovou uma versão anterior, falta rever' : ': falta aprovar'}</span>
+        ))}
+      </div>
+      {appr.canApprove && (
+        <form method="post" class="inline">
+          <input type="hidden" name="id" value={r.id} />
+          {appr.mine
+            ? <button class="btn ghost small" name="action" value="unapprove">Retirar a minha aprovação</button>
+            : <button class="btn small" name="action" value="approve">Aprovar</button>}
+        </form>
+      )}
+    </div>
+  )}
   <div class="ci__actions">
     <div class="ci__files">
       {sp?.files.map((file, i) => (
@@ -98,7 +120,9 @@ const video = !!sp?.files[0]?.endsWith('.mp4');
         <input type="hidden" name="id" value={r.id} />
         {r.done
           ? <><span class="badge ok">Feito</span> <button class="btn ghost small" name="action" value="undo">Desfazer</button></>
-          : <button class="btn small" name="action" value="done">{sp ? 'Marcar como publicado' : 'Marcar como feito'}</button>}
+          : blocked
+            ? <button class="btn small" disabled title={`Falta a aprovação de ${missingNames}`}>Marcar como publicado</button>
+            : <button class="btn small" name="action" value="done">{sp ? 'Marcar como publicado' : 'Marcar como feito'}</button>}
       </form>
     )}
   </div>
@@ -204,6 +228,13 @@ const video = !!sp?.files[0]?.endsWith('.mp4');
   .ci dd { margin: 0; }
   .ci__actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
   .ci__files { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ci__pend { font-size: 11.5px; color: #8a5a00; background: #fbf0d9; padding: 2px 8px; border-radius: 999px; }
+  .ci__appr { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: 8px; background: #fbf0d9; font-size: 13px; }
+  .ci__appr.is-ok { background: #e7f4ec; }
+  .ci__appr-list { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  .ci__who.ok { color: #1f7a4d; font-weight: 600; }
+  .ci__who.no, .ci__who.old { color: #8a5a00; }
+  .ci .btn[disabled] { opacity: .45; cursor: not-allowed; }
   .ci__moved { font-size: 11.5px; color: #8a5a00; background: #fbf0d9; padding: 2px 8px; border-radius: 999px; }
   .ci__plan { border-top: 1px solid var(--line); padding-top: 8px; font-size: 13px; }
   .ci__plan summary { cursor: pointer; color: var(--soft); }

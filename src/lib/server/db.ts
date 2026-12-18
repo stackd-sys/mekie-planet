@@ -93,6 +93,15 @@ create table if not exists marketing_done (
   done_at timestamptz not null default now(),
   by text not null default ''
 );
+/* calendário de marketing: aprovação dos posts por cada conta do CRM. version guarda a versão do post aprovada
+   (legenda e ficheiros): se o post mudar depois, a aprovação deixa de contar */
+create table if not exists marketing_approvals (
+  id text not null,
+  email text not null,
+  version text not null default '',
+  approved_at timestamptz not null default now(),
+  primary key (id, email)
+);
 /* calendário de marketing: publicações mudadas de dia ou de hora no CRM (por cima do que está no código) */
 create table if not exists marketing_moves (
   id text primary key,

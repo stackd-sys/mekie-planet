@@ -12,6 +12,18 @@ import { campaigns, campaignStats, schedules, scheduleCampaign, cancelSchedule, 
 import { site } from '../../../data/site';
 import { socialPosts } from '../../../data/social-posts';
 import CalItem from '../../../components/admin/CalItem.astro';
+import { adminEmails, adminName } from '../../../lib/server/auth';
+import { createHash } from 'node:crypto';
+
+/* aprovação dos posts: as duas contas do CRM têm de aprovar antes de se marcar como publicado.
+   A versão junta a legenda e os ficheiros: se o post mudar, as aprovações anteriores deixam de contar. */
+const spById = new Map(socialPosts.map((s) => [s.id, s]));
+const spVersion = (id: string) => {
+  const s = spById.get(id);
+  if (!s) return '';
+  return createHash('sha256').update(JSON.stringify([s.caption, s.files.map((f) => `${f}@${__SOCIAL_V__[f] ?? ''}`)])).digest('hex').slice(0, 16);
+};
+const approvers = adminEmails();
 
 const sql = await db();
 const f = await postForm(Astro);
@@ -51,8 +63,25 @@ if (f) {
       else await sql`insert into marketing_moves (id, date, time, by) values (${pid}, ${date}, ${time}, ${who})
         on conflict (id) do update set date = excluded.date, time = excluded.time, by = excluded.by, moved_at = now()`;
     };
+    const missing = async (pid: string) => {
+      if (!spById.has(pid)) return [];
+      const ok = new Set((await sql<any[]>`select email from marketing_approvals where id = ${pid} and version = ${spVersion(pid)}`).map((r) => r.email));
+      return approvers.filter((e) => !ok.has(e));
+    };
     if (action === 'undo') await sql`delete from marketing_done where id = ${id}`;
-    else if (action === 'done') await sql`insert into marketing_done (id, by) values (${id}, ${who}) on conflict (id) do nothing`;
+    else if (action === 'approve' && spById.has(id) && approvers.includes(who)) {
+      await sql`insert into marketing_approvals (id, email, version) values (${id}, ${who}, ${spVersion(id)})
+        on conflict (id, email) do update set version = excluded.version, approved_at = now()`;
+      const left = await missing(id);
+      msg = left.length ? `Aprovado. Falta a aprovação de ${left.map(adminName).join(' e ')}.` : 'Aprovado. Já tem as duas aprovações, pode ser publicado.';
+    } else if (action === 'unapprove' && spById.has(id)) {
+      await sql`delete from marketing_approvals where id = ${id} and email = ${who}`;
+      msg = 'Retiraste a tua aprovação.';
+    } else if (action === 'done') {
+      const left = await missing(id);
+      if (left.length) msg = `Ainda não pode ser publicado: falta a aprovação de ${left.map(adminName).join(' e ')}.`;
+      else await sql`insert into marketing_done (id, by) values (${id}, ${who}) on conflict (id) do nothing`;
+    }
     else if (action === 'move') {
       const date = str(f, 'date', 10), time = str(f, 'time', 5) || item.time;
       if (isDate(date) && isTime(time)) { await move(id, date, time); goTo = date; }
@@ -72,10 +101,22 @@ if (f) {
   const u = new URL(Astro.url);
   if (goTo) { u.searchParams.set('mes', goTo.slice(0, 7)); u.searchParams.set('dia', goTo); }
   u.searchParams.delete('ok'); u.searchParams.delete('erro');
-  if (msg) u.searchParams.set(/^(Agendada|Agendamento|Teste enviado)/.test(msg) ? 'ok' : 'erro', msg);
+  if (msg) u.searchParams.set(/^(Agendada|Agendamento|Teste enviado|Aprovado|Retiraste)/.test(msg) ? 'ok' : 'erro', msg);
   return Astro.redirect(`${u.pathname}${u.search}#${id}`);
 }
 const doneIds = new Set((await sql<any[]>`select id from marketing_done`).map((r) => r.id));
+const apprRows = await sql<any[]>`select id, email, version from marketing_approvals`;
+type Appr = { list: { email: string; name: string; state: 'ok' | 'old' | 'no' }[]; complete: boolean; mine: boolean; canApprove: boolean };
+const approvalOf = (id: string): Appr | undefined => {
+  if (!spById.has(id)) return undefined;
+  const v = spVersion(id);
+  const list = approvers.map((email) => {
+    const r = apprRows.find((x) => x.id === id && x.email === email);
+    return { email, name: adminName(email), state: (r ? (r.version === v ? 'ok' : 'old') : 'no') as 'ok' | 'old' | 'no' };
+  });
+  const me = Astro.locals.admin || '';
+  return { list, complete: list.every((a) => a.state === 'ok'), mine: list.some((a) => a.email === me && a.state === 'ok'), canApprove: approvers.includes(me) };
+};
 /* mudanças de dia feitas no CRM ficam por cima do plano */
 const moves = new Map((await sql<any[]>`select id, date::text as date, time from marketing_moves`).map((m) => [m.id, m]));
 const planE: (PlanItem & { from?: string })[] = plan.map((p) => {
@@ -146,17 +187,21 @@ if (!daysWithItems.includes(selected)) daysWithItems.push(selected);
 /* resumo: o que é para hoje e quanto já foi feito */
 const all = planE.map((p) => ({ ...p, done: doneIds.has(p.id) }));
 const todayItems = all.filter((p) => p.date === today);
+const toApprove = all.filter((p) => !p.done && p.date >= today && approvalOf(p.id) && !approvalOf(p.id)!.complete).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+const meName = adminName(Astro.locals.admin || '');
+const waitingMe = toApprove.filter((p) => approvalOf(p.id)!.list.some((a) => a.email === Astro.locals.admin && a.state !== 'ok'));
 const late = all.filter((p) => p.date < today && !p.done);
 const progress = all.filter((p) => p.date.startsWith(month));
 ---
 <Admin title="Calendário de publicações" wide>
   <h1>Calendário de publicações</h1>
-  <p class="sub">O que publicar, quando e como. Os posts marcados "Pronto a publicar" já têm as imagens, a legenda e os ficheiros: descarreguem para o telemóvel, copiem a legenda e marquem como publicado. Nos outros está o que fazer em cada criativo.</p>
+  <p class="sub">O que publicar, quando e como. Os posts marcados "Pronto a publicar" já têm as imagens, a legenda e os ficheiros: a Rita e o Rafael aprovam cada um, depois descarreguem para o telemóvel, copiem a legenda e marquem como publicado. Nos outros está o que fazer em cada criativo.</p>
   <Flash />
 
   <div class="grid kpis" style="margin-bottom:14px">
     <div class="card kpi"><p>Hoje</p><strong>{todayItems.length}</strong><small>{todayItems.length ? todayItems.map((x) => x.title).join(', ') : 'nada planeado'}</small></div>
     <div class="card kpi" style={late.length ? 'border-color:#e8c37a' : ''}><p>Em atraso</p><strong>{late.length}</strong><small>{late.length ? 'publicações por fazer de dias anteriores' : 'tudo em dia'}</small></div>
+    <div class="card kpi" style={waitingMe.length ? 'border-color:#e8c37a' : ''}><p>Por aprovar</p><strong>{toApprove.length}</strong><small>{toApprove.length ? (waitingMe.length ? `${waitingMe.length} à espera da tua aprovação, ${meName}. Próximo: ${waitingMe[0].title}` : 'já aprovaste todos, falta a outra conta') : 'todos os posts aprovados'}</small></div>
     <div class="card kpi"><p>{monthName(month)}</p><strong>{progress.filter((p) => p.done).length} de {progress.length}</strong><small>publicações feitas</small></div>
   </div>
 
@@ -184,7 +229,7 @@ const progress = all.filter((p) => p.date.startsWith(month));
               class:list={['day', { 'is-out': out, 'is-today': d === today, 'is-sel': d === selected, 'has-items': items.length, 'is-alldone': items.length && items.every((i) => i.done) }]}>
               <span class="day__n">{+d.slice(8)}</span>
               {!out && items.slice(0, 3).map((i) => (
-                <span class:list={['day__it', { 'is-done': i.done }]} style={`--c:${CHANNEL[i.channel].color}`}><b>{i.time}</b> {i.title}</span>
+                <span class:list={['day__it', { 'is-done': i.done, 'is-pend': !i.done && approvalOf(i.id) && !approvalOf(i.id)!.complete }]} title={!i.done && approvalOf(i.id) && !approvalOf(i.id)!.complete ? 'Por aprovar' : undefined} style={`--c:${CHANNEL[i.channel].color}`}><b>{i.time}</b> {i.title}</span>
               ))}
               {!out && items.length > 3 && <span class="day__more">+{items.length - 3}</span>}
               {!out && items.length > 0 && <span class="day__dots">{items.map((i) => <i style={`background:${CHANNEL[i.channel].color}`}></i>)}</span>}
@@ -198,7 +243,7 @@ const progress = all.filter((p) => p.date.startsWith(month));
           <div class="dayview" data-dayview={d} hidden={d !== selected}>
             <h2>{fmtLong(d)}</h2>
             <div class="cal-list">
-              {(byDay.get(d) ?? []).map((r) => <CalItem r={r} sp={sps.get(r.id)} camp={campInfo.get(r.id)} today={today} swap={swapOptions} />)}
+              {(byDay.get(d) ?? []).map((r) => <CalItem r={r} sp={sps.get(r.id)} camp={campInfo.get(r.id)} appr={approvalOf(r.id)} today={today} swap={swapOptions} />)}
               {!(byDay.get(d) ?? []).length && <p class="card empty">Nada planeado para este dia.</p>}
             </div>
           </div>
@@ -210,7 +255,7 @@ const progress = all.filter((p) => p.date.startsWith(month));
       {weeks.map((w) => (
         <section>
           <h2 class="cal-week">Semana de {fmtWeek(w)}</h2>
-          <div class="cal-list">{rows.filter((r) => weekOf(r.date) === w).map((r) => <CalItem r={r} sp={sps.get(r.id)} camp={campInfo.get(r.id)} today={today} swap={swapOptions} />)}</div>
+          <div class="cal-list">{rows.filter((r) => weekOf(r.date) === w).map((r) => <CalItem r={r} sp={sps.get(r.id)} camp={campInfo.get(r.id)} appr={approvalOf(r.id)} today={today} swap={swapOptions} />)}</div>
         </section>
       ))}
       {!rows.length && <p class="card empty">Nada planeado para este filtro.</p>}
@@ -277,6 +322,7 @@ const progress = all.filter((p) => p.date.startsWith(month));
   .day__it { font-size: 11px; line-height: 1.3; padding: 2px 5px; border-left: 3px solid var(--c); background: #f6f6f4; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .day__it.is-done { text-decoration: line-through; opacity: .55; }
   .day__it b { font-weight: 600; }
+  .day__it.is-pend::after { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #d08a00; margin-left: 4px; vertical-align: 1px; }
   .day__more { font-size: 11px; color: var(--soft); padding-left: 5px; }
   .day__dots { display: none; gap: 3px; flex-wrap: wrap; }
   .day__dots i { width: 7px; height: 7px; border-radius: 50%; }

@@ -13,6 +13,15 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const admins = () =>
   (process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 export const isAdminEmail = (email: string) => admins().includes(email.trim().toLowerCase());
+/** As contas do CRM (ADMIN_EMAILS), pela ordem em que estão configuradas. */
+export const adminEmails = () => admins();
+/** Nome curto para mostrar no CRM: Rita, Rafael, ou a parte antes do @. */
+export const adminName = (email: string) => {
+  const e = email.toLowerCase();
+  for (const n of ['Rita', 'Rafael']) if (e.includes(n.toLowerCase())) return n;
+  const local = e.split('@')[0].split(/[._+-]/)[0] || e;
+  return local.charAt(0).toUpperCase() + local.slice(1);
+};
 
 /** Pede um link de entrada. Responde sempre igual, para não revelar que emails têm acesso. */
 export async function requestLogin(email: string, origin: string) {
