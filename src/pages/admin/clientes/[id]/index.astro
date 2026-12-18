@@ -6,6 +6,7 @@ import Status from '../../../../components/admin/Status.astro';
 import { db } from '../../../../lib/server/db';
 import { euro, date } from '../../../../lib/server/format';
 import { postForm, done, str } from '../../../../lib/server/admin';
+import { allProducts } from '../../../../data/products';
 
 const sql = await db();
 const id = Number(Astro.params.id);
@@ -16,44 +17,99 @@ if (f) {
 }
 const [c] = await sql<any[]>`select * from customers where id = ${id}`;
 if (!c) return Astro.redirect('/admin/clientes/');
-const orders = await sql<any[]>`select number, created_at, total, status, lines from orders where customer_id = ${id} order by created_at desc`;
+const orders = await sql<any[]>`select number, created_at, total, status, lines, address from orders where customer_id = ${id} order by created_at desc`;
 const [sub] = await sql<any[]>`select * from subscribers where email = ${c.email}`;
 const codes = await sql<any[]>`select code, order_number, at from code_uses where email = ${c.email} order by at desc`;
 const gifts = await sql<any[]>`select g.code, g.value, g.balance, g.recipient_name from gift_cards g join orders o on o.number = g.order_number where o.customer_id = ${id}`;
 const paid = orders.filter((o) => ['paga', 'enviada', 'entregue'].includes(o.status));
 const spent = paid.reduce((n, o) => n + Number(o.total), 0);
-const fav = Object.entries(paid.flatMap((o) => o.lines as any[]).reduce((m: Record<string, number>, l) => ((m[l.name] = (m[l.name] ?? 0) + l.qty), m), {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
+const waits = await sql<any[]>`select product, size, created_at from notify_requests where lower(email) = lower(${c.email}) and notified_at is null order by created_at desc`;
+const reviews = await sql<any[]>`select r.product, r.rating, r.text from reviews r join orders o on o.number = r.order_number where o.customer_id = ${id} order by r.id desc limit 5`;
+const byId = new Map(allProducts.map((p) => [p.id, p]));
+const thumb = (l: any) => { const p = byId.get(l.id); return p ? p.images[0].replace('.webp', '-xs.webp') : ''; };
+const lines = paid.flatMap((o) => o.lines as any[]).filter((l) => !l.digital);
+/* peças compradas: a mesma peça e cor juntam-se, com os tamanhos */
+const bought = [...lines.reduce((m, l) => {
+  const k = `${l.name}|${l.color}`;
+  const cur = m.get(k) ?? { name: l.name, color: l.color, img: thumb(l), slug: l.slug, qty: 0, sizes: new Set<string>() };
+  cur.qty += l.qty; if (l.size) cur.sizes.add(l.size);
+  return m.set(k, cur);
+}, new Map<string, any>()).values()].sort((a, b) => b.qty - a.qty);
+const count = (xs: string[]) => Object.entries(xs.reduce((m: Record<string, number>, x) => ((m[x] = (m[x] ?? 0) + 1), m), {})).sort((a, b) => b[1] - a[1]);
+const sizes = count(lines.filter((l) => l.size && /^(XS|S|M|L|XL|XXL)$/.test(l.size)).flatMap((l) => Array(l.qty).fill(l.size)));
+const colors = count(lines.filter((l) => l.color).flatMap((l) => Array(l.qty).fill(l.color)));
+const lastAddr = orders.find((o) => o.address)?.address;
+const lastPaid = paid[0]?.created_at;
+const daysSince = lastPaid ? Math.floor((Date.now() - new Date(lastPaid).getTime()) / 86400000) : null;
+const ago = (d: number) => d === 0 ? 'hoje' : d === 1 ? 'ontem' : d < 60 ? `há ${d} dias` : d < 730 ? `há ${Math.round(d / 30)} meses` : `há ${Math.round(d / 365)} anos`;
+const digits = String(c.phone || '').replace(/\D/g, '');
+const wa = digits ? (digits.length === 9 && digits.startsWith('9') ? `351${digits}` : digits.replace(/^00/, '')) : '';
 ---
 <Admin title={c.name || c.email}>
   <p><a href="/admin/clientes/" class="muted">← Clientes</a></p>
   <h1>{c.name || c.email}</h1>
-  <p class="sub">{c.email} · cliente desde {date(c.created_at)}</p>
+  <p class="sub">{c.email}{c.phone && ` · ${c.phone}`} · cliente desde {date(c.created_at)}</p>
   <Flash />
-  <div class="grid kpis" style="margin-bottom:14px">
-    <div class="card kpi"><p>Encomendas pagas</p><strong>{paid.length}</strong></div>
-    <div class="card kpi"><p>Total gasto</p><strong>{euro(spent)}</strong></div>
-    <div class="card kpi"><p>Newsletter</p><strong>{sub && !sub.unsubscribed_at ? 'Sim' : 'Não'}</strong>{sub && <small>desde {date(sub.created_at)}</small>}</div>
-    <div class="card kpi"><p>Mais comprado</p><strong style="font-size:15px">{fav.length ? fav.map(([n, q]) => `${n} (${q})`).join(', ') : '—'}</strong></div>
+  <div class="cf-actions">
+    <a class="btn" href={`/admin/encomendas/nova/?cliente=${c.id}`}>Nova encomenda</a>
+    {wa && <a class="btn ghost" href={`https://wa.me/${wa}`} target="_blank" rel="noopener">WhatsApp</a>}
+    {digits && <a class="btn ghost" href={`tel:${c.phone.replace(/\s/g, '')}`}>Ligar</a>}
+    <a class="btn ghost" href={`mailto:${c.email}`}>Email</a>
   </div>
+
+  <div class="grid kpis" style="margin-bottom:14px">
+    <div class="card kpi"><p>Encomendas pagas</p><strong>{paid.length}</strong>{orders.length > paid.length && <small>{orders.length - paid.length} por pagar ou canceladas</small>}</div>
+    <div class="card kpi"><p>Total gasto</p><strong>{euro(spent)}</strong>{paid.length > 1 && <small>média {euro(spent / paid.length)}</small>}</div>
+    <div class="card kpi"><p>Última compra</p><strong>{daysSince === null ? '—' : ago(daysSince)}</strong>{lastPaid && <small>{date(lastPaid)}</small>}</div>
+    <div class="card kpi"><p>Newsletter</p><strong>{sub && !sub.unsubscribed_at ? 'Sim' : 'Não'}</strong>{sub && <small>{sub.unsubscribed_at ? `saiu a ${date(sub.unsubscribed_at)}` : `desde ${date(sub.created_at)}`}</small>}</div>
+  </div>
+
   <div class="grid two">
+    <section class="card">
+      <h2 style="margin-top:0">O que gosta</h2>
+      <dl class="kv cf-kv">
+        <dt>Tamanho</dt><dd>{sizes.length ? sizes.map(([z, n], i) => <span class:list={['cf-tag', { 'is-main': i === 0 }]}>{z}{n > 1 && ` ×${n}`}</span>) : <span class="muted">ainda sem peças com tamanho</span>}</dd>
+        <dt>Cores</dt><dd>{colors.length ? colors.slice(0, 4).map(([z]) => z).join(', ') : <span class="muted">—</span>}</dd>
+        {waits.length > 0 && <><dt>À espera</dt><dd>{waits.map((w) => <span class="cf-tag is-warn">{w.product}{w.size && ` ${w.size}`}</span>)}</dd></>}
+        {lastAddr && <><dt>Morada</dt><dd>{lastAddr.morada}, {lastAddr.codigo_postal} {lastAddr.localidade}{lastAddr.pais && !/^Portugal/.test(lastAddr.pais) ? `, ${lastAddr.pais}` : ''}</dd></>}
+      </dl>
+      {bought.length > 0 && (
+        <>
+          <h3 class="cf-h3">Peças compradas</h3>
+          <ul class="cf-bought">
+            {bought.map((b) => (
+              <li>
+                {b.img ? <img src={b.img} alt="" width="48" height="48" loading="lazy" /> : <span class="cf-noimg"></span>}
+                <span><a href={`/produto/${b.slug}/`} target="_blank" rel="noopener"><strong>{b.name}</strong></a><small>{[b.color, [...b.sizes].join(', '), b.qty > 1 ? `${b.qty} un.` : ''].filter(Boolean).join(' · ')}</small></span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {reviews.length > 0 && (
+        <>
+          <h3 class="cf-h3">Avaliações</h3>
+          <ul class="cf-rev">{reviews.map((r) => <li><b>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</b> {r.product}{r.text && <small>"{r.text}"</small>}</li>)}</ul>
+        </>
+      )}
+    </section>
     <section class="card">
       <h2 style="margin-top:0">Dados e notas</h2>
       <form method="post" class="stack">
         <div class="fields">
           <label>Nome<input name="name" value={c.name} /></label>
-          <label>Telemóvel<input name="phone" value={c.phone} /></label>
-          <label>NIF<input name="nif" value={c.nif} /></label>
+          <label>Telemóvel<input name="phone" value={c.phone} type="tel" /></label>
+          <label>NIF<input name="nif" value={c.nif} inputmode="numeric" /></label>
         </div>
         <label>Notas<textarea name="notes" rows="4" placeholder="Ex.: prefere tamanho L, amiga da Rita">{c.notes}</textarea></label>
-        <div><button class="btn">Guardar</button> <a class="btn ghost" href={`mailto:${c.email}`}>Enviar email</a></div>
+        <div><button class="btn">Guardar</button></div>
       </form>
-    </section>
-    <section class="card">
-      <h2 style="margin-top:0">Códigos e cartões</h2>
-      {codes.length ? <ul>{codes.map((u) => <li>{u.code} na {u.order_number || 'encomenda'} ({date(u.at)})</li>)}</ul> : <p class="muted">Nunca usou códigos.</p>}
-      {gifts.length > 0 && <ul>{gifts.map((g) => <li>Comprou o cartão {g.code} de {euro(g.value)}{g.recipient_name && ` para ${g.recipient_name}`}</li>)}</ul>}
+      <h3 class="cf-h3">Códigos e cartões</h3>
+      {codes.length ? <ul class="cf-plain">{codes.map((u) => <li>{u.code} na {u.order_number || 'encomenda'} ({date(u.at)})</li>)}</ul> : <p class="muted" style="margin:0">Nunca usou códigos.</p>}
+      {gifts.length > 0 && <ul class="cf-plain">{gifts.map((g) => <li>Comprou o cartão {g.code} de {euro(g.value)}{g.recipient_name && ` para ${g.recipient_name}`}</li>)}</ul>}
     </section>
   </div>
+
   <h2>Encomendas</h2>
   <div class="table">
     {orders.length ? (
@@ -64,7 +120,7 @@ const fav = Object.entries(paid.flatMap((o) => o.lines as any[]).reduce((m: Reco
             <tr>
               <td><a class="row-link" href={`/admin/encomendas/${o.number}/`}>{o.number}</a></td>
               <td>{date(o.created_at)}</td>
-              <td>{(o.lines as any[]).map((l) => `${l.qty}× ${l.name}${l.size ? ` ${l.size}` : ''}`).join(', ')}</td>
+              <td><span class="cf-lines">{(o.lines as any[]).map((l) => <span class="cf-line">{thumb(l) && <img src={thumb(l)} alt="" width="28" height="28" loading="lazy" />}{l.qty > 1 && `${l.qty}× `}{l.name}{l.size ? ` ${l.size}` : ''}</span>)}</span></td>
               <td class="num">{euro(o.total)}</td>
               <td><Status status={o.status} /></td>
             </tr>
@@ -74,3 +130,26 @@ const fav = Object.entries(paid.flatMap((o) => o.lines as any[]).reduce((m: Reco
     ) : <p class="empty">Sem encomendas.</p>}
   </div>
 </Admin>
+
+<style>
+  .cf-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+  .cf-kv { align-items: center; }
+  .cf-tag { display: inline-block; padding: 2px 9px; margin: 0 4px 4px 0; border-radius: 999px; background: #f0f0ee; font-size: 12.5px; }
+  .cf-tag.is-main { background: var(--ink); color: #fff; }
+  .cf-tag.is-warn { background: #fff3dc; color: #8a5a00; }
+  .cf-h3 { margin: 18px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--soft); }
+  .cf-bought { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .cf-bought li { display: flex; gap: 10px; align-items: center; }
+  .cf-bought img, .cf-noimg { width: 48px; height: 48px; object-fit: contain; background: #f5f5f4; border-radius: 8px; flex: 0 0 auto; }
+  .cf-bought span { display: grid; min-width: 0; }
+  .cf-bought small, .cf-rev small { color: var(--soft); font-size: 12.5px; }
+  .cf-rev, .cf-plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+  .cf-rev small { display: block; }
+  .cf-lines { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .cf-line { display: inline-flex; align-items: center; gap: 6px; }
+  .cf-line img { width: 28px; height: 28px; object-fit: contain; background: #f5f5f4; border-radius: 5px; }
+  @media (max-width: 860px) {
+    .cf-actions .btn { flex: 1 1 auto; justify-content: center; }
+    .cf-actions .btn:first-child { flex-basis: 100%; }
+  }
+</style>

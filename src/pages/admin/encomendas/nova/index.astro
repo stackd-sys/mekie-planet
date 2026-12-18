@@ -45,6 +45,20 @@ const opts: Opt[] = products.map((p) => {
 });
 const total = (o: Opt) => (o.sizes.length ? o.sizes.reduce((a, x) => a + (x.n ?? 0), 0) : (o.stock ?? 0));
 const soldOut = (o: Opt) => !o.custom && !o.mto && (o.sizes.length ? o.sizes.every((x) => x.n !== null && x.n <= 0) : o.stock !== null && o.stock <= 0);
+/* vindo da ficha de cliente (?cliente=ID): os dados e a última morada já preenchidos */
+const pre: Record<string, string> = {};
+let preNote = '';
+const cid = Number(Astro.url.searchParams.get('cliente'));
+if (cid) {
+  const [c] = await sql<any[]>`select id, email, name, phone, nif from customers where id = ${cid}`;
+  if (c) {
+    const [last] = await sql<any[]>`select address from orders where customer_id = ${c.id} and address is not null order by created_at desc limit 1`;
+    const [nome, ...rest] = String(c.name || '').trim().split(/\s+/);
+    Object.assign(pre, { nome: nome || '', apelido: rest.join(' '), email: c.email, phone: c.phone, nif: c.nif });
+    if (last?.address) for (const k of ['morada', 'codigo_postal', 'localidade', 'pais']) pre[k] = last.address[k] || '';
+    preNote = `${c.name || c.email}${last?.address ? ', com a última morada' : ''}`;
+  }
+}
 const groups = [...new Set(opts.map((o) => o.cat))].map((cat) => ({ cat, items: opts.filter((o) => o.cat === cat) }));
 ---
 <Admin title="Nova encomenda">
@@ -95,22 +109,22 @@ const groups = [...new Set(opts.map((o) => o.cat))].map((cat) => ({ cat, items: 
       <div class="cs" data-cs>
         <input type="search" placeholder="Já comprou? Procura pelo nome, email ou telemóvel" aria-label="Procurar cliente" autocomplete="off" data-cs-q />
         <ul class="cs__list" role="listbox" hidden data-cs-list></ul>
-        <p class="cs__on" hidden data-cs-on></p>
+        <p class="cs__on" hidden={!preNote} data-cs-on>{preNote && <>Dados de <b>{preNote}</b> <button type="button" data-cs-clear>Limpar</button></>}</p>
       </div>
       <div class="fields">
-        <label>Nome<input name="nome" autocomplete="off" /></label>
-        <label>Apelido<input name="apelido" autocomplete="off" /></label>
-        <label>Email<input name="email" type="email" autocomplete="off" /></label>
-        <label>Telemóvel<input name="phone" type="tel" autocomplete="off" /></label>
-        <label>NIF<input name="nif" inputmode="numeric" autocomplete="off" /></label>
+        <label>Nome<input name="nome" value={pre.nome} autocomplete="off" /></label>
+        <label>Apelido<input name="apelido" value={pre.apelido} autocomplete="off" /></label>
+        <label>Email<input name="email" value={pre.email} type="email" autocomplete="off" /></label>
+        <label>Telemóvel<input name="phone" value={pre.phone} type="tel" autocomplete="off" /></label>
+        <label>NIF<input name="nif" value={pre.nif} inputmode="numeric" autocomplete="off" /></label>
       </div>
-      <details class="addr">
+      <details class="addr" open={!!pre.morada}>
         <summary>Juntar morada de envio</summary>
         <div class="fields" style="margin-top:10px">
-          <label>Morada<input name="morada" autocomplete="off" /></label>
-          <label>Código postal<input name="codigo_postal" inputmode="numeric" autocomplete="off" /></label>
-          <label>Localidade<input name="localidade" autocomplete="off" /></label>
-          <label>País<select name="pais">{destinations.map((d) => <option>{d.name}</option>)}</select></label>
+          <label>Morada<input name="morada" value={pre.morada} autocomplete="off" /></label>
+          <label>Código postal<input name="codigo_postal" value={pre.codigo_postal} inputmode="numeric" autocomplete="off" /></label>
+          <label>Localidade<input name="localidade" value={pre.localidade} autocomplete="off" /></label>
+          <label>País<select name="pais">{destinations.map((d) => <option selected={pre.pais === d.name}>{d.name}</option>)}</select></label>
         </div>
       </details>
       <label>Notas<textarea name="notas"></textarea></label>
