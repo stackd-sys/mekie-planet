@@ -11,7 +11,9 @@ export const SEGMENTS: Record<string, string> = {
 
 const VALID = "status in ('paga','enviada','entregue')";
 
-export async function listCustomers(segment: string, q: string) {
+export const SORTS: Record<string, string> = { '': 'Mais recentes', gasto: 'Mais gastaram', encomendas: 'Mais encomendas' };
+
+export async function listCustomers(segment: string, q: string, sort = '') {
   const sql = await db();
   const like = `%${q}%`;
   if (segment === 'newsletter') {
@@ -29,12 +31,16 @@ export async function listCustomers(segment: string, q: string) {
     )
     select c.id, c.email, c.name, c.phone, c.created_at as since,
       coalesce(st.orders, 0) as orders, coalesce(st.spent, 0) as spent, st.last_order,
-      exists (select 1 from subscribers s where s.email = c.email and s.unsubscribed_at is null) as newsletter
+      exists (select 1 from subscribers s where s.email = c.email and s.unsubscribed_at is null) as newsletter,
+      (select l->>'size' from orders o, jsonb_array_elements(o.lines) l
+        where o.customer_id = c.id and o.${sql.unsafe(VALID)} and l->>'size' in ('XS','S','M','L','XL','XXL')
+        group by 1 order by sum(coalesce((l->>'qty')::int, 1)) desc limit 1) as size,
+      (select o.lines from orders o where o.customer_id = c.id and o.${sql.unsafe(VALID)} order by o.created_at desc limit 1) as last_lines
     from customers c left join stats st on st.customer_id = c.id
     where (${q} = '' or c.email ilike ${like} or c.name ilike ${like} or c.phone ilike ${like})
       and (${segment} = ''
         or (${segment} = 'novos' and coalesce(st.orders, 0) = 1)
         or (${segment} = 'recorrentes' and coalesce(st.orders, 0) >= 2)
         or (${segment} = 'inativos' and st.last_order < now() - interval '180 days'))
-    order by coalesce(st.last_order, c.created_at) desc limit 1000`;
+    order by ${sort === 'gasto' ? sql`coalesce(st.spent, 0) desc,` : sort === 'encomendas' ? sql`coalesce(st.orders, 0) desc, coalesce(st.spent, 0) desc,` : sql``} coalesce(st.last_order, c.created_at) desc limit 1000`;
 }

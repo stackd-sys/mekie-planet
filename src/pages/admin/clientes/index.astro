@@ -1,13 +1,14 @@
 ---
 export const prerender = false;
 import Admin from '../../../layouts/Admin.astro';
-import { listCustomers, SEGMENTS } from '../../../lib/server/customers';
+import { listCustomers, SEGMENTS, SORTS } from '../../../lib/server/customers';
 import { db } from '../../../lib/server/db';
 import { euro, date } from '../../../lib/server/format';
 
 const seg = Astro.url.searchParams.get('grupo') || '';
 const q = (Astro.url.searchParams.get('q') || '').trim();
-const rows = await listCustomers(seg, q);
+const sort = Object.hasOwn(SORTS, Astro.url.searchParams.get('ordem') || '') ? Astro.url.searchParams.get('ordem')! : '';
+const rows = await listCustomers(seg, q, sort);
 const sql = await db();
 const [t] = await sql<any[]>`
   select (select count(*)::int from customers) as clientes,
@@ -15,6 +16,19 @@ const [t] = await sql<any[]>`
     (select count(*)::int from (select customer_id from orders where status in ('paga','enviada','entregue') group by customer_id having count(*) > 1) x) as repeat,
     (select coalesce(avg(total), 0) from orders where status in ('paga','enviada','entregue')) as ticket`;
 const qs = new URLSearchParams({ ...(seg ? { grupo: seg } : {}), ...(q ? { q } : {}) }).toString();
+const href = (p: { grupo?: string; ordem?: string }) => {
+  const u = new URLSearchParams({ ...(q ? { q } : {}) });
+  const g = p.grupo ?? seg; const o = p.ordem ?? sort;
+  if (g) u.set('grupo', g);
+  if (o) u.set('ordem', o);
+  return `/admin/clientes/${u.size ? `?${u}` : ''}`;
+};
+const ago = (d: any) => {
+  const n = Math.floor((Date.now() - new Date(d).getTime()) / 864e5);
+  return n < 1 ? 'hoje' : n === 1 ? 'ontem' : n < 30 ? `há ${n} dias` : n < 60 ? 'há 1 mês' : n < 365 ? `há ${Math.floor(n / 30)} meses` : date(d);
+};
+const lastPieces = (lines: any) => ((lines ?? []) as any[]).map((l) => l.name).filter(Boolean);
+const top = sort === 'gasto' && !q ? 3 : 0;
 ---
 <Admin title="Clientes">
   <div class="bar" style="justify-content:space-between">
@@ -27,31 +41,78 @@ const qs = new URLSearchParams({ ...(seg ? { grupo: seg } : {}), ...(q ? { q } :
     <div class="card kpi"><p>Valor médio por encomenda</p><strong>{euro(t.ticket)}</strong></div>
     <div class="card kpi"><p>Na newsletter</p><strong>{t.subs}</strong></div>
   </div>
-  <nav class="tabs">
-    {Object.entries(SEGMENTS).map(([k, v]) => <a href={k ? `?grupo=${k}` : '/admin/clientes/'} class:list={{ 'is-on': seg === k }}>{v}</a>)}
+  <nav class="tabs" aria-label="Grupos">
+    {Object.entries(SEGMENTS).map(([k, v]) => <a href={href({ grupo: k, ordem: k === 'newsletter' ? '' : undefined })} class:list={{ 'is-on': seg === k }}>{v}</a>)}
   </nav>
-  <form class="bar" method="get">
-    {seg && <input type="hidden" name="grupo" value={seg} />}
-    <input name="q" value={q} placeholder="Nome, email ou telemóvel" style="width:260px" />
-    <button class="btn ghost small">Procurar</button>
-  </form>
-  <div class="table">
-    {rows.length ? (
-      <table>
-        <thead><tr><th>Cliente</th><th class="num">Encomendas</th><th class="num">Total gasto</th><th>Última compra</th><th>Newsletter</th></tr></thead>
-        <tbody>
-          {rows.map((c) => (
-            <tr>
-              <td>{c.id ? <a class="row-link" href={`/admin/clientes/${c.id}/`}>{c.name || c.email}</a> : <strong>{c.email}</strong>}<br /><span class="muted">{c.email}{c.phone && ` · ${c.phone}`}</span></td>
-              <td class="num">{c.orders}</td>
-              <td class="num">{euro(c.spent)}</td>
-              <td>{c.last_order ? date(c.last_order) : <span class="muted">—</span>}</td>
-              <td>{c.newsletter ? <span class="badge ok">Sim</span> : <span class="muted">Não</span>}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    ) : <p class="empty">Sem clientes neste grupo.</p>}
+  <div class="bar cl-bar">
+    <form method="get" class="cl-search">
+      {seg && <input type="hidden" name="grupo" value={seg} />}
+      {sort && <input type="hidden" name="ordem" value={sort} />}
+      <input name="q" value={q} placeholder="Nome, email ou telemóvel" />
+      <button class="btn ghost small">Procurar</button>
+    </form>
+    {seg !== 'newsletter' && (
+      <div class="cl-sort" role="group" aria-label="Ordenar">
+        {Object.entries(SORTS).map(([k, v]) => <a href={href({ ordem: k })} class:list={{ 'is-on': sort === k }}>{v}</a>)}
+      </div>
+    )}
   </div>
-  <p class="note" style="margin-top:12px">Para anúncios (públicos personalizados na Meta ou no Google), usa só os contactos com newsletter "Sim": deram consentimento para receber comunicações da Mekie.</p>
+  {rows.length ? (
+    <ul class="card cl-list">
+      {rows.map((c, i) => {
+        const pieces = lastPieces(c.last_lines);
+        const inner = (
+          <>
+            <span class="cl-av" aria-hidden="true">{top && i < top ? i + 1 : (c.name || c.email || '?').trim().charAt(0).toUpperCase()}</span>
+            <span class="cl-who">
+              <strong>{c.name || c.email}</strong>
+              <span class="muted">{c.name ? c.email : ''}{c.phone && `${c.name ? ' · ' : ''}${c.phone}`}</span>
+              {c.last_order && <span class="cl-last">Última compra {ago(c.last_order)}{pieces.length > 0 && <>: {pieces.slice(0, 2).join(', ')}{pieces.length > 2 && ` e mais ${pieces.length - 2}`}</>}</span>}
+            </span>
+            <span class="cl-tags">
+              {c.size && <span class="cl-size" title="Tamanho que costuma levar">{c.size}</span>}
+              {c.newsletter && <span class="badge ok">Newsletter</span>}
+            </span>
+            <span class="cl-num">
+              {c.id ? <><strong>{euro(c.spent)}</strong><span class="muted">{c.orders} {c.orders === 1 ? 'encomenda' : 'encomendas'}</span></> : <span class="muted">Desde {date(c.since)}</span>}
+            </span>
+          </>
+        );
+        return <li>{c.id ? <a class="cl-row" href={`/admin/clientes/${c.id}/`}>{inner}</a> : <div class="cl-row">{inner}</div>}</li>;
+      })}
+    </ul>
+  ) : <p class="empty card">Sem clientes neste grupo.</p>}
+  <p class="note" style="margin-top:12px">Para anúncios (públicos personalizados na Meta ou no Google), usa só os contactos com a etiqueta Newsletter: deram consentimento para receber comunicações da Mekie.</p>
 </Admin>
+
+<style>
+  .cl-bar { justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .cl-search { display: flex; gap: 8px; flex: 1 1 260px; max-width: 380px; }
+  .cl-search input[name='q'] { flex: 1; min-width: 0; }
+  .cl-search .btn { flex: none; }
+  .cl-sort { display: inline-flex; border: 1px solid rgba(0,0,0,.12); border-radius: 999px; padding: 3px; background: #fff; max-width: 100%; overflow-x: auto; }
+  .cl-sort a { padding: 6px 12px; border-radius: 999px; font-size: 13px; white-space: nowrap; text-decoration: none; color: inherit; }
+  .cl-sort a.is-on { background: var(--ink, #1c1c1c); color: #fff; }
+  .cl-list { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+  .cl-list li + li { border-top: 1px solid rgba(0,0,0,.07); }
+  .cl-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 130px; gap: 14px; align-items: center; padding: 13px 18px; color: inherit; text-decoration: none; }
+  a.cl-row:hover { background: rgba(0,0,0,.025); }
+  .cl-av { width: 40px; height: 40px; border-radius: 50%; background: #efeee9; display: grid; place-items: center; font-weight: 600; font-size: 15px; }
+  .cl-who { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+  .cl-who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cl-who .muted { font-size: 13px; }
+  .cl-last { font-size: 13px; color: var(--soft, #666); }
+  .cl-tags { display: flex; gap: 6px; align-items: center; }
+  .cl-size { min-width: 30px; padding: 3px 8px; border-radius: 8px; border: 1px solid rgba(0,0,0,.18); font-size: 12.5px; font-weight: 600; text-align: center; }
+  .cl-num { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+  .cl-num .muted { font-size: 12.5px; }
+  @media (max-width: 860px) {
+    .cl-search { max-width: none; flex-basis: 100%; }
+    .cl-row { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 14px; }
+    .cl-av { width: 36px; height: 36px; grid-row: span 2; align-self: start; }
+    .cl-who { grid-column: 2 / 4; }
+    .cl-who .cl-last { white-space: normal; }
+    .cl-tags { grid-column: 2; grid-row: 2; }
+    .cl-num { grid-column: 3; grid-row: 2; flex-direction: row; gap: 6px; align-items: baseline; }
+  }
+</style>
