@@ -3,7 +3,7 @@ export const prerender = false;
 import Admin from '../../../layouts/Admin.astro';
 import Flash from '../../../components/admin/Flash.astro';
 import { db } from '../../../lib/server/db';
-import { allProducts as products } from '../../../data/products';
+import { allProducts as products, categories } from '../../../data/products';
 import { postForm, done, num } from '../../../lib/server/admin';
 import { rebuildSite, hasDeployHook } from '../../../lib/server/deploy';
 import { date } from '../../../lib/server/format';
@@ -44,47 +44,189 @@ const waiting = await sql<any[]>`select product, size, count(*)::int as n from n
 const waitFor = (name: string, size = '') => waiting.find((w) => w.product === name && w.size === size)?.n ?? 0;
 const lastUpdate = Math.max(...[...state.values()].map((r) => new Date(r.updated_at).getTime()));
 const hook = hasDeployHook();
-const sizes = ['XS', 'S', 'M', 'L', 'XL'];
+const topCat = (slug: string) => categories.find((c) => c.slug === slug)?.parent ?? slug;
+const cats = categories.filter((c) => !c.parent && products.some((p) => topCat(p.category) === c.slug));
+const LOW = 2;
+const rows = products.map((p) => {
+  const s = state.get(p.id);
+  const ss = (s?.size_stock ?? p.sizeStock) as Record<string, number> | null;
+  const fullName = p.customizable ? p.name : `${p.name} ${p.color}`;
+  const total: number | null = p.sizeStock ? Object.values(ss ?? {}).reduce((a, b) => a + b, 0) : p.customizable ? null : (s?.stock ?? null);
+  const waits = (p.sizes ? p.sizes.map((z) => [z, waitFor(fullName, z)]) : [['', waitFor(fullName)]]).filter(([, n]) => n) as [string, number][];
+  const level = total === null ? 'na' : total === 0 ? 'zero' : total <= LOW ? 'low' : 'ok';
+  return { p, s, ss, total, waits, level, cat: topCat(p.category) };
+});
+const nZero = rows.filter((r) => r.level === 'zero').length;
+const nLow = rows.filter((r) => r.level === 'low').length;
+const nWait = rows.filter((r) => r.waits.length).length;
 ---
 <Admin title="Stock e produtos" wide>
   <h1>Stock e produtos</h1>
   <p class="sub">Muda o preço e o stock e carrega em Guardar. {hook ? 'O site atualiza sozinho em 1 ou 2 minutos.' : 'Para o site atualizar sozinho, falta o VERCEL_DEPLOY_HOOK (vê o README).'} Última alteração: {date(new Date(lastUpdate), true)}.</p>
   <Flash />
-  <form method="post">
-    <div class="table">
-      <table>
-        <thead><tr><th>Produto</th><th class="num">Preço (€)</th>{sizes.map((s) => <th class="num">{s}</th>)}<th class="num">Stock</th><th>Avisa-me</th></tr></thead>
-        <tbody>
-          {products.map((p) => {
-            const s = state.get(p.id);
-            const ss = s?.size_stock ?? p.sizeStock;
-            const fullName = p.customizable ? p.name : `${p.name} ${p.color}`;
-            const total = ss ? Object.values(ss as Record<string, number>).reduce((a, b) => a + b, 0) : s?.stock;
-            const waits = p.sizes ? p.sizes.map((z) => [z, waitFor(fullName, z)]).filter(([, n]) => n) : waitFor(fullName) ? [['', waitFor(fullName)]] : [];
-            return (
-              <tr>
-                <td style="display:flex;gap:10px;align-items:center;min-width:240px">
-                  <img src={p.images[0].replace('.webp', '-xs.webp')} alt="" width="44" height="44" style="object-fit:contain;background:#f5f5f4;border-radius:6px" />
-                  <span><a href={`/produto/${p.slug}/`} target="_blank"><strong>{p.name}{p.customizable && p.sizes ? ` ${p.sizes.join(", ")}` : ""}</strong></a><br /><span class="muted">{p.customizable ? 'Feito por encomenda' : p.color}{p.madeToOrderDays && !p.customizable ? ' · depois do stock, por encomenda' : ''}</span></span>
-                </td>
-                <td class="num"><input name={`price-${p.id}`} value={Number(s?.price ?? p.regularPrice).toFixed(2)} inputmode="decimal" style="width:80px;text-align:right" /></td>
-                {sizes.map((z) => (
-                  <td class="num sz">{p.sizeStock && p.sizes?.includes(z)
-                    ? <input type="number" min="0" name={`s-${p.id}-${z}`} value={(ss as any)?.[z] ?? 0} style={`width:58px;text-align:right;${!((ss as any)?.[z]) ? 'color:var(--bad)' : ''}`} />
-                    : ''}</td>
-                ))}
-                <td class="num">{p.sizeStock
-                  ? <strong style={!total ? 'color:var(--bad)' : ''}>{total}</strong>
-                  : p.customizable ? <span class="muted">—</span>
-                  : <input type="number" min="0" name={`stock-${p.id}`} value={s?.stock ?? ''} placeholder="∞" style={`width:64px;text-align:right;${s?.stock === 0 ? 'color:var(--bad)' : ''}`} />}</td>
-                <td>{waits.length ? waits.map(([z, n]) => <span class="badge warn" style="margin:0 4px 4px 0">{z ? `${z}: ` : ''}{n}</span>) : <span class="muted">—</span>}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+
+  <div class="pf">
+    <input type="search" class="pf__q" placeholder="Procurar peça ou cor" aria-label="Procurar peça ou cor" data-q />
+    <div class="tabs pf__chips" role="group" aria-label="Filtrar">
+      <button type="button" class="is-on" data-f="">Todas <span class="count">{rows.length}</span></button>
+      <button type="button" data-f="zero">Esgotadas <span class="count">{nZero}</span></button>
+      <button type="button" data-f="low">Pouco stock <span class="count">{nLow}</span></button>
+      {nWait > 0 && <button type="button" data-f="wait">Pedidos de aviso <span class="count">{nWait}</span></button>}
+      {cats.map((c) => <button type="button" data-f={`cat:${c.slug}`}>{c.name}</button>)}
     </div>
-    <p class="bar" style="margin-top:14px;position:sticky;bottom:0;background:var(--bg);padding:12px 0"><button class="btn">Guardar e atualizar o site</button> <a class="btn ghost" href="/admin/newsletter/?ver=avisos">Ver pedidos de aviso</a></p>
+  </div>
+
+  <form method="post" data-form>
+    <div class="pl">
+      {rows.map(({ p, s, ss, total, waits, level, cat }) => (
+        <div class={`pr is-${level}`} data-level={level} data-cat={cat} data-wait={waits.length ? '1' : ''} data-name={`${p.name} ${p.color}`.toLowerCase()}>
+          <button type="button" class="pr__head" aria-expanded="false">
+            <img src={p.images[0].replace('.webp', '-xs.webp')} alt="" width="44" height="44" loading="lazy" />
+            <span class="pr__name"><strong>{p.name}</strong><small>{p.customizable ? 'Feito por encomenda' : p.color}{p.madeToOrderDays && !p.customizable ? ' · depois, por encomenda' : ''}</small></span>
+            <span class="pr__sum">
+              <span class="pr__total" data-total>{total === null ? (p.customizable ? 'por encomenda' : 'sem limite') : total === 0 ? 'esgotada' : `${total} em stock`}</span>
+              <span class="pr__price" data-price-sum>{Number(s?.price ?? p.regularPrice).toFixed(2).replace('.', ',')}€</span>
+            </span>
+            <span class="pr__dot" title="Alterado, falta guardar"></span>
+          </button>
+          <div class="pr__body">
+            <label class="pr__f pr__f--price"><span>Preço (€)</span><input name={`price-${p.id}`} value={Number(s?.price ?? p.regularPrice).toFixed(2)} inputmode="decimal" data-price /></label>
+            {p.sizeStock ? (
+              <div class="pr__sizes">
+                {(p.sizes ?? []).map((z) => (
+                  <label class="pr__f"><span>{z}</span><input type="number" min="0" inputmode="numeric" name={`s-${p.id}-${z}`} value={ss?.[z] ?? 0} class:list={{ 'is-zero': !ss?.[z] }} data-size /></label>
+                ))}
+              </div>
+            ) : p.customizable ? (
+              <p class="pr__na muted">Feito por encomenda, sem stock.</p>
+            ) : (
+              <label class="pr__f"><span>Stock</span><input type="number" min="0" inputmode="numeric" name={`stock-${p.id}`} value={s?.stock ?? ''} placeholder="∞" class:list={{ 'is-zero': s?.stock === 0 }} data-size /></label>
+            )}
+            <a class="pr__link" href={`/produto/${p.slug}/`} target="_blank" rel="noopener">Ver no site</a>
+            {waits.length > 0 && <p class="pr__wait">À espera: {waits.map(([z, n]) => <span class="badge warn">{z ? `${z}: ` : ''}{n}</span>)}</p>}
+          </div>
+        </div>
+      ))}
+      <p class="empty" data-none hidden>Nenhuma peça com este filtro.</p>
+    </div>
+    <p class="pr-save"><button class="btn" data-save>Guardar e atualizar o site</button> <a class="btn ghost" href="/admin/newsletter/?ver=avisos">Ver pedidos de aviso</a></p>
   </form>
-  <p class="note">Produtos novos, fotos e textos continuam a ser alterados no código do site. O stock sai sozinho quando uma encomenda é marcada como paga e volta quando é cancelada ou devolvida.</p>
+  <p class="note">Produtos novos, fotos e textos continuam a ser alterados no código do site. O stock sai sozinho quando uma encomenda é marcada como paga e volta quando é cancelada ou devolvida. "Pouco stock" quer dizer {LOW} peças ou menos.</p>
 </Admin>
+
+<script is:inline>
+  (() => {
+    const list = [...document.querySelectorAll('.pr')];
+    const q = document.querySelector('[data-q]');
+    const chips = [...document.querySelectorAll('[data-f]')];
+    const none = document.querySelector('[data-none]');
+    let f = '';
+    const apply = () => {
+      const term = q.value.trim().toLowerCase();
+      let shown = 0;
+      list.forEach((r) => {
+        const okF = !f || (f === 'wait' ? r.dataset.wait : f.startsWith('cat:') ? r.dataset.cat === f.slice(4) : r.dataset.level === f);
+        const ok = okF && (!term || r.dataset.name.includes(term));
+        r.hidden = !ok; if (ok) shown++;
+      });
+      none.hidden = shown > 0;
+    };
+    chips.forEach((c) => c.addEventListener('click', () => { f = c.dataset.f; chips.forEach((x) => x.classList.toggle('is-on', x === c)); apply(); }));
+    q.addEventListener('input', apply);
+
+    /* no telemóvel cada peça abre ao tocar */
+    list.forEach((r) => r.querySelector('.pr__head').addEventListener('click', (e) => {
+      const open = r.classList.toggle('is-open');
+      e.currentTarget.setAttribute('aria-expanded', String(open));
+    }));
+
+    /* total ao vivo e marca das peças alteradas */
+    const save = document.querySelector('[data-save]');
+    const label = save.textContent;
+    const update = () => {
+      const n = list.filter((r) => r.classList.contains('is-dirty')).length;
+      save.textContent = n ? `Guardar ${n} ${n === 1 ? 'alteração' : 'alterações'}` : label;
+    };
+    list.forEach((r) => {
+      const sizes = [...r.querySelectorAll('[data-size]')];
+      const tot = r.querySelector('[data-total]');
+      const price = r.querySelector('[data-price]');
+      const priceSum = r.querySelector('[data-price-sum]');
+      r.addEventListener('input', () => {
+        if (sizes.length && sizes[0].value !== '') {
+          const t = sizes.reduce((a, i) => a + (Math.max(0, parseInt(i.value, 10)) || 0), 0);
+          const lv = t === 0 ? 'zero' : t <= 2 ? 'low' : 'ok';
+          tot.textContent = t === 0 ? 'esgotada' : `${t} em stock`;
+          r.classList.remove('is-zero', 'is-low', 'is-ok', 'is-na'); r.classList.add(`is-${lv}`);
+        }
+        sizes.forEach((i) => i.classList.toggle('is-zero', i.value !== '' && !(parseInt(i.value, 10) > 0)));
+        const pv = Number(price.value.replace(',', '.'));
+        if (pv > 0) priceSum.textContent = `${pv.toFixed(2).replace('.', ',')}€`;
+        r.classList.toggle('is-dirty', [...r.querySelectorAll('input')].some((i) => i.value !== i.defaultValue));
+        update();
+      });
+    });
+    const form = document.querySelector('[data-form]');
+    form.addEventListener('submit', () => { form.dataset.sending = '1'; });
+    window.addEventListener('beforeunload', (e) => { if (document.querySelector('.pr.is-dirty') && !form.dataset.sending) e.preventDefault(); });
+  })();
+</script>
+
+<style>
+  .pf { display: grid; gap: 10px; margin: 0 0 12px; }
+  .pf__q { max-width: 360px; }
+  .pf__chips button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; color: var(--ink); }
+  .pf__chips button:hover { border-color: #b9b9b5; }
+  .pf__chips button.is-on { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  .pl { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .pr { display: grid; grid-template-columns: minmax(300px, 1fr) auto; align-items: center; gap: 16px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .pr[hidden] { display: none; }
+  .pr__head { display: flex; align-items: center; gap: 12px; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: default; min-width: 0; position: relative; }
+  .pr__head img { width: 44px; height: 44px; object-fit: contain; background: #f5f5f4; border-radius: 8px; flex: 0 0 auto; }
+  .pr__name { display: grid; min-width: 0; }
+  .pr__name small { color: var(--soft); font-size: 12.5px; }
+  .pr__name { flex: 1; }
+  .pr__sum { display: flex; flex: 0 0 auto; }
+  .pr__price { display: none; }
+  .pr__total { padding: 2px 8px; border-radius: 999px; background: #eef6f0; color: var(--ok); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+  .pr.is-low .pr__total { background: #fff3dc; color: #8a5a00; }
+  .pr.is-zero .pr__total { background: #fbe9e7; color: var(--bad); }
+  .pr.is-na .pr__total { background: #f0f0ee; color: var(--soft); font-weight: 500; }
+  .pr__dot { position: absolute; left: 36px; top: -3px; width: 10px; height: 10px; border-radius: 50%; background: #e08a00; border: 2px solid #fff; display: none; }
+  .pr.is-dirty .pr__dot { display: block; }
+  .pr__body { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+  .pr__sizes { display: flex; gap: 6px; }
+  .pr__f { display: grid; gap: 3px; font-size: 11px; color: var(--soft); text-align: center; }
+  .pr__f input { width: 56px; text-align: center; padding: 7px 4px; }
+  .pr__f--price input { width: 78px; text-align: right; padding-right: 8px; }
+  .pr__f input.is-zero { color: var(--bad); border-color: #e7b4ae; background: #fdf3f2; }
+  .pr__na { margin: 0 0 8px; font-size: 12.5px; }
+  .pr__link { font-size: 12.5px; color: var(--soft); padding-bottom: 8px; }
+  .pr__wait { flex-basis: 100%; margin: 0; text-align: right; font-size: 12px; color: var(--soft); }
+  .pr__wait .badge { margin-left: 4px; }
+  .pr.is-zero .pr__name strong { color: var(--bad); }
+  .pr-save { display: flex; gap: 10px; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; margin: 0; z-index: 5; }
+
+  @media (max-width: 860px) {
+    .pf__q { max-width: none; }
+    .pl { border-radius: 10px; }
+    .pr { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+    .pr__head { cursor: pointer; padding: 10px 12px; width: 100%; }
+    .pr__name { flex: 1; }
+    .pr__sum { display: grid; justify-items: end; gap: 2px; font-size: 12.5px; }
+    .pr__price { display: block; color: var(--soft); }
+    .pr__dot { left: 46px; top: 6px; }
+    .pr__body { display: none; padding: 4px 12px 14px; justify-content: flex-start; gap: 12px; }
+    .pr.is-open { background: #fafaf8; }
+    .pr.is-open .pr__body { display: flex; }
+    .pr__sizes { flex: 1 1 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .pr__f input { width: 100%; font-size: 16px; padding: 9px 4px; }
+    .pr__f--price { order: -1; }
+    .pr__f--price input { width: 110px; }
+    .pr__wait { text-align: left; }
+    .pr-save { bottom: calc(60px + env(safe-area-inset-bottom, 0px)); margin: 0 -16px; padding: 10px 16px; }
+    .pr-save .btn { flex: 1; justify-content: center; }
+    .pr-save .ghost { display: none; }
+  }
+</style>
