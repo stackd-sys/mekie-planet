@@ -120,7 +120,7 @@ export const socialPosts: SocialPost[] = [
     why: 'Mostra as peças juntas, como se usam de verdade, e responde à pergunta "com que é que isto fica bem?". A pergunta do fim dá comentários fáceis.',
     caption: `4 looks para o fim de semana, zero esforço.\n\nQual é o teu: 1, 2, 3 ou 4? Diz nos comentários.\n\nTodas as peças em mekie-planet.com.\n\n${HT} #streetwearportugal #outfit #lookdodia`,
     notes: [['Etiquetar', 'As peças de cada look, se a loja do Instagram estiver ligada'], ['Stories', 'Partilhar o look mais votado no sábado'], ['Medir', 'Guardados e comentários']],
-    files: ['sp12-v2-1.jpg', 'sp12-v2-2.jpg', 'sp12-v2-3.jpg', 'sp12-v2-4.jpg', 'sp12-v2-5.jpg', 'sp12-v2-6.jpg'],
+    files: ['sp12-v2-1.jpg', 'sp12-v3-2.jpg', 'sp12-v3-3.jpg', 'sp12-v3-4.jpg', 'sp12-v3-5.jpg', 'sp12-v2-6.jpg'],
   },
   {
     id: 'sp19', date: '2026-12-17', time: '19:30', format: 'reel', title: 'Como chega a tua encomenda', pillar: 'Confiança',
