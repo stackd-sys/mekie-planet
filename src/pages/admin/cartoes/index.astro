@@ -38,6 +38,16 @@ const cards = await sql<any[]>`
   from gift_cards g where (${q} = '' or g.code like ${'%' + q + '%'} or upper(g.recipient_name) like ${'%' + q + '%'} or upper(g.recipient_email) like ${'%' + q + '%'})
   order by g.created_at desc limit 300`;
 const [t] = await sql<any[]>`select coalesce(sum(value), 0) as sold, coalesce(sum(balance) filter (where expires_at >= current_date), 0) as open from gift_cards`;
+const today = new Date(new Date().toDateString());
+const in30 = new Date(today.getTime() + 30 * 864e5);
+const stateOf = (g: any) => (new Date(g.expires_at) < today ? 'expirados' : Number(g.balance) === 0 ? 'gastos' : 'ativos');
+const soon = (g: any) => stateOf(g) === 'ativos' && new Date(g.expires_at) <= in30;
+const FILTERS: [string, string][] = [['todos', 'Todos'], ['ativos', 'Com saldo'], ['enviar', 'Por enviar'], ['acabar', 'Expiram em 30 dias'], ['gastos', 'Gastos'], ['expirados', 'Expirados']];
+const fil = FILTERS.some(([k]) => k === Astro.url.searchParams.get('f')) ? Astro.url.searchParams.get('f')! : 'todos';
+const match = (g: any, k: string) => k === 'todos' || (k === 'enviar' ? !g.sent_at : k === 'acabar' ? soon(g) : stateOf(g) === k);
+const count = Object.fromEntries(FILTERS.map(([k]) => [k, cards.filter((g) => match(g, k)).length]));
+const shown = cards.filter((g) => match(g, fil));
+const link = (k: string) => `?${new URLSearchParams({ ...(q ? { q } : {}), ...(k !== 'todos' ? { f: k } : {}) })}`;
 ---
 <Admin title="Cartões presente">
   <h1>Cartões presente</h1>
@@ -46,6 +56,8 @@ const [t] = await sql<any[]>`select coalesce(sum(value), 0) as sold, coalesce(su
   <div class="grid kpis" style="margin-bottom:14px">
     <div class="card kpi"><p>Total em cartões</p><strong>{euro(t.sold)}</strong></div>
     <div class="card kpi"><p>Saldo por usar</p><strong>{euro(t.open)}</strong><small>dinheiro que já recebeste e ainda vai ser gasto na loja</small></div>
+    <div class="card kpi"><p>Por enviar</p><strong>{count.enviar}</strong><small>{count.enviar ? 'cartões que a pessoa ainda não recebeu' : 'tudo enviado'}</small></div>
+    <div class="card kpi"><p>Expiram em 30 dias</p><strong>{count.acabar}</strong><small>{count.acabar ? 'com saldo, vale lembrar quem os tem' : 'nenhum para já'}</small></div>
   </div>
   <details class="card">
     <summary style="cursor:pointer;font-weight:600">Criar cartão</summary>
@@ -64,20 +76,30 @@ const [t] = await sql<any[]>`select coalesce(sum(value), 0) as sold, coalesce(su
       <div><button class="btn">Criar cartão</button></div>
     </form>
   </details>
-  <form class="bar" method="get" style="margin-top:16px"><input name="q" value={q} placeholder="Código ou nome" style="width:240px" /><button class="btn ghost small">Procurar</button></form>
+  <form class="bar gc-search" method="get">{fil !== 'todos' && <input type="hidden" name="f" value={fil} />}<input name="q" value={q} placeholder="Código, nome ou email" /><button class="btn ghost small">Procurar</button></form>
+  <nav class="tabs" aria-label="Filtrar cartões">{FILTERS.map(([k, l]) => <a href={link(k)} class:list={[{ 'is-on': fil === k }]}>{l} <small>{count[k]}</small></a>)}</nav>
   <div class="stack">
-    {cards.length ? cards.map((g) => {
-      const expired = new Date(g.expires_at) < new Date(new Date().toDateString());
+    {shown.length ? shown.map((g) => {
+      const st = stateOf(g);
+      const pct = Number(g.value) > 0 ? Math.round((Number(g.balance) / Number(g.value)) * 100) : 0;
+      const moves = g.moves ?? [];
       return (
-        <details class="card">
-          <summary style="cursor:pointer;display:flex;gap:14px;flex-wrap:wrap;align-items:center">
-            <strong>{g.code}</strong>
-            <span>{euro(g.balance)} de {euro(g.value)}</span>
-            {expired ? <span class="badge off">Expirado</span> : Number(g.balance) === 0 ? <span class="badge done">Gasto</span> : <span class="badge ok">Válido até {date(g.expires_at)}</span>}
-            <span class="muted">{g.recipient_name || g.recipient_email || '—'}{g.order_number && ` · ${g.order_number}`}</span>
-            {!g.sent_at && <span class="badge warn">Por enviar</span>}
+        <details class="card gc">
+          <summary class="gc__sum">
+            <span class="gc__id">
+              <strong class="gc__code">{g.code}</strong>
+              <span class="muted">{g.recipient_name || g.recipient_email || 'Sem nome'}</span>
+            </span>
+            <span class="gc__bal">
+              <span><strong>{euro(g.balance)}</strong> <span class="muted">de {euro(g.value)}</span></span>
+              <span class="gc__bar" aria-hidden="true"><i style={`width:${pct}%`} class:list={[st]}></i></span>
+            </span>
+            <span class="gc__tags">
+              {st === 'expirados' ? <span class="badge off">Expirado</span> : st === 'gastos' ? <span class="badge done">Gasto</span> : <span class:list={['badge', soon(g) ? 'warn' : 'ok']}>Até {date(g.expires_at)}</span>}
+              {!g.sent_at && <span class="badge warn">Por enviar</span>}
+            </span>
           </summary>
-          <div class="grid two" style="margin-top:12px">
+          <div class="gc__body">
             <div>
               <dl class="kv">
                 <dt>De</dt><dd>{g.buyer || '—'}</dd>
@@ -87,21 +109,32 @@ const [t] = await sql<any[]>`select coalesce(sum(value), 0) as sold, coalesce(su
                 <dt>Enviado</dt><dd>{g.sent_at ? date(g.sent_at, true) : 'Não'}</dd>
                 {g.notes && <><dt>Notas</dt><dd>{g.notes}</dd></>}
               </dl>
-              <ul class="note">{(g.moves ?? []).map((m: any) => <li>{date(m.at)}: {Number(m.amount) > 0 ? '+' : ''}{euro(m.amount)} {m.note}{m.order_number && ` (${m.order_number})`}</li>)}</ul>
+              <p class="gc__h">Movimentos</p>
+              {moves.length ? (
+                <ul class="gc__moves">{moves.map((m: any) => (
+                  <li><span class="muted">{date(m.at)}</span><span>{m.note}{m.order_number && <> · <a href={`/admin/encomendas/${m.order_number}/`}>{m.order_number}</a></>}</span><strong class:list={[Number(m.amount) > 0 ? 'up' : 'down']}>{Number(m.amount) > 0 ? '+' : ''}{euro(m.amount)}</strong></li>
+                ))}</ul>
+              ) : <p class="muted">Ainda não foi usado.</p>}
             </div>
             <div class="stack">
-              <form method="post" class="stack">
-                <input type="hidden" name="action" value="adjust" /><input type="hidden" name="code" value={g.code} />
-                <div class="fields"><label>Valor (€, negativo desconta)<input name="amount" inputmode="decimal" placeholder="-20,00" /></label><label>Encomenda<input name="order" placeholder="MK-1001" /></label></div>
-                <label>Motivo<input name="note" placeholder="Ex.: usado numa venda em mão" /></label>
-                <div><button class="btn small">Ajustar saldo</button></div>
-              </form>
-              <form method="post"><input type="hidden" name="action" value="send" /><input type="hidden" name="code" value={g.code} /><button class="btn ghost small">{g.sent_at ? 'Reenviar por email' : 'Enviar por email'}</button></form>
+              <div class="gc__quick">
+                <button type="button" class="btn ghost small" data-copy={g.code}>Copiar código</button>
+                {g.recipient_email && <form method="post"><input type="hidden" name="action" value="send" /><input type="hidden" name="code" value={g.code} /><button class="btn ghost small">{g.sent_at ? 'Reenviar por email' : 'Enviar por email'}</button></form>}
+              </div>
+              {st !== 'expirados' && (
+                <form method="post" class="stack gc__adj">
+                  <p class="gc__h">Ajustar saldo</p>
+                  <input type="hidden" name="action" value="adjust" /><input type="hidden" name="code" value={g.code} />
+                  <div class="fields"><label>Valor (€, negativo desconta)<input name="amount" inputmode="decimal" placeholder="-20,00" /></label><label>Encomenda<input name="order" placeholder="MK-1001" /></label></div>
+                  <label>Motivo<input name="note" placeholder="Ex.: usado numa venda em mão" /></label>
+                  <div><button class="btn small">Guardar</button></div>
+                </form>
+              )}
             </div>
           </div>
         </details>
       );
-    }) : <p class="empty card">Ainda sem cartões.</p>}
+    }) : <p class="empty card">{cards.length ? 'Nenhum cartão neste filtro.' : 'Ainda sem cartões.'}</p>}
   </div>
 </Admin>
 
@@ -115,4 +148,37 @@ const [t] = await sql<any[]>`select coalesce(sum(value), 0) as sold, coalesce(su
     sel.addEventListener('change', sync);
     sync();
   })();
+  document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); const t = b.textContent; b.textContent = 'Copiado'; setTimeout(() => (b.textContent = t), 1400); } catch {}
+  }));
 </script>
+
+<style>
+  .gc-search { margin-top: 16px; }
+  .gc-search { flex-wrap: nowrap; }
+  .gc-search input[name='q'] { flex: 1; min-width: 0; max-width: 320px; }
+  .gc-search .btn { flex: none; }
+  .gc__sum { cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 220px) 200px; gap: 8px 16px; align-items: center; list-style: none; }
+  .gc__sum::-webkit-details-marker { display: none; }
+  .gc__id { display: flex; flex-direction: column; min-width: 0; }
+  .gc__id .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gc__code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .02em; }
+  .gc__bal { display: flex; flex-direction: column; gap: 5px; }
+  .gc__bar { display: block; height: 6px; border-radius: 99px; background: rgba(0,0,0,.08); overflow: hidden; }
+  .gc__bar i { display: block; height: 100%; background: #2f7d4f; border-radius: inherit; }
+  .gc__bar i.gastos, .gc__bar i.expirados { background: #9a9a9a; }
+  .gc__tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .gc__body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(0,0,0,.08); }
+  .gc__h { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; margin: 12px 0 6px; }
+  .gc__adj .gc__h { margin-top: 0; }
+  .gc__moves { list-style: none; margin: 0; padding: 0; }
+  .gc__moves li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(0,0,0,.06); font-size: 14px; }
+  .gc__moves .up { color: #2f7d4f; }
+  .gc__quick { display: flex; gap: 8px; flex-wrap: wrap; }
+  @media (max-width: 860px) {
+    .gc__sum { grid-template-columns: minmax(0, 1fr) auto; }
+    .gc__bal { grid-column: 1 / -1; grid-row: 2; }
+    .gc__tags { grid-column: 2; grid-row: 1; flex-direction: column; align-items: flex-end; }
+    .gc__body { grid-template-columns: 1fr; }
+  }
+</style>
