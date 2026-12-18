@@ -13,16 +13,11 @@ import { site } from '../../../data/site';
 import { socialPosts } from '../../../data/social-posts';
 import CalItem from '../../../components/admin/CalItem.astro';
 import { adminEmails, adminName } from '../../../lib/server/auth';
-import { createHash } from 'node:crypto';
+import { spVersion } from '../../../lib/server/marketing-today';
 
 /* aprovação dos posts: as duas contas do CRM têm de aprovar antes de se marcar como publicado.
    A versão junta a legenda e os ficheiros: se o post mudar, as aprovações anteriores deixam de contar. */
 const spById = new Map(socialPosts.map((s) => [s.id, s]));
-const spVersion = (id: string) => {
-  const s = spById.get(id);
-  if (!s) return '';
-  return createHash('sha256').update(JSON.stringify([s.caption, s.files.map((f) => `${f}@${__SOCIAL_V__[f] ?? ''}`)])).digest('hex').slice(0, 16);
-};
 const approvers = adminEmails();
 
 const sql = await db();

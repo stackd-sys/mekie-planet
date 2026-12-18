@@ -5,7 +5,9 @@ import Flash from '../../../components/admin/Flash.astro';
 import Status from '../../../components/admin/Status.astro';
 import { db } from '../../../lib/server/db';
 import { euro, date, STATUS } from '../../../lib/server/format';
-import { postForm, done } from '../../../lib/server/admin';
+import { postForm, done, str } from '../../../lib/server/admin';
+import { setStatus } from '../../../lib/server/orders';
+import { hasMail } from '../../../lib/server/mail';
 
 const sql = await db();
 /* encomendas do site que nunca chegaram à página de pagamento (a Stripe falhou) passam a canceladas ao fim de 1 hora */
@@ -24,17 +26,34 @@ if (f && f.get('action') === 'purge') {
   if (nums.length) await sql`delete from code_uses where order_number in ${sql(nums)}`;
   return done(Astro, nums.length ? `${nums.length} encomendas apagadas: ${nums.join(', ')}.` : 'Não havia nada para apagar.', '/admin/encomendas/?estado=cancelada');
 }
+/* marcar como enviada a partir da lista, com o nº dos CTT, e avisar o cliente */
+if (f && f.get('action') === 'ship') {
+  const number = str(f, 'number', 20);
+  const back = str(f, 'back', 200);
+  const [cur] = await sql<any[]>`select status from orders where number = ${number}`;
+  if (!cur || cur.status !== 'paga') return done(Astro, `A ${number} já não está por enviar.`, back.startsWith('/admin/') ? back : undefined, true);
+  try {
+    await setStatus(number, 'enviada', Astro.locals.admin ?? '', { tracking: str(f, 'tracking', 40), notify: true });
+    return done(Astro, `${number} marcada como enviada${hasMail() ? ', o cliente recebe o email de envio' : ''}.`, back.startsWith('/admin/') ? back : undefined);
+  } catch (e: any) {
+    return done(Astro, e?.message || 'Não deu para atualizar.', back.startsWith('/admin/') ? back : undefined, true);
+  }
+}
 const [{ purgeable }] = await sql<any[]>`select count(*)::int as purgeable from orders where ${neverPaid}`;
 const status = Astro.url.searchParams.get('estado') || '';
+const onlyToday = Astro.url.searchParams.get('quando') === 'hoje';
 const q = (Astro.url.searchParams.get('q') || '').trim();
 const like = `%${q}%`;
 const orders = await sql<any[]>`
   select number, created_at, name, email, total, status, lines, tracking, address, recovery_sent_at, gift_wrap
   from orders
   where (${status} = '' or status = ${status})
+    and (${!onlyToday} or (created_at at time zone 'Europe/Lisbon')::date = (now() at time zone 'Europe/Lisbon')::date)
     and (${q} = '' or number ilike ${like} or email ilike ${like} or name ilike ${like})
   order by created_at desc limit 300`;
 const counts = Object.fromEntries((await sql<any[]>`select status, count(*)::int as n from orders group by status`).map((r) => [r.status, r.n]));
+const [{ todayN }] = await sql<any[]>`select count(*)::int as "todayN" from orders where (created_at at time zone 'Europe/Lisbon')::date = (now() at time zone 'Europe/Lisbon')::date`;
+const here = `${Astro.url.pathname}${Astro.url.search}`;
 const pieces = (lines: any[]) => lines.reduce((n, l) => n + l.qty, 0);
 ---
 <Admin title="Encomendas">
@@ -44,11 +63,13 @@ const pieces = (lines: any[]) => lines.reduce((n, l) => n + l.qty, 0);
   </div>
   <Flash />
   <nav class="tabs">
-    <a href="/admin/encomendas/" class:list={{ 'is-on': !status }}>Todas</a>
-    {Object.entries(STATUS).map(([k, v]) => <a href={`?estado=${k}`} class:list={{ 'is-on': status === k }}>{v.label} {counts[k] ? `(${counts[k]})` : ''}</a>)}
+    <a href="/admin/encomendas/" class:list={{ 'is-on': !status && !onlyToday }}>Todas</a>
+    <a href="?quando=hoje" class:list={{ 'is-on': onlyToday && !status }}>Hoje {todayN ? <span class="count">{todayN}</span> : ''}</a>
+    {Object.entries(STATUS).map(([k, v]) => <a href={`?estado=${k}`} class:list={{ 'is-on': status === k }}>{k === 'paga' ? 'Por enviar' : v.label} {counts[k] ? <span class="count">{counts[k]}</span> : ''}</a>)}
   </nav>
   <form class="bar" method="get">
     {status && <input type="hidden" name="estado" value={status} />}
+    {onlyToday && <input type="hidden" name="quando" value="hoje" />}
     <input name="q" value={q} placeholder="Número, nome ou email" style="width:260px" />
     <button class="btn ghost small">Procurar</button>
   </form>
@@ -72,11 +93,25 @@ const pieces = (lines: any[]) => lines.reduce((n, l) => n + l.qty, 0);
               <td>{o.address ? o.address.pais : <span class="muted">{o.lines.some((l: any) => !l.digital) ? 'Sem envio' : 'Digital'}</span>}</td>
               <td class="num">{pieces(o.lines)}{o.gift_wrap && <><br /><span class="badge warn">Oferta</span></>}</td>
               <td class="num">{euro(o.total)}</td>
-              <td><Status status={o.status} />{o.tracking && <><br /><span class="muted">{o.tracking}</span></>}{o.recovery_sent_at && <><br /><span class="muted">Email de recuperação a {date(o.recovery_sent_at, true)}</span></>}</td>
+              <td><Status status={o.status} />{o.status === 'paga' && o.address && (
+                <form method="post" class="ship">
+                  <input type="hidden" name="action" value="ship" />
+                  <input type="hidden" name="number" value={o.number} />
+                  <input type="hidden" name="back" value={here} />
+                  <input name="tracking" placeholder="Nº CTT (opcional)" aria-label={`Nº de seguimento CTT da ${o.number}`} autocomplete="off" />
+                  <button class="btn small">Marcar como enviada</button>
+                </form>
+              )}{o.tracking && <><br /><span class="muted">{o.tracking}</span></>}{o.recovery_sent_at && <><br /><span class="muted">Email de recuperação a {date(o.recovery_sent_at, true)}</span></>}</td>
             </tr>
           ))}
         </tbody>
       </table>
-    ) : <p class="empty">Ainda não há encomendas{status || q ? ' com estes filtros' : ''}.</p>}
+    ) : <p class="empty">{onlyToday && !q ? 'Ainda não entrou nenhuma encomenda hoje.' : `Ainda não há encomendas${status || q ? ' com estes filtros' : ''}.`}</p>}
   </div>
 </Admin>
+
+<style>
+  .ship { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .ship input { width: 150px; padding: 5px 9px; font-size: 12.5px; }
+  @media (max-width: 860px) { .ship input { flex: 1 1 140px; width: auto; } }
+</style>

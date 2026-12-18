@@ -9,6 +9,8 @@ import { hasMail } from '../../lib/server/mail';
 import { hasDeployHook } from '../../lib/server/deploy';
 import { hasGa, gaReport, rows, range } from '../../lib/server/google';
 import { hasMeta } from '../../lib/server/meta';
+import { marketingToday } from '../../lib/server/marketing-today';
+import { adminName } from '../../lib/server/auth';
 
 const sql = await db();
 const PAID = "status in ('paga','enviada','entregue')";
@@ -56,6 +58,22 @@ if (hasGa()) {
 }
 const max = Math.max(1, ...daily.map((d) => Number(d.total)));
 const growth = Number(k.salesprev) ? Math.round((Number(k.sales30) / Number(k.salesprev) - 1) * 100) : null;
+const me = Astro.locals.admin ?? '';
+const mk = await marketingToday(sql, me);
+const zeroCount = low.filter((l) => l.zero).length;
+const askedCount = low.length - zeroCount;
+const todayLong = new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Lisbon' });
+/* lista do que há para fazer hoje: o mais urgente primeiro */
+type Todo = { href: string; n: number; title: string; text?: string; tone: 'warn' | 'info' | 'plain' };
+const todo: Todo[] = [
+  { href: '/admin/encomendas/?estado=paga', n: k.toship, title: k.toship === 1 ? 'Encomenda paga por enviar' : 'Encomendas pagas por enviar', text: 'Dá para marcar como enviada na lista, com o nº dos CTT.', tone: 'warn' },
+  { href: '/admin/devolucoes/', n: extra.openreturns, title: 'Trocas e devoluções em aberto', tone: 'warn' },
+  { href: '/admin/calendario/', n: mk.todayItems.length, title: mk.todayItems.length === 1 ? 'Publicação para hoje' : 'Publicações para hoje', text: mk.todayItems.map((i) => `${i.time} ${i.title}`).join(' · '), tone: 'info' },
+  { href: '/admin/calendario/', n: mk.waitingMe.length, title: 'Posts à espera da tua aprovação', text: mk.waitingMe[0] ? `Próximo: ${mk.waitingMe[0].title}` : '', tone: 'info' },
+  { href: '/admin/calendario/', n: mk.late, title: 'Publicações em atraso', text: 'De dias anteriores, ainda por marcar como feitas.', tone: 'plain' },
+  { href: '/admin/encomendas/?estado=pendente', n: k.pending, title: 'A aguardar pagamento', text: euro(k.pendingvalue), tone: 'plain' },
+  { href: '/admin/newsletter/?ver=avisos', n: extra.waiting, title: 'Pessoas à espera de reposição', tone: 'plain' },
+].filter((t) => t.n > 0);
 const setup = [
   [hasMail(), 'Envio de emails (Resend)', 'emails de encomenda, envio, cartões e avisos'],
   [hasDeployHook(), 'Atualização automática do site', 'o stock e os preços do CRM aparecem no site'],
@@ -64,17 +82,23 @@ const setup = [
 ].filter(([ok]) => !ok);
 ---
 <Admin title="Painel">
-  <h1>Olá!</h1>
-  <p class="sub">Resumo dos últimos 30 dias.</p>
+  <h1>Olá{me ? `, ${adminName(me)}` : ''}!</h1>
+  <p class="sub">{todayLong[0].toUpperCase() + todayLong.slice(1)}. Os números em baixo são dos últimos 30 dias.</p>
 
-  {(k.pending > 0 || k.toship > 0 || extra.openreturns > 0 || extra.waiting > 0) && (
-    <div class="grid kpis" style="margin-bottom:14px">
-      {k.pending > 0 && <a class="card kpi" href="/admin/encomendas/?estado=pendente" style="text-decoration:none;border-color:#e8c37a"><p>A aguardar pagamento</p><strong>{k.pending}</strong><small>{euro(k.pendingvalue)}</small></a>}
-      {k.toship > 0 && <a class="card kpi" href="/admin/encomendas/?estado=paga" style="text-decoration:none;border-color:#9cc0e6"><p>Pagas, por enviar</p><strong>{k.toship}</strong></a>}
-      {extra.openreturns > 0 && <a class="card kpi" href="/admin/devolucoes/" style="text-decoration:none"><p>Trocas e devoluções</p><strong>{extra.openreturns}</strong></a>}
-      {extra.waiting > 0 && <a class="card kpi" href="/admin/newsletter/?ver=avisos" style="text-decoration:none"><p>À espera de reposição</p><strong>{extra.waiting}</strong></a>}
-    </div>
-  )}
+  <section class="card todo">
+    <h2 style="margin-top:0">Para fazer hoje</h2>
+    {todo.length ? (
+      <ul>
+        {todo.map((t) => (
+          <li><a href={t.href} class={`todo__it is-${t.tone}`}>
+            <strong class="todo__n">{t.n}</strong>
+            <span class="todo__txt"><b>{t.title}</b>{t.text && <small>{t.text}</small>}</span>
+            <span class="todo__go" aria-hidden="true">→</span>
+          </a></li>
+        ))}
+      </ul>
+    ) : <p class="muted" style="margin:0">Tudo em dia. Nada para enviar, aprovar ou publicar hoje.</p>}
+  </section>
 
   <div class="grid kpis">
     <div class="card kpi"><p>Vendas</p><strong>{euro(k.sales30)}</strong>{growth !== null && <small style={`color:${growth >= 0 ? 'var(--ok)' : 'var(--bad)'}`}>{growth >= 0 ? '+' : ''}{growth}% que os 30 dias antes</small>}</div>
@@ -101,8 +125,13 @@ const setup = [
     <section class="card">
       <h2 style="margin-top:0">Mais vendidos (90 dias)</h2>
       {top.length ? <table><tbody>{top.map((t) => <tr><td>{t.name}</td><td class="num">{t.qty} un.</td><td class="num">{euro(t.revenue)}</td></tr>)}</tbody></table> : <p class="muted">Ainda sem vendas.</p>}
-      <h2>Esgotados</h2>
-      {low.length ? <ul style="margin:0;padding-left:18px">{low.map((l) => <li><span style={l.zero ? 'color:var(--bad)' : ''}>{l.name}</span> <span class="muted">· {l.text}</span></li>)}</ul> : <p class="muted">Nada esgotado.</p>}
+      <h2>Stock</h2>
+      {low.length ? (
+        <details class="soldout">
+          <summary><span>{[zeroCount ? `${zeroCount} ${zeroCount === 1 ? 'peça esgotada' : 'peças esgotadas'}` : '', askedCount ? `${askedCount} com tamanhos pedidos` : ''].filter(Boolean).join(' · ')}</span><span class="muted">ver</span></summary>
+          <ul>{low.map((l) => <li><span style={l.zero ? 'color:var(--bad)' : ''}>{l.name}</span> <span class="muted">· {l.text}</span></li>)}</ul>
+        </details>
+      ) : <p class="muted">Nada esgotado.</p>}
       <p><a href="/admin/produtos/">Gerir stock →</a></p>
     </section>
   </div>
@@ -115,3 +144,20 @@ const setup = [
     </section>
   )}
 </Admin>
+
+<style>
+  .todo { margin-bottom: 14px; }
+  .todo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .todo__it { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: #fafaf8; text-decoration: none; color: inherit; }
+  .todo__it:hover { border-color: #b9b9b5; }
+  .todo__it.is-warn { background: #fff7e6; border-color: #f0d9a8; }
+  .todo__it.is-info { background: #eef4fb; border-color: #c9dcf0; }
+  .todo__n { font-size: 22px; min-width: 32px; text-align: center; }
+  .todo__txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .todo__txt small { color: var(--soft); font-size: 12.5px; overflow-wrap: anywhere; }
+  .todo__go { color: var(--soft); }
+  .soldout summary { display: flex; justify-content: space-between; gap: 10px; cursor: pointer; padding: 10px 12px; border-radius: 8px; background: #fafaf8; border: 1px solid var(--line); list-style: none; }
+  .soldout summary::-webkit-details-marker { display: none; }
+  .soldout[open] summary .muted { visibility: hidden; }
+  .soldout ul { margin: 10px 0 0; padding-left: 18px; max-height: 260px; overflow-y: auto; }
+</style>

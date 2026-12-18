@@ -92,6 +92,11 @@ const current = links.filter(([href]) => path === href || (href !== '/admin/' &&
         document.documentElement.classList.toggle('menu-open', open);
         document.querySelector('.adm__toggle').textContent = open ? 'Fechar' : 'Menu';
       }));
+      /* filtros que deslizam: o escolhido fica à vista */
+      document.querySelectorAll('.tabs').forEach((n) => {
+        const on = n.querySelector('.is-on');
+        if (on && n.scrollWidth > n.clientWidth) n.scrollLeft = Math.max(0, on.offsetLeft - n.offsetLeft - 40);
+      });
       /* tabelas: cada coluna ganha o seu nome, para no telemóvel as linhas virarem cartões */
       document.querySelectorAll('table').forEach((t) => {
         const heads = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
