@@ -92,6 +92,11 @@ const groups = [...new Set(opts.map((o) => o.cat))].map((cat) => ({ cat, items: 
     <section class="card stack">
       <h2 style="margin:0">Cliente</h2>
       <p class="note" style="margin:0">Tudo opcional. Numa venda em mão ou numa feira podes deixar em branco. Sem morada não há portes. Com email, o cliente fica na lista de Clientes e pode receber o resumo.</p>
+      <div class="cs" data-cs>
+        <input type="search" placeholder="Já comprou? Procura pelo nome, email ou telemóvel" aria-label="Procurar cliente" autocomplete="off" data-cs-q />
+        <ul class="cs__list" role="listbox" hidden data-cs-list></ul>
+        <p class="cs__on" hidden data-cs-on></p>
+      </div>
       <div class="fields">
         <label>Nome<input name="nome" autocomplete="off" /></label>
         <label>Apelido<input name="apelido" autocomplete="off" /></label>
@@ -119,6 +124,72 @@ const groups = [...new Set(opts.map((o) => o.cat))].map((cat) => ({ cat, items: 
       <div><button class="btn">Registar encomenda</button></div>
     </section>
   </form>
+  <script is:inline>
+    /* procurar um cliente que já comprou e preencher os dados */
+    (() => {
+      const box = document.querySelector('[data-cs]');
+      if (!box) return;
+      const q = box.querySelector('[data-cs-q]'), list = box.querySelector('[data-cs-list]'), on = box.querySelector('[data-cs-on]');
+      const form = box.closest('form');
+      const field = (n) => form.querySelector(`[name="${n}"]`);
+      const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      let res = [], timer, seq = 0;
+      const close = () => { list.hidden = true; list.innerHTML = ''; };
+      const fill = (c) => {
+        const parts = String(c.name || '').trim().split(/\s+/);
+        field('nome').value = parts.shift() || '';
+        field('apelido').value = parts.join(' ');
+        field('email').value = c.email || '';
+        field('phone').value = c.phone || '';
+        field('nif').value = c.nif || '';
+        const a = c.address;
+        for (const k of ['morada', 'codigo_postal', 'localidade']) field(k).value = a?.[k] || '';
+        if (a?.pais) { const sel = field('pais'); if ([...sel.options].some((o) => o.value === a.pais)) sel.value = a.pais; }
+        form.querySelector('details.addr').open = !!a;
+        on.innerHTML = `Dados de <b>${esc(c.name || c.email)}</b>${c.orders ? ` · ${c.orders} ${c.orders === 1 ? 'encomenda' : 'encomendas'} antes` : ''}${a ? ' · com a última morada' : ''} <button type="button" data-cs-clear>Limpar</button>`;
+        on.hidden = false;
+        q.value = ''; close();
+      };
+      on.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-cs-clear]')) return;
+        for (const k of ['nome', 'apelido', 'email', 'phone', 'nif', 'morada', 'codigo_postal', 'localidade']) field(k).value = '';
+        form.querySelector('details.addr').open = false;
+        on.hidden = true; q.focus();
+      });
+      const show = () => {
+        if (!res.length) { list.innerHTML = '<li class="cs__none">Não encontrei ninguém. Preenche os dados em baixo.</li>'; list.hidden = false; return; }
+        list.innerHTML = res.map((c, i) => `<li role="option" tabindex="-1" data-i="${i}"><b>${esc(c.name || c.email)}</b><small>${esc([c.email, c.phone, c.address?.localidade].filter(Boolean).join(' · '))}${c.orders ? ` · ${c.orders} ${c.orders === 1 ? 'encomenda' : 'encomendas'}` : ''}</small></li>`).join('');
+        list.hidden = false;
+      };
+      q.addEventListener('input', () => {
+        clearTimeout(timer);
+        const v = q.value.trim();
+        if (v.length < 2) { close(); return; }
+        timer = setTimeout(async () => {
+          const my = ++seq;
+          try {
+            const r = await fetch(`/admin/encomendas/nova/clientes.json?q=${encodeURIComponent(v)}`, { headers: { accept: 'application/json' } });
+            if (my !== seq) return;
+            res = r.ok ? await r.json() : [];
+          } catch { res = []; }
+          show();
+        }, 200);
+      });
+      list.addEventListener('click', (e) => { const li = e.target.closest('[data-i]'); if (li) fill(res[+li.dataset.i]); });
+      q.addEventListener('keydown', (e) => {
+        const items = [...list.querySelectorAll('[data-i]')];
+        if (e.key === 'Enter') { e.preventDefault(); if (items.length) fill(res[+((list.querySelector('.is-act') || items[0]).dataset.i)]); }
+        if (e.key === 'Escape') close();
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const cur = items.findIndex((x) => x.classList.contains('is-act'));
+          const next = items[(cur + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+          items.forEach((x) => x.classList.toggle('is-act', x === next));
+        }
+      });
+      document.addEventListener('click', (e) => { if (!box.contains(e.target)) close(); });
+    })();
+  </script>
   <script is:inline define:vars={{ opts, MAX }}>
     const byId = new Map(opts.map((o) => [String(o.id), o]));
     const box = document.querySelector('[data-lines]');
@@ -192,6 +263,17 @@ const groups = [...new Set(opts.map((o) => o.cat))].map((cat) => ({ cat, items: 
 </Admin>
 
 <style is:global>
+  .nova .cs { position: relative; }
+  .nova .cs input { width: 100%; }
+  .nova .cs__list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; list-style: none; margin: 0; padding: 4px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.08); max-height: 320px; overflow-y: auto; }
+  .nova .cs__list li { display: grid; gap: 2px; padding: 9px 10px; border-radius: 7px; cursor: pointer; }
+  .nova .cs__list li:hover, .nova .cs__list li.is-act { background: #f3f3f0; }
+  .nova .cs__list small { color: var(--soft); font-size: 12.5px; overflow-wrap: anywhere; }
+  .nova .cs__list .cs__none { cursor: default; color: var(--soft); font-size: 13px; }
+  .nova .cs__list .cs__none:hover { background: none; }
+  .nova .cs__on { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: #eef6f0; font-size: 13px; line-height: 1.5; }
+  .nova .cs__on[hidden] { display: none; }
+  .nova .cs__on button { float: right; margin-left: 10px; background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; color: var(--ink); }
   /* global porque os tamanhos são criados no browser; tudo começa por .nova */
   .nova { max-width: 980px; }
   .nova .lines { display: grid; gap: 10px; }
