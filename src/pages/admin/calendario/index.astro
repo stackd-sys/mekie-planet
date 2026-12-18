@@ -304,6 +304,7 @@ const progress = all.filter((p) => p.date.startsWith(month));
 <style>
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
   .cal-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+  @media (max-width: 860px) { .cal-bar { display: block; } }
   .cal-week { margin: 22px 0 10px; }
   .cal-list { display: grid; gap: 12px; }
   .cal-rules { margin: 0; padding-left: 18px; display: grid; gap: 6px; }

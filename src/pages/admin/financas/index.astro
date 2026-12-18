@@ -193,7 +193,7 @@ const next = month ? (month === 12 ? link(year + 1, 1) : link(year, month + 1)) 
   <p class="sub">O que entra e o que sai. As vendas do site e as que registam em <a href="/admin/encomendas/nova/">Nova encomenda</a> (Instagram, feiras, em mão) entram sozinhas. As despesas e outras receitas registam-se aqui em baixo.</p>
   <Flash />
 
-  <nav class="bar" style="margin:0 0 14px;flex-wrap:wrap">
+  <nav class="bar period" style="margin:0 0 14px">
     <a class="btn ghost small" href={prev}>←</a>
     <strong style="min-width:150px;text-align:center">{periodName[0].toUpperCase() + periodName.slice(1)}</strong>
     <a class="btn ghost small" href={next}>→</a>
@@ -370,6 +370,12 @@ const next = month ? (month === 12 ? link(year + 1, 1) : link(year, month + 1)) 
 </script>
 
 <style>
+  .period { align-items: center; }
+  @media (max-width: 860px) {
+    .period > a:nth-of-type(-n+2) { flex: 0 0 48px; justify-content: center; }
+    .period > strong { flex: 1 1 calc(100% - 140px); min-width: 0 !important; }
+    .period > a:nth-of-type(n+3) { flex: 1 1 40%; justify-content: center; }
+  }
   .fin-form { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: end; }
   .fin-form label { display: grid; gap: 4px; font-size: 12.5px; color: #555; }
   .fin-form__wide { flex: 1 1 240px; }

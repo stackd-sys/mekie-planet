@@ -1,17 +1,19 @@
 ---
 export const prerender = false;
-/* Venda feita fora do site (Instagram, feira, em mão): fica registada e tira do stock */
+/* Venda feita fora do site (Instagram, feira, em mão): fica registada e tira do stock.
+   Escolhe-se a peça e o formulário mostra logo os tamanhos dessa peça, o stock de cada um e o preço. */
 import Admin from '../../../../layouts/Admin.astro';
 import Flash from '../../../../components/admin/Flash.astro';
-import { allProducts as products } from '../../../../data/products';
+import { allProducts as products, categories } from '../../../../data/products';
 import { destinations } from '../../../../data/shipping';
 import { postForm, done, str, num } from '../../../../lib/server/admin';
 import { createOrder, setStatus } from '../../../../lib/server/orders';
+import { db } from '../../../../lib/server/db';
 
-const ROWS = 6;
+const MAX = 20;
 const f = await postForm(Astro);
 if (f) {
-  const lines = Array.from({ length: ROWS }, (_, i) => ({ id: num(f, `p${i}`), size: str(f, `s${i}`), qty: num(f, `q${i}`) ?? 1, custom: str(f, `c${i}`, 300) }))
+  const lines = Array.from({ length: MAX }, (_, i) => ({ id: num(f, `p${i}`), size: str(f, `s${i}`), qty: num(f, `q${i}`) ?? 1, custom: str(f, `c${i}`, 300) }))
     .filter((l) => l.id);
   const res = await createOrder({
     lines,
@@ -25,47 +27,87 @@ if (f) {
   if (str(f, 'status') !== 'pendente') await setStatus(res.number!, str(f, 'status'), Astro.locals.admin ?? '');
   return Astro.redirect(`/admin/encomendas/${res.number}/?ok=${encodeURIComponent('Encomenda registada.')}`);
 }
-const options = products;
+
+/* stock atual (CRM por cima do código) */
+const sql = await db();
+const state = new Map((await sql<any[]>`select id, price, stock, size_stock from products_state`).map((r) => [r.id, r]));
+const catName = new Map(categories.map((c) => [c.slug, c.name]));
+type Opt = { id: number; name: string; color: string; price: number; img: string; full: string; sizes: { s: string; n: number | null }[]; stock: number | null; custom: boolean; mto: number; cat: string };
+const opts: Opt[] = products.map((p) => {
+  const st = state.get(p.id);
+  const ss: Record<string, number> | undefined = st?.size_stock ?? p.sizeStock;
+  const sizes = (p.sizes ?? []).map((s) => ({ s, n: ss ? (ss[s] ?? 0) : null }));
+  return {
+    id: p.id, name: p.name, color: p.customizable ? 'Cores à escolha' : p.color, price: Number(st?.price ?? p.price),
+    img: (p.images[0] ?? '').replace(/\.webp$/, '-xs.webp'), full: p.images[0] ?? '', sizes, stock: sizes.length ? null : (st?.stock ?? p.stock ?? null),
+    custom: !!p.customizable, mto: p.madeToOrderDays ?? 0, cat: catName.get(p.category) ?? 'Outros',
+  };
+});
+const total = (o: Opt) => (o.sizes.length ? o.sizes.reduce((a, x) => a + (x.n ?? 0), 0) : (o.stock ?? 0));
+const soldOut = (o: Opt) => !o.custom && !o.mto && (o.sizes.length ? o.sizes.every((x) => x.n !== null && x.n <= 0) : o.stock !== null && o.stock <= 0);
+const groups = [...new Set(opts.map((o) => o.cat))].map((cat) => ({ cat, items: opts.filter((o) => o.cat === cat) }));
 ---
 <Admin title="Nova encomenda">
   <p><a href="/admin/encomendas/" class="muted">← Encomendas</a></p>
   <h1>Nova encomenda</h1>
-  <p class="sub">Para vendas feitas por mensagem, numa feira ou em mão. Os preços e os portes são calculados como no site.</p>
+  <p class="sub">Para vendas feitas por mensagem, numa feira ou em mão. Escolhe a peça e aparecem logo os tamanhos e o stock. Os portes e o desconto são calculados como no site.</p>
   <Flash />
-  <form method="post" class="stack">
+  <form method="post" class="stack nova" id="nova">
     <section class="card stack">
       <h2 style="margin:0">Peças</h2>
-      {Array.from({ length: ROWS }, (_, i) => (
-        <div class="fields" style="grid-template-columns: 2fr 1fr 80px 2fr">
-          <label>Peça {i + 1}
-            <select name={`p${i}`}>
-              <option value="">—</option>
-              {options.map((p) => <option value={p.id}>{p.name}{p.customizable ? '' : ` · ${p.color}`} ({p.price}€)</option>)}
-            </select>
-          </label>
-          <label>Tamanho<select name={`s${i}`}><option value="">Único</option>{['XS', 'S', 'M', 'L', 'XL'].map((s) => <option>{s}</option>)}</select></label>
-          <label>Qtd.<input type="number" name={`q${i}`} min="1" max="20" value="1" /></label>
-          <label>Cores / notas<input name={`c${i}`} placeholder="Só no personalizado" /></label>
+      <div class="lines" data-lines></div>
+      <template data-tpl>
+        <div class="line">
+          <img class="line__img" alt="" hidden />
+          <div class="line__main">
+            <label>Peça
+              <select data-p required>
+                <option value="">Escolhe a peça</option>
+                {groups.map((g) => (
+                  <optgroup label={g.cat}>
+                    {g.items.map((o) => <option value={o.id} disabled={soldOut(o)}>{o.name} · {o.color}{soldOut(o) ? ' (esgotado)' : ''}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <div class="line__opts" hidden>
+              <div class="line__sizes" data-sizes></div>
+              <label class="line__qty">Qtd.<input type="number" data-q min="1" max="20" value="1" inputmode="numeric" /></label>
+              <label class="line__custom" data-customwrap hidden>Cores escolhidas<input data-c maxlength="300" placeholder="Ex.: base verde, rebordo rosa" /></label>
+            </div>
+            <p class="line__info" data-info></p>
+          </div>
+          <div class="line__side">
+            <strong data-price></strong>
+            <button type="button" class="line__del" data-del aria-label="Tirar esta peça">Tirar</button>
+          </div>
         </div>
-      ))}
-      <label style="max-width:240px">Código de desconto<input name="code" /></label>
+      </template>
+      <div class="lines__foot">
+        <button type="button" class="btn ghost small" data-add>+ Juntar outra peça</button>
+        <p class="lines__sum">Subtotal <strong data-sum>0,00€</strong></p>
+      </div>
+      <label style="max-width:240px">Código de desconto<input name="code" autocapitalize="characters" /></label>
     </section>
     <section class="card stack">
       <h2 style="margin:0">Cliente</h2>
-      <p class="note" style="margin:0">Tudo opcional. Numa venda em mão ou numa feira podes deixar o email, o telemóvel, o nome e a morada em branco. Sem morada não há portes. Com email, o cliente fica na lista de Clientes e pode receber o resumo.</p>
+      <p class="note" style="margin:0">Tudo opcional. Numa venda em mão ou numa feira podes deixar em branco. Sem morada não há portes. Com email, o cliente fica na lista de Clientes e pode receber o resumo.</p>
       <div class="fields">
-        <label>Email<input name="email" type="email" /></label>
-        <label>Telemóvel<input name="phone" /></label>
-        <label>Nome<input name="nome" /></label>
-        <label>Apelido<input name="apelido" /></label>
-        <label>NIF<input name="nif" /></label>
+        <label>Nome<input name="nome" autocomplete="off" /></label>
+        <label>Apelido<input name="apelido" autocomplete="off" /></label>
+        <label>Email<input name="email" type="email" autocomplete="off" /></label>
+        <label>Telemóvel<input name="phone" type="tel" autocomplete="off" /></label>
+        <label>NIF<input name="nif" inputmode="numeric" autocomplete="off" /></label>
       </div>
-      <div class="fields">
-        <label>Morada<input name="morada" /></label>
-        <label>Código postal<input name="codigo_postal" /></label>
-        <label>Localidade<input name="localidade" /></label>
-        <label>País<select name="pais">{destinations.map((d) => <option>{d.name}</option>)}</select></label>
-      </div>
+      <details class="addr">
+        <summary>Juntar morada de envio</summary>
+        <div class="fields" style="margin-top:10px">
+          <label>Morada<input name="morada" autocomplete="off" /></label>
+          <label>Código postal<input name="codigo_postal" inputmode="numeric" autocomplete="off" /></label>
+          <label>Localidade<input name="localidade" autocomplete="off" /></label>
+          <label>País<select name="pais">{destinations.map((d) => <option>{d.name}</option>)}</select></label>
+        </div>
+      </details>
       <label>Notas<textarea name="notas"></textarea></label>
     </section>
     <section class="card stack">
@@ -73,8 +115,118 @@ const options = products;
         <label>Estado<select name="status"><option value="pendente">A aguardar pagamento</option><option value="paga" selected>Paga</option><option value="entregue">Entregue em mão</option></select></label>
         <label>Onde foi a venda<select name="source"><option value="manual">Mensagem / Instagram</option><option value="feira">Feira / evento</option><option value="loja">Em mão</option></select></label>
       </div>
-      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="emails" /> Enviar ao cliente o email com o resumo (só se tiver email)</label>
+      <label class="check"><input type="checkbox" name="emails" /> Enviar ao cliente o email com o resumo (só se tiver email)</label>
       <div><button class="btn">Registar encomenda</button></div>
     </section>
   </form>
+  <script is:inline define:vars={{ opts, MAX }}>
+    const byId = new Map(opts.map((o) => [String(o.id), o]));
+    const box = document.querySelector('[data-lines]');
+    const tpl = document.querySelector('[data-tpl]');
+    const eur = (n) => n.toFixed(2).replace('.', ',') + '€';
+    const renum = () => {
+      [...box.children].forEach((el, i) => {
+        el.querySelector('[data-p]').name = `p${i}`;
+        el.querySelector('[data-q]').name = `q${i}`;
+        el.querySelector('[data-c]').name = `c${i}`;
+        el.querySelectorAll('[data-s]').forEach((r) => (r.name = `s${i}`));
+        el.querySelector('[data-del]').hidden = box.children.length === 1;
+      });
+      document.querySelector('[data-add]').hidden = box.children.length >= MAX;
+      let sum = 0;
+      [...box.children].forEach((el) => { const o = byId.get(el.querySelector('[data-p]').value); if (o) sum += o.price * (+el.querySelector('[data-q]').value || 1); });
+      document.querySelector('[data-sum]').textContent = eur(sum);
+    };
+    const setup = (el) => {
+      const sel = el.querySelector('[data-p]'), q = el.querySelector('[data-q]');
+      const update = () => {
+        const o = byId.get(sel.value);
+        const img = el.querySelector('.line__img');
+        el.querySelector('.line__opts').hidden = !o;
+        img.hidden = !o;
+        if (!o) { el.querySelector('[data-price]').textContent = ''; el.querySelector('[data-info]').textContent = ''; renum(); return; }
+        img.onerror = () => { img.onerror = null; img.src = o.full; };
+        img.src = o.img;
+        el.querySelector('[data-customwrap]').hidden = !o.custom;
+        el.querySelector('[data-c]').required = o.custom;
+        /* tamanhos desta peça, com o stock de cada um; os esgotados ficam riscados */
+        const sz = el.querySelector('[data-sizes]');
+        sz.innerHTML = '';
+        if (o.sizes.length) {
+          const first = o.sizes.find((x) => x.n === null || x.n > 0 || o.mto);
+          o.sizes.forEach((x) => {
+            const out = x.n !== null && x.n <= 0 && !o.mto;
+            const lab = document.createElement('label');
+            lab.className = 'chip' + (out ? ' is-out' : '');
+            lab.innerHTML = `<input type="radio" data-s value="${x.s}" ${out ? 'disabled' : ''} ${x === first ? 'checked' : ''} required><span>${x.s}<small>${x.n === null ? '' : x.n > 0 ? x.n : o.mto ? 'por encomenda' : '0'}</small></span>`;
+            sz.appendChild(lab);
+          });
+        } else {
+          const h = document.createElement('input'); h.type = 'hidden'; h.setAttribute('data-s', ''); h.value = '';
+          sz.appendChild(h);
+        }
+        const info = el.querySelector('[data-info]');
+        const sizeSel = () => o.sizes.find((x) => x.s === (el.querySelector('[data-s]:checked') || {}).value);
+        const avail = () => (o.sizes.length ? sizeSel()?.n : o.stock);
+        const refresh = () => {
+          const n = avail();
+          q.max = n && n > 0 && !o.mto && !o.custom ? String(Math.min(n, 20)) : '20';
+          if (+q.value > +q.max) q.value = q.max;
+          info.textContent = o.custom ? `Feita à mão por encomenda.${o.mto ? ` Prazo: ${o.mto} dias úteis.` : ''}`
+            : o.sizes.length ? (sizeSel() ? `${sizeSel().n === null ? '' : `${sizeSel().n} em stock no ${sizeSel().s}.`}` : 'Escolhe o tamanho.')
+            : o.stock === null ? 'Tamanho único.' : `Tamanho único, ${o.stock} em stock.`;
+          el.querySelector('[data-price]').textContent = eur(o.price * (+q.value || 1));
+          renum();
+        };
+        sz.onchange = refresh;
+        q.oninput = refresh;
+        refresh();
+      };
+      sel.addEventListener('change', update);
+      el.querySelector('[data-del]').addEventListener('click', () => { el.remove(); renum(); });
+    };
+    const add = () => { const el = tpl.content.firstElementChild.cloneNode(true); box.appendChild(el); setup(el); renum(); return el; };
+    document.querySelector('[data-add]').addEventListener('click', () => add().querySelector('[data-p]').focus());
+    add();
+  </script>
 </Admin>
+
+<style is:global>
+  /* global porque os tamanhos são criados no browser; tudo começa por .nova */
+  .nova { max-width: 980px; }
+  .nova .lines { display: grid; gap: 10px; }
+  .nova .line { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fcfcfb; }
+  .nova .line:has(.line__img[hidden]) { grid-template-columns: minmax(0, 1fr) auto; }
+  .nova .line__img { width: 64px; height: 64px; object-fit: contain; background: #f2f1ed; border-radius: 8px; }
+  .nova .line__main { display: grid; gap: 10px; min-width: 0; }
+  .nova .line__main select { width: 100%; }
+  .nova .line__opts { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+  .nova .line__opts[hidden] { display: none; }
+  .nova .line__sizes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .nova .line__sizes:not(:has(label)) { display: none; }
+  .nova .line__qty input { width: 76px; }
+  .nova .line__custom { flex: 1 1 220px; }
+  .nova .line__info { margin: 0; font-size: 12.5px; color: var(--soft); }
+  .nova .line__info:empty { display: none; }
+  .nova .line__side { display: grid; justify-items: end; gap: 8px; min-width: 64px; }
+  .nova .line__side strong { font-size: 15px; white-space: nowrap; }
+  .nova .line__del { background: none; border: 0; padding: 0; color: var(--soft); font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+  .nova .chip { position: relative; display: block; cursor: pointer; }
+  .nova .chip input { position: absolute; opacity: 0; pointer-events: none; }
+  .nova .chip span { display: grid; place-items: center; min-width: 52px; padding: 6px 10px; border: 1px solid #cfcfcb; border-radius: 8px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.2; }
+  .nova .chip small { font-size: 10.5px; font-weight: 500; color: var(--soft); }
+  .nova .chip input:checked + span { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .nova .chip input:checked + span small { color: #ddd; }
+  .nova .chip input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .nova .chip.is-out span { opacity: .4; text-decoration: line-through; cursor: not-allowed; }
+  .nova .lines__foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+  .nova .lines__sum { margin: 0; font-size: 14px; }
+  .nova .lines__sum strong { font-size: 17px; margin-left: 6px; }
+  .nova .addr summary { cursor: pointer; font-size: 13px; color: var(--ink); font-weight: 600; }
+  .nova .check { display: flex !important; gap: 8px; align-items: center; color: var(--ink) !important; font-size: 13px !important; }
+  @media (max-width: 560px) {
+    .nova .line { grid-template-columns: 52px minmax(0, 1fr); }
+    .nova .line__img { width: 52px; height: 52px; }
+    .nova .line__side { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed var(--line); padding-top: 8px; }
+  }
+</style>
