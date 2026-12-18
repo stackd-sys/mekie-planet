@@ -190,15 +190,16 @@ const progress = all.filter((p) => p.date.startsWith(month));
 ---
 <Admin title="Calendário de publicações" wide>
   <h1>Calendário de publicações</h1>
-  <p class="sub">O que publicar, quando e como. Os posts marcados "Pronto a publicar" já têm as imagens, a legenda e os ficheiros: a Rita e o Rafael aprovam cada um, depois descarreguem para o telemóvel, copiem a legenda e marquem como publicado. Nos outros está o que fazer em cada criativo.</p>
+  <p class="sub">O que publicar e quando. Cada post precisa da aprovação da Rita e do Rafael; depois é guardar as imagens, copiar a legenda e marcar como publicado.</p>
   <Flash />
 
-  <div class="grid kpis" style="margin-bottom:14px">
+  <div class="grid kpis calk" style="margin-bottom:14px">
     <div class="card kpi"><p>Hoje</p><strong>{todayItems.length}</strong><small>{todayItems.length ? todayItems.map((x) => x.title).join(', ') : 'nada planeado'}</small></div>
     <div class="card kpi" style={late.length ? 'border-color:#e8c37a' : ''}><p>Em atraso</p><strong>{late.length}</strong><small>{late.length ? 'publicações por fazer de dias anteriores' : 'tudo em dia'}</small></div>
     <div class="card kpi" style={waitingMe.length ? 'border-color:#e8c37a' : ''}><p>Por aprovar</p><strong>{toApprove.length}</strong><small>{toApprove.length ? (waitingMe.length ? `${waitingMe.length} à espera da tua aprovação, ${meName}. Próximo: ${waitingMe[0].title}` : 'já aprovaste todos, falta a outra conta') : 'todos os posts aprovados'}</small></div>
     <div class="card kpi"><p>{monthName(month)}</p><strong>{progress.filter((p) => p.done).length} de {progress.length}</strong><small>publicações feitas</small></div>
   </div>
+  {waitingMe.length > 0 && <a class="cal-next" href={qs({ mes: waitingMe[0].date.slice(0, 7), dia: waitingMe[0].date }) + `#${waitingMe[0].id}`}>Falta a tua aprovação em {waitingMe.length} {waitingMe.length === 1 ? 'post' : 'posts'}. Próximo: <b>{waitingMe[0].title}</b> →</a>}
 
   <div class="cal-bar">
     <nav class="tabs" aria-label="Vista">
@@ -257,16 +258,18 @@ const progress = all.filter((p) => p.date.startsWith(month));
     </>
   )}
 
-  <h2 style="margin-top:30px">Regras da casa</h2>
-  <div class="grid two">
-    {rules.map((g) => (
-      <section class="card">
-        <h2 style="margin-top:0">{g.title}</h2>
-        <ul class="cal-rules">{g.items.map((i) => <li>{i}</li>)}</ul>
-      </section>
-    ))}
-  </div>
-  <p class="note">As horas e as proporções são um bom ponto de partida para marcas de moda em Portugal. Ao fim de um mês, os números da Mekie (Instagram, CRM e anúncios) dizem o que ajustar.</p>
+  <details class="card cal-house">
+    <summary><h2>Regras da casa</h2><span class="muted">quando publicar, o que publicar e como fazer os criativos</span></summary>
+    <div class="grid two" style="margin-top:14px">
+      {rules.map((g) => (
+        <section>
+          <h3>{g.title}</h3>
+          <ul class="cal-rules">{g.items.map((i) => <li>{i}</li>)}</ul>
+        </section>
+      ))}
+    </div>
+    <p class="note">As horas e as proporções são um bom ponto de partida para marcas de moda em Portugal. Ao fim de um mês, os números da Mekie (Instagram, CRM e anúncios) dizem o que ajustar.</p>
+  </details>
 </Admin>
 
 <script>
@@ -302,6 +305,22 @@ const progress = all.filter((p) => p.date.startsWith(month));
   @media (max-width: 860px) { .cal-bar { display: block; } }
   .cal-week { margin: 22px 0 10px; }
   .cal-list { display: grid; gap: 12px; }
+  .cal-next { display: none; }
+  .cal-house { margin-top: 26px; }
+  .cal-house summary { display: grid; gap: 2px; cursor: pointer; list-style: none; }
+  .cal-house summary::-webkit-details-marker { display: none; }
+  .cal-house summary h2 { margin: 0; }
+  .cal-house summary h2::after { content: ' +'; color: var(--soft); }
+  .cal-house[open] summary h2::after { content: ' −'; }
+  .cal-house h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+  @media (max-width: 860px) {
+    .calk { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .calk .kpi { padding: 10px 8px; }
+    .calk .kpi p { font-size: 11px; }
+    .calk .kpi strong { font-size: 18px; }
+    .calk .kpi small { display: none; }
+    .cal-next { display: block; margin: -4px 0 14px; padding: 10px 12px; border-radius: 10px; background: #fff7e6; border: 1px solid #f0d9a8; font-size: 13px; text-decoration: none; color: inherit; }
+  }
   .cal-rules { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 
   .month { display: grid; gap: 20px; align-items: start; margin-top: 6px; }

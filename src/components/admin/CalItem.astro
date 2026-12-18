@@ -23,6 +23,7 @@ const video = !!sp?.files[0]?.endsWith('.mp4');
     {sp && !r.done && (blocked ? <span class="ci__pend">Por aprovar</span> : <span class="ci__ready">Aprovado, pronto a publicar</span>)}
     {sp && r.done && <span class="ci__ready">Publicado</span>}
     {r.from && <span class="ci__moved">Mudado (era {fromLabel})</span>}
+    {r.done && <button type="button" class="ci__toggle" aria-expanded="false" data-ci-toggle>Ver</button>}
   </header>
   <h3>{r.title}</h3>
 
@@ -65,7 +66,6 @@ const video = !!sp?.files[0]?.endsWith('.mp4');
           ? <video src={src(sp.files[0])} poster={src(sp.files[1])} controls playsinline preload="none"></video>
           : sp.files.map((file, i) => <a href={src(file)} target="_blank"><img src={src(file)} alt={`${sp.title}, ${i + 1}`} loading="lazy" /></a>)}
       </div>
-      <p class="ci__why">{sp.why}</p>
       <div class="ci__cap">
         <div class="ci__cap-top">
           <b>{sp.format === 'stories' ? 'O que juntar na story' : 'Legenda'}</b>
@@ -73,7 +73,11 @@ const video = !!sp?.files[0]?.endsWith('.mp4');
         </div>
         <pre id={`cap-${sp.id}`}>{sp.caption}</pre>
       </div>
-      <dl>{sp.notes.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
+      <details class="ci__more">
+        <summary>Porquê e o que fazer depois</summary>
+        <p class="ci__why">{sp.why}</p>
+        <dl>{sp.notes.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
+      </details>
     </>
   ) : (
     <dl>
@@ -168,6 +172,15 @@ const video = !!sp?.files[0]?.endsWith('.mp4');
 </article>
 
 <script>
+  /* publicações já feitas ficam fechadas: só o título, com "Ver" para abrir */
+  document.querySelectorAll<HTMLButtonElement>('[data-ci-toggle]').forEach((b) => b.addEventListener('click', () => {
+    const open = b.closest('.ci')!.classList.toggle('is-open');
+    b.setAttribute('aria-expanded', String(open));
+    b.textContent = open ? 'Fechar' : 'Ver';
+  }));
+</script>
+
+<script>
   /* Guardar nas Fotos: no iPhone, um link de download vai para a app Ficheiros. O menu de partilha do sistema
      (com os ficheiros já carregados) tem "Guardar imagem" e "Guardar vídeo", que vão direto para a galeria.
      Os ficheiros são carregados quando o post aparece no ecrã, para a partilha abrir logo ao tocar. */
@@ -211,6 +224,12 @@ const video = !!sp?.files[0]?.endsWith('.mp4');
   .ci.is-today { border-color: #1f1f1f; box-shadow: 0 0 0 1px #1f1f1f; }
   .ci.is-late { border-color: #e8c37a; }
   .ci.is-done { opacity: .6; }
+  .ci.is-done:not(.is-open) > :not(.ci__head):not(h3) { display: none; }
+  .ci.is-done.is-open { opacity: 1; }
+  .ci__toggle { margin-left: auto; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; font: inherit; font-size: 12.5px; cursor: pointer; color: var(--ink); }
+  .ci__more summary { cursor: pointer; font-size: 13px; color: var(--soft); padding: 2px 0; }
+  .ci__more[open] summary { margin-bottom: 8px; }
+  .ci__more .ci__why { margin-bottom: 8px; }
   .ci__head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 14px; }
   .ci__chip { color: #fff; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px; }
   .ci__ready { font-size: 11.5px; color: #1f7a4d; background: #e7f4ec; padding: 2px 8px; border-radius: 999px; }
