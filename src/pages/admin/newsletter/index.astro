@@ -95,6 +95,24 @@ const groups = view === 'avisos' ? await sql<any[]>`
   select product, size, count(*)::int as n, min(created_at) as first, array_agg(email order by created_at) as emails
   from notify_requests where notified_at is null group by product, size order by n desc` : [];
 const [{ total, month }] = await sql<any[]>`select count(*)::int as total, count(*) filter (where created_at > now() - interval '30 days')::int as month from subscribers where unsubscribed_at is null`;
+/* avisos: já há stock desta peça e tamanho? Se sim, aparecem primeiro, prontos para avisar */
+const stateRows = view === 'avisos' ? await sql<any[]>`select id, stock, size_stock from products_state` : [];
+const stockOf = (product: string, size: string): number | null => {
+  const p = products.find((x) => (x.customizable ? x.name : `${x.name} ${x.color}`) === product);
+  if (!p) return null;
+  if (p.customizable || p.madeToOrderDays) return 99;
+  const st = stateRows.find((r) => r.id === p.id);
+  if (!st) return null;
+  if (size && st.size_stock) return Number(st.size_stock[size] ?? 0);
+  if (st.size_stock) return Object.values(st.size_stock as Record<string, number>).reduce((a, b) => a + Number(b), 0);
+  return st.stock === null ? 99 : Number(st.stock);
+};
+const avisos = groups.map((g) => ({ ...g, stock: stockOf(g.product, g.size) })).sort((a, b) => Number((b.stock ?? 0) > 0) - Number((a.stock ?? 0) > 0) || b.n - a.n);
+const backIn = avisos.filter((g) => (g.stock ?? 0) > 0).length;
+const boughtN = subs.filter((x) => x.bought).length;
+const suspectN = subs.filter((x) => !x.bought && dottedGmail(x.email)).length;
+const sourceTop = Object.entries(subs.reduce((m: Record<string, number>, x) => ((m[x.source || 'site'] = (m[x.source || 'site'] ?? 0) + 1), m), {})).sort((a, b) => b[1] - a[1])[0];
+const pcs = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
 ---
 <Admin title="Newsletter e avisos">
   <h1>Newsletter e avisos</h1>
@@ -107,51 +125,82 @@ const [{ total, month }] = await sql<any[]>`select count(*)::int as total, count
 
   {view === 'subscritores' ? (
     <>
-      <p class="note">{blocked > 0 ? `${blocked} tentativas de bots travadas nos últimos 30 dias, na newsletter, nos avisos e nas encomendas (nada ficou guardado nem saiu email).` : 'As tentativas de bots travadas aparecem aqui.'}</p>
+      <div class="grid kpis nl-k">
+        <div class="card kpi"><p>Subscritores</p><strong>{total}</strong></div>
+        <div class="card kpi"><p>Novos (30 dias)</p><strong>{month}</strong></div>
+        <div class="card kpi"><p>Já compraram</p><strong>{pcs(boughtN, subs.length)}</strong><small>{boughtN} {boughtN === 1 ? 'pessoa' : 'pessoas'}</small></div>
+        <div class="card kpi"><p>Vêm mais de</p><strong style="font-size:18px">{sourceTop ? sourceTop[0] : '—'}</strong>{sourceTop && <small>{sourceTop[1]} {sourceTop[1] === 1 ? 'pessoa' : 'pessoas'}</small>}</div>
+      </div>
       <form method="post" data-bulk>
-        <div class="bar">
+        <div class="nl-tools">
+          <input type="search" placeholder="Procurar email" aria-label="Procurar email" data-q />
           <a class="btn ghost small" href="/admin/newsletter/exportar/">Exportar CSV</a>
-          <button type="button" class="btn ghost small" data-pick-suspect>Selecionar suspeitos</button>
-          <button type="submit" class="btn danger small" name="action" value="delete-selected" data-delete disabled>Apagar selecionados</button>
         </div>
-        <div class="table">
-          {subs.length ? (
-            <table>
-              <thead><tr><th><input type="checkbox" data-all aria-label="Selecionar todos" /></th><th>Email</th><th>Desde</th><th>Origem</th><th>Já comprou</th><th></th></tr></thead>
-              <tbody>
-                {subs.map((s) => {
-                  const suspect = !s.bought && dottedGmail(s.email);
-                  return (
-                    <tr>
-                      <td><input type="checkbox" name="emails" value={s.email} data-suspect={suspect ? '1' : undefined} aria-label={`Selecionar ${s.email}`} /></td>
-                      <td>{s.email} {suspect && <span class="badge warn">Suspeito</span>}</td><td>{date(s.created_at)}</td><td>{s.source || '—'}</td>
-                      <td>{s.bought ? <span class="badge ok">Sim</span> : <span class="muted">Não</span>}</td>
-                      <td class="num"><button class="btn ghost small" name="unsub" value={s.email} onclick="return confirm('Retirar este email da newsletter?')">Retirar</button></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          ) : <p class="empty">Ainda sem subscritores.</p>}
+        <div class="tabs nl-chips" role="group" aria-label="Filtrar">
+          <button type="button" class="is-on" data-f="">Todos <span class="count">{subs.length}</span></button>
+          <button type="button" data-f="bought">Já compraram <span class="count">{boughtN}</span></button>
+          <button type="button" data-f="never">Nunca compraram <span class="count">{subs.length - boughtN}</span></button>
+          {suspectN > 0 && <button type="button" data-f="suspect">Suspeitos <span class="count">{suspectN}</span></button>}
+        </div>
+        {subs.length ? (
+          <ul class="nl-list">
+            {subs.map((s) => {
+              const suspect = !s.bought && dottedGmail(s.email);
+              return (
+                <li data-email={s.email.toLowerCase()} data-bought={s.bought ? '1' : ''} data-suspect={suspect ? '1' : ''}>
+                  <label class="nl-pick"><input type="checkbox" name="emails" value={s.email} aria-label={`Selecionar ${s.email}`} /></label>
+                  <span class="nl-who">
+                    <b>{s.email}</b>
+                    <small>desde {date(s.created_at)} · {s.source || 'site'}{s.bought && <span class="badge ok">Já comprou</span>}{suspect && <span class="badge warn">Suspeito</span>}</small>
+                  </span>
+                  <button class="nl-out" name="unsub" value={s.email} onclick="return confirm('Retirar este email da newsletter?')">Retirar</button>
+                </li>
+              );
+            })}
+            <li class="empty" data-none hidden>Ninguém com este filtro.</li>
+          </ul>
+        ) : <p class="card empty">Ainda sem subscritores.</p>}
+        <div class="nl-sel" hidden data-sel>
+          <span data-sel-n></span>
+          <button type="button" class="btn ghost small" data-sel-clear>Limpar</button>
+          <button type="submit" class="btn danger small" name="action" value="delete-selected" data-delete>Apagar</button>
         </div>
       </form>
+      <p class="note">{blocked > 0 ? `${blocked} tentativas de bots travadas nos últimos 30 dias, na newsletter, nos avisos e nas encomendas (nada ficou guardado nem saiu email).` : 'As tentativas de bots travadas aparecem aqui.'} Os "suspeitos" são gmails com muitos pontos que nunca compraram, um padrão típico de bots.</p>
       <script is:inline>
         (() => {
           const form = document.querySelector('[data-bulk]');
           if (!form) return;
-          const boxes = () => [...form.querySelectorAll('input[name=emails]')];
-          const del = form.querySelector('[data-delete]');
-          const sync = () => {
-            const n = boxes().filter((b) => b.checked).length;
-            del.disabled = n === 0;
-            del.textContent = n ? `Apagar ${n} selecionado${n === 1 ? '' : 's'}` : 'Apagar selecionados';
+          const rows = [...form.querySelectorAll('.nl-list li[data-email]')];
+          const none = form.querySelector('[data-none]');
+          const q = form.querySelector('[data-q]');
+          const chips = [...form.querySelectorAll('[data-f]')];
+          const bar = form.querySelector('[data-sel]'), n = form.querySelector('[data-sel-n]');
+          let f = '';
+          const apply = () => {
+            const t = q.value.trim().toLowerCase();
+            let shown = 0;
+            rows.forEach((r) => {
+              const ok = (!f || (f === 'bought' ? r.dataset.bought : f === 'never' ? !r.dataset.bought : r.dataset.suspect)) && (!t || r.dataset.email.includes(t));
+              r.hidden = !ok; if (ok) shown++;
+            });
+            if (none) none.hidden = shown > 0;
           };
-          form.addEventListener('change', (e) => {
-            if (e.target.matches('[data-all]')) boxes().forEach((b) => (b.checked = e.target.checked));
-            sync();
-          });
-          form.querySelector('[data-pick-suspect]').addEventListener('click', () => { boxes().forEach((b) => (b.checked = b.dataset.suspect === '1')); sync(); });
-          del.addEventListener('click', (e) => { if (!confirm('Apagar os emails selecionados da lista? Não dá para desfazer.')) e.preventDefault(); });
+          const sync = () => {
+            const k = rows.filter((r) => r.querySelector('input').checked).length;
+            bar.hidden = k === 0;
+            n.textContent = `${k} ${k === 1 ? 'selecionado' : 'selecionados'}`;
+            rows.forEach((r) => r.classList.toggle('is-sel', r.querySelector('input').checked));
+          };
+          chips.forEach((c) => c.addEventListener('click', () => {
+            f = c.dataset.f; chips.forEach((x) => x.classList.toggle('is-on', x === c)); apply();
+            /* no filtro Suspeitos, seleciona-os todos de uma vez */
+            if (f === 'suspect') { rows.forEach((r) => (r.querySelector('input').checked = !!r.dataset.suspect)); sync(); }
+          }));
+          q.addEventListener('input', apply);
+          form.addEventListener('change', sync);
+          form.querySelector('[data-sel-clear]').addEventListener('click', () => { rows.forEach((r) => (r.querySelector('input').checked = false)); sync(); });
+          form.querySelector('[data-delete]').addEventListener('click', (e) => { if (!confirm(`Apagar ${n.textContent} da lista? Não dá para desfazer.`)) e.preventDefault(); });
         })();
       </script>
       <details class="card" style="margin-top:14px" open={Astro.url.searchParams.has('importar')}>
@@ -172,19 +221,61 @@ const [{ total, month }] = await sql<any[]>`select count(*)::int as total, count
   ) : (
     <div class="stack">
       {!hasMail() && <p class="card setup">Para enviar os avisos daqui, falta configurar o envio de emails (RESEND_API_KEY). Até lá, copia os emails e marca como avisados.</p>}
-      {groups.length ? groups.map((g) => (
-        <div class="card stack">
-          <div class="bar" style="justify-content:space-between;margin:0">
-            <strong>{g.product}{g.size && ` · ${g.size}`}</strong>
-            <span class="badge warn">{g.n} {g.n === 1 ? 'pessoa' : 'pessoas'}</span>
+      {backIn > 0 && <p class="nl-back">{backIn} {backIn === 1 ? 'peça já voltou' : 'peças já voltaram'} a ter stock. Estão em cima, prontas para avisar.</p>}
+      {avisos.length ? avisos.map((g) => {
+        const has = (g.stock ?? 0) > 0;
+        return (
+          <div class:list={['card stack av', { 'is-back': has }]}>
+            <div class="av__head">
+              <strong>{g.product}{g.size && ` · ${g.size}`}</strong>
+              <span class="av__badges">
+                {g.stock === null ? null : has ? <span class="badge ok">Já há stock{g.stock < 99 ? ` (${g.stock})` : ''}</span> : <span class="badge off">Ainda esgotado</span>}
+                <span class="badge warn">{g.n} {g.n === 1 ? 'pessoa' : 'pessoas'}</span>
+              </span>
+            </div>
+            <details class="av__emails"><summary>Ver os emails</summary><p class="muted">{(g.emails as string[]).join(', ')}</p></details>
+            <div class="bar" style="margin:0">
+              <form method="post" class="inline" onsubmit={has ? undefined : "return confirm('Esta peça ainda está esgotada no CRM. Enviar o aviso mesmo assim?')"}><input type="hidden" name="action" value="notify-send" /><input type="hidden" name="product" value={g.product} /><input type="hidden" name="size" value={g.size} /><button class:list={['btn small', { ghost: !has }]}>Enviar aviso agora</button></form>
+              <form method="post" class="inline"><input type="hidden" name="action" value="notified" /><input type="hidden" name="product" value={g.product} /><input type="hidden" name="size" value={g.size} /><button class="btn ghost small">Marcar como avisados</button></form>
+            </div>
           </div>
-          <p class="muted" style="margin:0;word-break:break-all">{(g.emails as string[]).join(', ')}</p>
-          <div class="bar" style="margin:0">
-            <form method="post" class="inline"><input type="hidden" name="action" value="notify-send" /><input type="hidden" name="product" value={g.product} /><input type="hidden" name="size" value={g.size} /><button class="btn small">Enviar aviso agora</button></form>
-            <form method="post" class="inline"><input type="hidden" name="action" value="notified" /><input type="hidden" name="product" value={g.product} /><input type="hidden" name="size" value={g.size} /><button class="btn ghost small">Marcar como avisados</button></form>
-          </div>
-        </div>
-      )) : <p class="empty card">Ninguém à espera de reposição.</p>}
+        );
+      }) : <p class="empty card">Ninguém à espera de reposição.</p>}
     </div>
   )}
 </Admin>
+
+<style>
+  .nl-k { margin-bottom: 14px; }
+  .nl-tools { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; }
+  .nl-tools input { flex: 0 1 360px; }
+  .nl-chips button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; color: var(--ink); }
+  .nl-chips button.is-on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .nl-list { list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .nl-list li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .nl-list li:last-child { border-bottom: 0; }
+  .nl-list li[hidden] { display: none; }
+  .nl-list li.is-sel { background: #fdf3f2; }
+  .nl-pick { display: flex; padding: 4px; cursor: pointer; }
+  .nl-pick input { width: 18px; height: 18px; }
+  .nl-who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .nl-who b { font-weight: 600; overflow-wrap: anywhere; }
+  .nl-who small { color: var(--soft); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+  .nl-out { background: none; border: 0; padding: 6px; font: inherit; font-size: 12.5px; color: var(--soft); text-decoration: underline; cursor: pointer; }
+  .nl-out:hover { color: var(--bad); }
+  .nl-sel { position: sticky; bottom: 12px; z-index: 6; display: flex; gap: 8px; align-items: center; margin-top: 10px; padding: 10px 12px 10px 16px; background: var(--ink); color: #fff; border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+  .nl-sel[hidden] { display: none; }
+  .nl-sel span { flex: 1; font-size: 13.5px; }
+  .nl-sel .ghost { color: #fff; box-shadow: inset 0 0 0 1px #777; }
+  .nl-back { margin: 0; padding: 10px 12px; border-radius: 10px; background: #eef6f0; border: 1px solid #bfe0c9; font-size: 13.5px; }
+  .av.is-back { border-color: #9fd3ad; }
+  .av__head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .av__badges { display: flex; gap: 6px; flex-wrap: wrap; }
+  .av__emails summary { cursor: pointer; font-size: 13px; color: var(--soft); }
+  .av__emails p { margin: 6px 0 0; word-break: break-all; font-size: 13px; }
+  @media (max-width: 860px) {
+    .nl-tools input { flex: 1; }
+    .nl-list li { padding: 10px 10px; gap: 8px; }
+    .nl-sel { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+  }
+</style>
