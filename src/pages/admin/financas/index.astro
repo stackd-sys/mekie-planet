@@ -209,8 +209,21 @@ const next = month ? (month === 12 ? link(year + 1, 1) : link(year, month + 1)) 
     {debts.length > 0 && <a class="card kpi" href="#dividas" style="text-decoration:none"><p>Dívidas por pagar</p><strong>{euro(debtLeft)}</strong><small>{Number(paidPeriod) ? `abatidos ${euro(Number(paidPeriod))} neste período` : `${Math.round((debtPaid / (debtTotal || 1)) * 100)}% já pago`}</small></a>}
   </div>
 
-  <section class="card" style="margin-top:14px">
-    <h2 style="margin-top:0">Registar despesa ou receita</h2>
+  <section class="card fin-chart" style="margin-top:14px">
+    <div class="fin-chart__head"><h2 style="margin:0">{year}, mês a mês</h2><span class="note" style="margin:0"><span class="fin-key in"></span> receitas <span class="fin-key out"></span> despesas</span></div>
+    <div class="fin-cols" role="list">
+      {months.map((r) => (
+        <a role="listitem" href={link(year, r.m)} class:list={['fin-col', { 'is-on': r.m === month, 'is-neg': r.result < 0 }]} title={`${r.name}: receitas ${euro(r.income)}, despesas ${euro(r.out)}, resultado ${euro(r.result)}`}>
+          <span class="fin-col__bars"><i class="in" style={`height:${(r.income / maxBar) * 100}%`}></i><i class="out" style={`height:${(r.out / maxBar) * 100}%`}></i></span>
+          <span class="fin-col__m">{r.name.slice(0, 3)}</span>
+        </a>
+      ))}
+    </div>
+    <p class="note" style="margin:8px 0 0">Ano: receitas {euro(yearTotal.income)}, despesas {euro(yearTotal.out)}, resultado <b style={yearTotal.result < 0 ? 'color:#b42318' : 'color:#1a7f37'}>{euro(yearTotal.result)}</b>. Toca num mês para o ver.</p>
+  </section>
+
+  <details class="card fin-add" style="margin-top:14px" open={Astro.url.searchParams.has('erro')}>
+    <summary><h2>Registar despesa ou receita</h2></summary>
     <form method="post" class="fin-form">
       <input type="hidden" name="action" value="add" />
       <label>Tipo
@@ -231,7 +244,7 @@ const next = month ? (month === 12 ? link(year + 1, 1) : link(year, month + 1)) 
       <button class="btn">Registar</button>
     </form>
     <p class="note" style="margin-bottom:0">As vendas não se registam aqui: as do site entram sozinhas e as offline registam-se em <a href="/admin/encomendas/nova/">Nova encomenda</a>, para contarem também no stock e nos clientes.</p>
-  </section>
+  </details>
 
   <div class="grid two" style="margin-top:14px">
     <section class="card">
@@ -263,19 +276,13 @@ const next = month ? (month === 12 ? link(year + 1, 1) : link(year, month + 1)) 
   <section class="card" style="margin-top:14px">
     <h2 style="margin-top:0">Registos de {periodName}</h2>
     {entries.length ? (
-      <div class="table"><table>
-        <thead><tr><th>Data</th><th>Tipo</th><th>Categoria</th><th>Descrição</th><th class="num">Valor</th><th></th></tr></thead>
-        <tbody>{entries.map((e) => (
-          <tr>
-            <td class="muted">{date(e.day)}</td>
-            <td>{e.kind === 'despesa' ? 'Despesa' : 'Receita'}</td>
-            <td>{e.category}</td>
-            <td>{e.description || <span class="muted">—</span>}</td>
-            <td class="num" style={e.kind === 'despesa' ? 'color:#b42318' : 'color:#1a7f37'}>{e.kind === 'despesa' ? '-' : '+'}{euro(Number(e.amount))}</td>
-            <td><form method="post" class="inline" onsubmit="return confirm('Apagar este registo?')"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value={e.id} /><button class="btn ghost small">Apagar</button></form></td>
-          </tr>
-        ))}</tbody>
-      </table></div>
+      <ul class="fin-list">{entries.map((e) => (
+        <li>
+          <span class="fin-list__what"><b>{e.description || e.category}</b><small>{date(e.day)} · {e.description ? e.category : (e.kind === 'despesa' ? 'Despesa' : 'Receita')}</small></span>
+          <span class="fin-list__v" style={e.kind === 'despesa' ? 'color:#b42318' : 'color:#1a7f37'}>{e.kind === 'despesa' ? '-' : '+'}{euro(Number(e.amount))}</span>
+          <form method="post" class="inline" onsubmit="return confirm('Apagar este registo?')"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value={e.id} /><button class="fin-list__del" aria-label="Apagar registo">Apagar</button></form>
+        </li>
+      ))}</ul>
     ) : <p class="empty">Ainda não há despesas nem receitas registadas neste período.</p>}
   </section>
 
@@ -334,8 +341,8 @@ const next = month ? (month === 12 ? link(year + 1, 1) : link(year, month + 1)) 
     </details>
   </section>
 
-  <section class="card" style="margin-top:14px">
-    <h2 style="margin-top:0">{year}, mês a mês</h2>
+  <details class="card fin-add" style="margin-top:14px">
+    <summary><h2>Tabela de {year}, mês a mês</h2></summary>
     <div class="table"><table>
       <thead><tr><th>Mês</th><th class="num">Online</th><th class="num">Offline</th><th class="num">Receitas</th><th class="num">Despesas</th><th class="num">Resultado</th><th style="width:28%"></th></tr></thead>
       <tbody>{months.map((r) => (
@@ -353,7 +360,7 @@ const next = month ? (month === 12 ? link(year + 1, 1) : link(year, month + 1)) 
       </tbody>
     </table></div>
     <p class="note" style="margin-bottom:0"><span class="fin-key in"></span> receitas <span class="fin-key out"></span> despesas. As vendas contam no dia em que foram pagas e já sem os reembolsos. Valores sem IVA (isenção do art. 53.º).</p>
-  </section>
+  </details>
 </Admin>
 
 <script>
@@ -371,6 +378,31 @@ const next = month ? (month === 12 ? link(year + 1, 1) : link(year, month + 1)) 
 
 <style>
   .period { align-items: center; }
+  .fin-chart__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; align-items: baseline; }
+  .fin-cols { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; margin-top: 14px; }
+  .fin-col { display: grid; gap: 4px; text-decoration: none; color: var(--soft); border-radius: 6px; padding: 4px 2px 2px; }
+  .fin-col:hover { background: #f5f5f3; }
+  .fin-col.is-on { background: #f0f0ee; color: var(--ink); font-weight: 700; }
+  .fin-col__bars { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 110px; }
+  .fin-col__bars i { display: block; width: 38%; max-width: 14px; min-height: 2px; border-radius: 3px 3px 0 0; }
+  .fin-col__bars i.in { background: #1a7f37; }
+  .fin-col__bars i.out { background: #e5776d; }
+  .fin-col__m { font-size: 11px; text-align: center; text-transform: capitalize; }
+  .fin-add summary { cursor: pointer; list-style: none; }
+  .fin-add summary::-webkit-details-marker { display: none; }
+  .fin-add summary h2 { margin: 0; }
+  .fin-add summary h2::after { content: ' +'; color: var(--soft); }
+  .fin-add[open] summary h2::after { content: ' −'; }
+  .fin-add[open] summary { margin-bottom: 14px; }
+  .fin-list { list-style: none; margin: 0; padding: 0; }
+  .fin-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .fin-list li:last-child { border-bottom: 0; }
+  .fin-list__what { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .fin-list__what b { font-weight: 600; overflow-wrap: anywhere; }
+  .fin-list__what small { color: var(--soft); font-size: 12.5px; }
+  .fin-list__v { font-weight: 700; white-space: nowrap; }
+  .fin-list__del { background: none; border: 0; padding: 4px; font: inherit; font-size: 12px; color: var(--soft); text-decoration: underline; cursor: pointer; }
+  .fin-list__del:hover { color: var(--bad); }
   @media (max-width: 860px) {
     .period > a:nth-of-type(-n+2) { flex: 0 0 48px; justify-content: center; }
     .period > strong { flex: 1 1 calc(100% - 140px); min-width: 0 !important; }
