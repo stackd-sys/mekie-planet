@@ -100,6 +100,7 @@ const series = Array.from({ length: chartDays }, (_, i) => {
   const list = orders.filter((o) => new Date(o.created_at).toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' }) === day);
   return { date: day, a: list.reduce((s, o) => s + o.total, 0), b: list.length };
 });
+const maxProd = Math.max(1, ...products.map((p) => p.revenue));
 ---
 <Admin title="Vendas por origem" wide>
   <div class="bar" style="justify-content:space-between">
@@ -126,23 +127,25 @@ const series = Array.from({ length: chartDays }, (_, i) => {
   <h2 id="origem">Por origem</h2>
   <section class="card">
     {sources.length ? (
-      <div class="table"><table>
-        <thead><tr><th>Origem</th><th class="num">Entradas</th><th class="num">Encomendas</th><th>Vendas</th><th class="num">Valor médio</th><th class="num">Conversão</th><th class="num">Clientes novos</th></tr></thead>
-        <tbody>{sources.map((s) => (
-          <tr>
-            <td><strong>{s.name}</strong></td><td class="num">{s.entries || '—'}</td><td class="num">{s.orders || '—'}</td>
-            <td style="min-width:170px"><div class="rbar"><span style={`width:${s.revenue / maxRev * 100}%`}></span></div>{euro(s.revenue)} <span class="muted">{pct(s.revenue, total)}</span></td>
-            <td class="num">{s.orders ? euro(s.revenue / s.orders) : '—'}</td><td class="num">{s.entries && s.orders ? pct(s.orders, s.entries) : '—'}</td><td class="num">{s.first || '—'}</td>
-          </tr>
-        ))}</tbody>
-      </table></div>
+      <ul class="src-list">{sources.map((s) => (
+        <li>
+          <div class="src-list__top"><strong>{s.name}</strong><span><b>{euro(s.revenue)}</b> <span class="muted">{pct(s.revenue, total)}</span></span></div>
+          <div class="rbar"><span style={`width:${s.revenue / maxRev * 100}%`}></span></div>
+          <small>{[s.entries ? `${s.entries} entradas` : '', s.orders ? `${s.orders} ${s.orders === 1 ? 'encomenda' : 'encomendas'}` : 'sem encomendas', s.orders ? `média ${euro(s.revenue / s.orders)}` : '', s.entries && s.orders ? `conversão ${pct(s.orders, s.entries)}` : '', s.first ? `${s.first} ${s.first === 1 ? 'cliente novo' : 'clientes novos'}` : ''].filter(Boolean).join(' · ')}</small>
+        </li>
+      ))}</ul>
     ) : <p class="empty">Ainda sem visitas nem vendas neste período.</p>}
     <p class="note" style="margin-bottom:0">A conversão compara encomendas com entradas no site da mesma origem. Só quando a pessoa recusa os cookies, sai e volta mais tarde por outro caminho é que a compra cai em "Direto ou sem cookies".</p>
   </section>
   <section class="card" style="margin-top:14px">
     <h2 style="margin-top:0">Por tipo de link</h2>
-    <table><thead><tr><th>Tipo</th><th class="num">Encomendas</th><th class="num">Vendas</th><th class="num">%</th><th class="num">Valor médio</th></tr></thead>
-      <tbody>{mediums.map((m) => <tr><td>{m.name}</td><td class="num">{m.orders}</td><td class="num">{euro(m.revenue)}</td><td class="num muted">{pct(m.revenue, total)}</td><td class="num">{euro(m.revenue / m.orders)}</td></tr>)}</tbody></table>
+    <ul class="src-list">{mediums.map((m) => (
+      <li>
+        <div class="src-list__top"><strong>{m.name}</strong><span><b>{euro(m.revenue)}</b> <span class="muted">{pct(m.revenue, total)}</span></span></div>
+        <div class="rbar"><span style={`width:${total ? (m.revenue / total) * 100 : 0}%`}></span></div>
+        <small>{m.orders} {m.orders === 1 ? 'encomenda' : 'encomendas'} · média {euro(m.revenue / m.orders)}</small>
+      </li>
+    ))}</ul>
   </section>
 
   <h2 id="campanhas">Por campanha e anúncio</h2>
@@ -159,10 +162,13 @@ const series = Array.from({ length: chartDays }, (_, i) => {
   <h2 id="pecas">Peças vendidas</h2>
   <section class="card">
     {products.length ? (
-      <div class="table"><table>
-        <thead><tr><th>Peça</th><th class="num">Unidades</th><th class="num">Vendas</th><th>De onde vieram</th></tr></thead>
-        <tbody>{products.map((p) => <tr><td>{p.name}</td><td class="num">{p.qty}</td><td class="num">{euro(p.revenue)}</td><td class="muted">{[...p.from.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')}</td></tr>)}</tbody>
-      </table></div>
+      <ul class="src-list">{products.map((p) => (
+        <li>
+          <div class="src-list__top"><strong>{p.name}</strong><span><b>{euro(p.revenue)}</b> <span class="muted">{p.qty} un.</span></span></div>
+          <div class="rbar"><span style={`width:${p.revenue / maxProd * 100}%`}></span></div>
+          <small>{[...p.from.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')}</small>
+        </li>
+      ))}</ul>
     ) : <p class="empty">Sem vendas neste período.</p>}
   </section>
 
@@ -199,8 +205,8 @@ const series = Array.from({ length: chartDays }, (_, i) => {
     </section>
   </div>
 
-  <section class="card" style="margin-top:14px">
-    <h2 style="margin-top:0">Últimas vendas</h2>
+  <details class="card src-more" style="margin-top:14px">
+    <summary><h2>Últimas vendas</h2><span class="muted">{Math.min(30, orders.length)} encomendas, com a origem de cada uma</span></summary>
     {orders.length ? (
       <div class="table"><table>
         <thead><tr><th>Encomenda</th><th>Data</th><th>Origem</th><th>Campanha · anúncio</th><th>Cliente</th><th class="num">Total</th></tr></thead>
@@ -209,7 +215,7 @@ const series = Array.from({ length: chartDays }, (_, i) => {
         ))}</tbody>
       </table></div>
     ) : <p class="empty">Ainda sem vendas pagas neste período.</p>}
-  </section>
+  </details>
 
   <h2 id="links">Criar links com etiqueta</h2>
   <div class="grid two">
@@ -268,4 +274,17 @@ const series = Array.from({ length: chartDays }, (_, i) => {
   .hours div { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
   .hours span { display: block; background: #1f1f1f; border-radius: 2px 2px 0 0; min-height: 1px; }
   .hours small { font-size: 10px; color: var(--soft); height: 14px; white-space: nowrap; }
+  .src-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .src-list li { display: grid; gap: 4px; }
+  .src-list__top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .src-list__top strong { min-width: 0; overflow-wrap: anywhere; }
+  .src-list__top > span { white-space: nowrap; }
+  .src-list .rbar { margin: 0; }
+  .src-list small { color: var(--soft); font-size: 12.5px; }
+  .src-more summary { display: grid; gap: 2px; cursor: pointer; list-style: none; }
+  .src-more summary::-webkit-details-marker { display: none; }
+  .src-more summary h2 { margin: 0; }
+  .src-more summary h2::after { content: ' +'; color: var(--soft); }
+  .src-more[open] summary h2::after { content: ' −'; }
+  .src-more[open] summary { margin-bottom: 12px; }
 </style>
