@@ -182,6 +182,14 @@ const refundLeft = Math.round((chargedOf(o) - Number(o.refunded)) * 100) / 100;
 const owed = o.charged !== null ? Math.round((Number(o.total) - refundLeft) * 100) / 100 : 0;
 const editable = !['cancelada', 'devolvida'].includes(o.status);
 const productOf = (id: number) => products.find((p) => p.id === id);
+const thumbOf = (id: number) => { const p = productOf(id); return p ? p.images[0].replace('.webp', '-xs.webp') : ''; };
+const phoneDigits = String(o.phone || '').replace(/\D/g, '');
+const wa = phoneDigits ? (phoneDigits.length === 9 && phoneDigits.startsWith('9') ? `351${phoneDigits}` : phoneDigits.replace(/^00/, '')) : '';
+const firstName = String(o.name || '').split(' ')[0];
+const waText = o.status === 'enviada' && o.tracking
+  ? `Olá ${firstName}! A tua encomenda ${o.number} da Mekie já seguiu. O código CTT é ${o.tracking}: ${trackingUrl(o.tracking)}`
+  : `Olá ${firstName}! Sobre a tua encomenda ${o.number} da Mekie:`;
+const physical = (o.lines as any[]).some((l) => !l.digital);
 const addOptions = [...products].sort((a, b) => a.name.localeCompare(b.name, 'pt') || a.color.localeCompare(b.color, 'pt'));
 const canRefund = hasStripe() && o.stripe_session && !testPayment(o) && ['paga', 'enviada', 'entregue', 'devolvida'].includes(o.status) && refundLeft > 0;
 const stripeLink = o.stripe_session ? `https://dashboard.stripe.com/${stripeTest ? 'test/' : ''}search?query=${encodeURIComponent(o.number)}` : '';
@@ -200,6 +208,48 @@ import { sourceName, mediumName } from '../../../../lib/server/sources';
   </div>
   <Flash />
 
+  {/* o próximo passo desta encomenda, sem ter de procurar mais abaixo */}
+  <section class="card next no-print">
+    <div class="next__main">
+      {o.status === 'pendente' && (
+        <form method="post" class="next__form">
+          <input type="hidden" name="action" value="status" /><input type="hidden" name="status" value="paga" /><input type="hidden" name="tracking" value={o.tracking} />
+          <span class="next__txt"><b>A aguardar pagamento.</b> Quando receberes o pagamento, marca como paga e as peças saem do stock.</span>
+          <button class="btn small">Marcar como paga</button>
+        </form>
+      )}
+      {o.status === 'paga' && physical && o.address && (
+        <form method="post" class="next__form">
+          <input type="hidden" name="action" value="status" /><input type="hidden" name="status" value="enviada" /><input type="hidden" name="notify" value="on" />
+          <span class="next__txt"><b>Paga, por enviar.</b> Junta o nº dos CTT e o cliente recebe o email de envio.</span>
+          <input name="tracking" value={o.tracking} placeholder="Nº CTT (opcional)" aria-label="Nº de seguimento CTT" autocomplete="off" />
+          <button class="btn small">Marcar como enviada</button>
+        </form>
+      )}
+      {o.status === 'paga' && physical && !o.address && (
+        <form method="post" class="next__form">
+          <input type="hidden" name="action" value="status" /><input type="hidden" name="status" value="entregue" /><input type="hidden" name="tracking" value={o.tracking} />
+          <span class="next__txt"><b>Paga, sem envio.</b> Quando entregares em mão, marca como entregue.</span>
+          <button class="btn small">Marcar como entregue</button>
+        </form>
+      )}
+      {o.status === 'enviada' && (
+        <form method="post" class="next__form">
+          <input type="hidden" name="action" value="status" /><input type="hidden" name="status" value="entregue" /><input type="hidden" name="tracking" value={o.tracking} />
+          <span class="next__txt"><b>Enviada{o.tracking ? ` (${o.tracking})` : ''}.</b> {o.tracking ? <a href={trackingUrl(o.tracking)} target="_blank" rel="noopener">Ver nos CTT</a> : 'Sem nº dos CTT.'}</span>
+          <button class="btn ghost small">Marcar como entregue</button>
+        </form>
+      )}
+      {['entregue', 'cancelada', 'devolvida'].includes(o.status) && <span class="next__txt"><b>{STATUS[o.status]?.label ?? o.status}.</b> Nada por fazer.</span>}
+      {o.status === 'paga' && !physical && <span class="next__txt"><b>Paga.</b> Só cartões presente: seguem sozinhos por email.</span>}
+    </div>
+    <div class="next__contact">
+      {wa && <a class="btn ghost small" href={`https://wa.me/${wa}?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener">WhatsApp</a>}
+      {phoneDigits && <a class="btn ghost small" href={`tel:${o.phone.replace(/\s/g, '')}`}>Ligar</a>}
+      {o.email && <a class="btn ghost small" href={`mailto:${o.email}?subject=${encodeURIComponent(`A tua encomenda ${o.number}`)}`}>Email</a>}
+    </div>
+  </section>
+
   <div class="grid two">
     <section class="card">
       <h2 style="margin-top:0">Artigos</h2>
@@ -207,8 +257,8 @@ import { sourceName, mediumName } from '../../../../lib/server/sources';
         <tbody>
           {(o.lines as any[]).map((l) => (
             <tr>
-              <td>{l.qty}×</td>
-              <td><strong>{l.name}</strong>{l.color && `, ${l.color}`}{l.size && ` · ${l.size}`}{l.custom && <><br /><span class="muted">{l.custom}</span></>}{l.madeToOrder && <><br /><span class="badge warn">Feito por encomenda</span></>}</td>
+              <td class="it-q">{l.qty}×</td>
+              <td><div class="it-row">{thumbOf(l.id) && <img class="it-img" src={thumbOf(l.id)} alt="" width="40" height="40" loading="lazy" />}<div><strong>{l.name}</strong>{l.color && `, ${l.color}`}{l.size && ` · ${l.size}`}{l.custom && <><br /><span class="muted">{l.custom}</span></>}{l.madeToOrder && <><br /><span class="badge warn">Feito por encomenda</span></>}</div></div></td>
               <td class="num">{euro(l.qty * l.price)}</td>
             </tr>
           ))}
@@ -486,5 +536,21 @@ import { sourceName, mediumName } from '../../../../lib/server/sources';
   @media (max-width: 640px) {
     .el-row, .el-row:has(select[name^=es]), .el-add { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .el-name { grid-column: 1 / -1; }
+  }
+  .next { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; background: #fafaf8; }
+  .next__main { flex: 1 1 420px; min-width: 0; }
+  .next__form { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 0; }
+  .next__txt { flex: 1 1 260px; font-size: 14px; }
+  .next__form input[name=tracking] { width: 170px; }
+  .next__contact { display: flex; gap: 6px; flex-wrap: wrap; }
+  .it-q { white-space: nowrap; width: 1%; }
+  .it-row { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .it-img { width: 40px; height: 40px; object-fit: contain; background: #f5f5f4; border-radius: 6px; flex: 0 0 auto; }
+  @media (max-width: 860px) { .it-img { width: 32px; height: 32px; } }
+  @media (max-width: 860px) {
+    .next__form input[name=tracking] { flex: 1 1 140px; width: auto; }
+    .next__form .btn { flex: 1 1 auto; justify-content: center; }
+    .next__contact { flex-basis: 100%; }
+    .next__contact .btn { flex: 1; justify-content: center; }
   }
 </style>
