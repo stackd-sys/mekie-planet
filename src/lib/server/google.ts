@@ -5,7 +5,7 @@ import { createSign } from 'node:crypto';
 export const hasGa = () => Boolean(process.env.GA4_PROPERTY_ID && process.env.GOOGLE_SERVICE_ACCOUNT);
 export const hasGoogleKey = () => Boolean(process.env.GOOGLE_SERVICE_ACCOUNT);
 
-type Key = { client_email: string; private_key: string };
+type Key = { client_email: string; private_key: string; project_id?: string };
 let token: { value: string; exp: number } | null = null;
 
 function key(): Key {
@@ -73,6 +73,11 @@ export function serviceEmail() {
   try { return key().client_email; } catch { return ''; }
 }
 
+/** Projeto da Google Cloud da conta de serviço (para o link de ativar a API) */
+export function serviceProject() {
+  try { return key().project_id || ''; } catch { return ''; }
+}
+
 let gscSite = '';
 const SITES = () => [process.env.GSC_SITE, 'sc-domain:mekie-planet.com', 'https://mekie-planet.com/'].filter(Boolean) as string[];
 
@@ -97,6 +102,7 @@ export async function gscQuery(body: Record<string, unknown>) {
       return out;
     }
     lastError = data.error?.message || `Search Console respondeu ${res.status}`;
+    console.error(`[Mekie] Search Console (${site}) respondeu ${res.status}: ${lastError}`);
     if (res.status !== 403 && res.status !== 404) break;
   }
   throw new Error(lastError);

@@ -3,7 +3,7 @@
    e a contagem própria do site (entradas de motores de busca e de assistentes de IA).
    Usado pela página do CRM (Marketing > SEO e IA) e pelo relatório em /api/relatorio/seo/. */
 import { db } from './db';
-import { hasGoogleKey, hasGa, serviceEmail, gscQuery, gscGet, gscInspect, gscSiteUrl, gaReport, rows, daysAgo, accessToken } from './google';
+import { hasGoogleKey, hasGa, serviceEmail, serviceProject, gscQuery, gscGet, gscInspect, gscSiteUrl, gaReport, rows, daysAgo, accessToken } from './google';
 import { sourceName, AI_SOURCES } from './sources';
 import { site } from '../../data/site';
 
@@ -237,5 +237,5 @@ export async function seoReport(opts: { fresh?: boolean; slow?: boolean } = {}) 
     hasGa() ? safe(analytics) : Promise.resolve({ ok: false as const, error: 'Google Analytics por ligar' }),
     safe(ownVisits),
   ]);
-  return { generatedAt: new Date().toISOString(), serviceEmail: serviceEmail(), gsc, indexing: idx, pagespeed: psi, analytics: ga, own };
+  return { generatedAt: new Date().toISOString(), serviceEmail: serviceEmail(), serviceProject: serviceProject(), gsc, indexing: idx, pagespeed: psi, analytics: ga, own };
 }

@@ -8,6 +8,12 @@ import { seoReport } from '../../../lib/server/seo';
 const fresh = Astro.url.searchParams.get('atualizar') === '1';
 const r = await seoReport({ fresh });
 const gsc = r.gsc.ok ? r.gsc.data : null;
+/* o erro do Google traduzido no passo que falta */
+const gscErr = r.gsc.ok ? '' : r.gsc.error;
+const gscFix = !gscErr ? '' : /has not been used|is disabled|SERVICE_DISABLED|accessNotConfigured/i.test(gscErr) ? 'api'
+  : /permission|forbidden|not a verified|does not have|403/i.test(gscErr) ? 'user'
+  : /recusou a chave|invalid_grant|private key|JSON/i.test(gscErr) ? 'key' : 'other';
+const apiUrl = `https://console.cloud.google.com/apis/library/searchconsole.googleapis.com${r.serviceProject ? `?project=${r.serviceProject}` : ''}`;
 const idx = r.indexing?.ok ? r.indexing.data : null;
 const psi = r.pagespeed?.ok ? r.pagespeed.data.items : null;
 const psiAt = r.pagespeed?.ok ? r.pagespeed.data.at : null;
@@ -67,13 +73,17 @@ const kpi = (label: string, value: string, ch: { t: string; c: string } | null, 
     <h2>Google Search Console</h2>
     {!gsc && (
       <div class="card setup">
-        <p style="margin-top:0"><strong>O Search Console ainda não deixa ler os dados.</strong> <span class="muted">({r.gsc.ok ? '' : r.gsc.error})</span></p>
+        <p style="margin-top:0"><strong>O Search Console ainda não deixa ler os dados.</strong></p>
+        {gscFix === 'api' && <p class="gsc-why"><strong>O que falta:</strong> ativar a API do Search Console no projeto da Google Cloud{r.serviceProject && <> ({r.serviceProject})</>}. Abre <a href={apiUrl} target="_blank" rel="noopener">esta página da Google Cloud</a>, carrega em "Ativar", espera 2 ou 3 minutos e carrega em "Verificar outra vez".</p>}
+        {gscFix === 'user' && <p class="gsc-why"><strong>O que falta:</strong> o Google diz que este email ainda não tem acesso à propriedade. Confirma que o email adicionado é exatamente o de baixo e que foi na propriedade <strong>mekie-planet.com</strong> (a de domínio). Se a propriedade for "https://www.mekie-planet.com/", diz-nos, que é preciso apontar para ela. Depois de adicionar pode demorar alguns minutos.</p>}
+        {gscFix === 'key' && <p class="gsc-why"><strong>O que falta:</strong> a chave da conta de serviço (GOOGLE_SERVICE_ACCOUNT na Vercel) não está a ser aceite. Pode ter sido apagada na Google Cloud: é preciso criar uma chave nova e trocá-la na Vercel.</p>}
+        <p class="muted" style="font-size:13px">Resposta do Google: {gscErr}</p>
         {r.serviceEmail ? (
           <ol>
             <li>Abrir o <a href="https://search.google.com/search-console/users" target="_blank" rel="noopener">Search Console, em Definições &gt; Utilizadores e autorizações</a>, na propriedade mekie-planet.com.</li>
             <li>Carregar em "Adicionar utilizador" e colar este email: <code>{r.serviceEmail}</code> <button type="button" class="linkish" data-copy={r.serviceEmail}>copiar</button></li>
             <li>Autorização: "Restrita" (só lê). Guardar e voltar a abrir esta página.</li>
-            <li>Se o erro falar em "API has not been used", ativar a "Google Search Console API" no projeto da Google Cloud da conta de serviço.</li>
+            <li>Ativar a <a href={apiUrl} target="_blank" rel="noopener">Google Search Console API</a> no projeto da Google Cloud da conta de serviço (uma vez só).</li>
           </ol>
         ) : <p>Falta a variável GOOGLE_SERVICE_ACCOUNT na Vercel (a mesma do Google Analytics, vê o README).</p>}
       </div>
@@ -281,6 +291,7 @@ const kpi = (label: string, value: string, ch: { t: string; c: string } | null, 
   h2 { margin: 0 0 10px; }
   .setup ol { padding-left: 20px; display: grid; gap: 8px; }
   .setup code { word-break: break-all; background: var(--surface, #f3f1ed); padding: 2px 6px; border-radius: 4px; }
+  .gsc-why { padding: 12px 14px; background: #fbf0d9; border-left: 3px solid #1f1f1f; border-radius: 4px; line-height: 1.5; }
   .linkish { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
   .chg { font-weight: 600; }
   .chg.up, .score.up strong { color: #1d7a3e; }
